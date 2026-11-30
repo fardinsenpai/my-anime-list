@@ -38,8 +38,8 @@ function initCounterBoxes() {
      that the numbers would race behind the reveal. */
   const startCounting = () => {
     const stats = getStats();
-    counterUp("animeCount", 292, duration);
-    counterUp("seasonCount", 432, duration);
+    counterUp("animeCount", 293, duration);
+    counterUp("seasonCount", 436, duration);
     counterUp("episodeCount", 10353, duration);
   };
 
