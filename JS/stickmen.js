@@ -1264,9 +1264,16 @@
       setTimeout(function () { el.classList.remove('ts-react'); }, 700);
     });
 
+    /* visible about a third of the time: 4s in, 8s out (67% hidden), using
+       the existing smooth up-and-away exit animation */
+    setInterval(function () {
+      if (cfg.swingHidden || document.hidden) return;
+      var phase = Math.floor(Date.now() / 1000) % 12;
+      el.classList.toggle('ts-exit', phase >= 4);
+    }, 1000);
     /* every so often the swing is hauled up and drops back down */
     setInterval(function () {
-      if (document.hidden || el.classList.contains('ts-exit')) return;
+      if (cfg.swingHidden || document.hidden || el.classList.contains('ts-exit')) return;
       el.classList.add('ts-retract');
       setTimeout(function () { el.classList.remove('ts-retract'); }, 2400);
     }, 26000);
