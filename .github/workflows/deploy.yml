@@ -59,7 +59,11 @@ jobs:
               exit 1
             fi
           fi
-          if grep -qE 'GROQ_KEY_[0-9]|GEMINI_KEY_[0-9]|AI_PROXY_URL_PLACEHOLDER' JS/script.js; then
+          if [ -n "$PX" ] && grep -q 'AI_PROXY_URL_PLACEHOLDER' JS/script.js; then
+            echo "::error::AI_PROXY_URL was not injected into JS/script.js."
+            exit 1
+          fi
+          if grep -qE 'GROQ_KEY_[0-9]|GEMINI_KEY_[0-9]' JS/script.js; then
             echo "::error::Key injection left a placeholder in JS/script.js. Deploy stopped."
             exit 1
           fi
