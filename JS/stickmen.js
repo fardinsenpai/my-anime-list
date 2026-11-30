@@ -16,16 +16,12 @@
   var ENTRY_TYPES = ['rope','ladder','heli','swing','failrope','parachute','bungee','slipslide','smoke','jetpack','peekpop'];
   var IDLE_STATES = ['happy','run','jump','laugh','angry','sad','sleep','sit','cooperate','lookup','lookdown','spar','rps','pushups','shock','runoff','chase'];
   var RPS_MOVES = ['✊', '✋', '✌️'];
-  /* one random full outfit per stickman: shirt, pants, shoes + headgear */
+  /* only headwear now: a cap and/or glasses - nothing on the body */
   var OUTFITS = [
-    { name: 'Hoodie',    top: '#6c5ce7', bottom: '#2f3542', shoes: '#ffffff', hat: 'hood',   shades: false },
-    { name: 'Street',    top: '#00b894', bottom: '#0984e3', shoes: '#111111', hat: 'cap',    shades: true  },
-    { name: 'Suit',      top: '#2d3436', bottom: '#2d3436', shoes: '#000000', hat: 'none',   shades: true,  accent: '#ffd700' },
-    { name: 'Winter',    top: '#0984e3', bottom: '#636e72', shoes: '#2d3436', hat: 'beanie', shades: false },
-    { name: 'Royal',     top: '#8e44ad', bottom: '#f39c12', shoes: '#111111', hat: 'crown',  shades: false },
-    { name: 'Sport',     top: '#ff7675', bottom: '#74b9ff', shoes: '#ffffff', hat: 'cap',    shades: true  },
-    { name: 'Cowboy',    top: '#d35400', bottom: '#8e44ad', shoes: '#6b2c00', hat: 'cowboy', shades: false },
-    { name: 'Retro',     top: '#e17055', bottom: '#00cec9', shoes: '#ffffff', hat: 'none',   shades: false }
+    { name: 'Cap',         hat: 'cap',  shades: false },
+    { name: 'Cap + Shades', hat: 'cap',  shades: true  },
+    { name: 'Shades',      hat: 'none', shades: true  },
+    { name: 'Plain',       hat: 'none', shades: false }
   ];
   var BUBBLES = {
     happy: ['hi!', 'yay!', ':D', 'nice!', 'hello there!', 'howdy!', 'awesome!', 'yippie!'],
@@ -163,70 +159,14 @@
   /* ---------- clothes ---------- */
   var activeOutfit = null;
 
-  /* drawn on top of the stick body, so the head/face stay readable */
-  function drawOutfit(outfit, pose, armSwing, legSwing) {
+  /* head-only accessories now: cap and/or glasses, nothing on the body */
+  function drawOutfit(outfit, pose) {
     if (!cfg.clothesOn || !outfit) return;
-    armSwing = armSwing || 0; legSwing = legSwing || 0;
     ctx.save();
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-
-    /* shirt */
-    ctx.fillStyle = outfit.top;
-    if (pose === 'pushups') {
-      ctx.save(); ctx.translate(0, -16); ctx.rotate(0.12);
-      ctx.beginPath(); ctx.ellipse(0, 0, 12, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    } else if (pose === 'fall' || pose === 'tumble') {
-      ctx.save(); ctx.translate(0, -18); ctx.rotate(-0.9);
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(-9, -6, 18, 12, 4); else ctx.rect(-9, -6, 18, 12);
-      ctx.fill(); ctx.restore();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(-7, -27); ctx.lineTo(7, -27); ctx.lineTo(9, -10); ctx.lineTo(-9, -10);
-      ctx.closePath(); ctx.fill();
-      ctx.fillRect(-13, -24, 6, 5); ctx.fillRect(7, -24, 6, 5); /* sleeves */
-      if (outfit.accent) {
-        ctx.strokeStyle = outfit.accent; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(0, -12); ctx.stroke();
-      }
-    }
-
-    /* pants */
-    var lx, ly, rx, ry;
-    if (pose === 'pushups') { lx = -10; ly = 8; rx = 10; ry = 8; }
-    else if (pose === 'sit' || pose === 'sleep') { lx = -21; ly = 8; rx = 21; ry = 8; }
-    else if (pose === 'chase' || pose === 'runoff') { lx = -8 + legSwing * 9; ly = 12; rx = 8 - legSwing * 9; ry = 12; }
-    else { lx = -8 + legSwing * 6; ly = 12; rx = 8 - legSwing * 6; ry = 12; }
-    ctx.strokeStyle = outfit.bottom; ctx.lineWidth = 4.4;
-    ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(lx, ly); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(rx, ry); ctx.stroke();
-
-    /* shoes */
-    ctx.fillStyle = outfit.shoes;
-    ctx.beginPath(); ctx.ellipse(lx, ly + 1, 5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(rx, ry + 1, 5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-
-    /* headgear + shades */
-    if (outfit.hat === 'hood') {
-      ctx.strokeStyle = outfit.top; ctx.lineWidth = 3.6;
-      ctx.beginPath(); ctx.arc(0, -38, 11, Math.PI, 0); ctx.stroke();
-    } else if (outfit.hat === 'cap') {
-      ctx.fillStyle = outfit.top;
+    if (outfit.hat === 'cap') {
+      ctx.fillStyle = '#6c5ce7';
       ctx.beginPath(); ctx.arc(0, -40, 9.6, Math.PI, 0); ctx.fill();
       ctx.fillRect(1, -42, 10, 2.6);
-    } else if (outfit.hat === 'beanie') {
-      ctx.fillStyle = outfit.top;
-      ctx.beginPath(); ctx.arc(0, -40, 9.6, Math.PI, 0); ctx.fill();
-      ctx.fillRect(-9.6, -43, 19.2, 3);
-    } else if (outfit.hat === 'crown') {
-      ctx.fillStyle = '#ffd700';
-      ctx.beginPath();
-      ctx.moveTo(-9, -45); ctx.lineTo(-9, -52); ctx.lineTo(-4, -48); ctx.lineTo(0, -54);
-      ctx.lineTo(4, -48); ctx.lineTo(9, -52); ctx.lineTo(9, -45); ctx.closePath(); ctx.fill();
-    } else if (outfit.hat === 'cowboy') {
-      ctx.fillStyle = outfit.top;
-      ctx.beginPath(); ctx.ellipse(0, -47, 16, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(-7, -54, 14, 8);
     }
     if (outfit.shades && pose !== 'sleep' && pose !== 'dead') {
       ctx.fillStyle = '#111';
@@ -383,7 +323,7 @@
       ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(-8 + ls * 6, 12); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(8 - ls * 6, 12); ctx.stroke();
     }
-    drawOutfit(activeOutfit, pose, 0, Math.sin(phase * 4) * 0.8);
+    drawOutfit(activeOutfit, pose);
     ctx.restore();
   }
 
@@ -955,7 +895,7 @@
       ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(8 - legSwing * 6, 12); ctx.stroke();
     }
 
-    drawOutfit(s.outfit, s.state, armSwing, legSwing);
+    drawOutfit(s.outfit, s.state);
     ctx.restore();
 
     /* little heart when cooperating close to a mate */
@@ -1249,9 +1189,9 @@
         stickmen.forEach(function (s) { s.outfit = OUTFITS[Math.floor(Math.random() * OUTFITS.length)]; });
         if (swingEl) {
           var o = OUTFITS[Math.floor(Math.random() * OUTFITS.length)];
-          swingEl.style.setProperty('--ts-shirt', o.top);
-          swingEl.style.setProperty('--ts-pants', o.bottom);
-          swingEl.style.setProperty('--ts-shoes', o.shoes);
+          var cap = swingEl.querySelector('.ts-cap'), shades = swingEl.querySelector('.ts-shades');
+          if (cap) cap.style.display = o.hat === 'cap' ? '' : 'none';
+          if (shades) shades.style.display = o.shades ? '' : 'none';
         }
       });
     }
@@ -1334,9 +1274,6 @@
     var col = SWING_COLORS[Math.floor(Math.random() * SWING_COLORS.length)];
     var outfit = OUTFITS[Math.floor(Math.random() * OUTFITS.length)];
     el.style.setProperty('--ts-color', col);
-    el.style.setProperty('--ts-shirt', outfit.top);
-    el.style.setProperty('--ts-pants', outfit.bottom);
-    el.style.setProperty('--ts-shoes', outfit.shoes);
     el.style.setProperty('--ts-clothes-op', cfg.clothesOn ? '1' : '0');
     /* random horizontal landing spot and rope drop */
     el.style.left = (34 + Math.random() * 32).toFixed(1) + '%';
@@ -1358,13 +1295,8 @@
             '<path d="M0 -16 L-11 -4 L-15 6 M0 -16 L11 -4 L15 6" stroke="var(--ts-color)" stroke-width="2.2" stroke-linecap="round" class="ts-leg"/>' +
           '</g>' +
           '<g class="ts-clothes">' +
-            '<path d="M-7 -35 L7 -35 L9 -18 L-9 -18 Z" fill="var(--ts-shirt)"/>' +
-            '<path d="M0 -16 L-11 -4 L-15 6 M0 -16 L11 -4 L15 6" stroke="var(--ts-pants)" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
-            '<rect x="-18" y="3" width="7" height="3" rx="1.5" fill="var(--ts-shoes)"/>' +
-            '<rect x="11" y="3" width="7" height="3" rx="1.5" fill="var(--ts-shoes)"/>' +
-            (outfit.hat === 'cap' ? '<path d="M-9 -49 Q0 -60 9 -49 Z" fill="var(--ts-shirt)"/><rect x="1" y="-50" width="10" height="2" fill="var(--ts-shirt)"/>' : '') +
-            (outfit.hat === 'crown' ? '<path d="M-8 -50 L-8 -56 L-4 -52 L0 -58 L4 -52 L8 -56 L8 -50 Z" fill="#ffd700"/>' : '') +
-            (outfit.shades ? '<rect x="-6" y="-51" width="5" height="4" rx="1.5" fill="#111"/><rect x="1" y="-51" width="5" height="4" rx="1.5" fill="#111"/>' : '') +
+            '<g class="ts-cap"><path d="M-9 -49 Q0 -60 9 -49 Z" fill="#6c5ce7"/><rect x="1" y="-50" width="10" height="2" fill="#6c5ce7"/></g>' +
+            '<g class="ts-shades"><rect x="-6" y="-51" width="5" height="4" rx="1.5" fill="#111"/><rect x="1" y="-51" width="5" height="4" rx="1.5" fill="#111"/></g>' +
           '</g>' +
           '<g class="ts-sparkles" fill="var(--ts-color)">' +
             '<circle cx="-26" cy="-58" r="2"/><circle cx="26" cy="-54" r="1.6"/><circle cx="-20" cy="-78" r="1.4"/>' +
@@ -1374,6 +1306,8 @@
       '</div>';
     document.body.appendChild(el);
     swingEl = el;
+    el.querySelector('.ts-cap').style.display = outfit.hat === 'cap' ? '' : 'none';
+    el.querySelector('.ts-shades').style.display = outfit.shades ? '' : 'none';
     /* the swing belongs to the main page only - the top bar itself masks its
        anchor, no extra panel is drawn over the content */
     function syncPlace() {
