@@ -2709,7 +2709,7 @@ async function geminiRequest(body) {
     contents: contents,
     generationConfig: {
       temperature: typeof body.temperature === 'number' ? body.temperature : 0.8,
-      maxOutputTokens: body.max_tokens || 1200,
+      maxOutputTokens: body.max_tokens || 600,
       thinkingConfig: { thinkingBudget: 0 }
     }
   };
@@ -3173,6 +3173,7 @@ THE RULES FOR TITLES:
   return `You are Fardin's personal anime assistant on "Fardin's Anime Hub" website. You are fun, friendly and knowledgeable.${whoRule}
 
 IDENTITY: If anyone asks which AI model you are, answer that you are ${selfModel}. Never claim to be GPT-4, ChatGPT, OpenAI, Claude or any other model.
+STYLE: Keep replies short and punchy - 2 to 4 sentences. No long speeches unless the visitor asks for detail. Skip generic intros and sign-offs.
 
 Website Stats:
 - Total Anime: ${stats.animeCount}
@@ -3813,7 +3814,7 @@ async function sendMessage() {
       response = await fetchWithFallback({
         messages: messagesToSend,
         temperature: 0.8,
-        max_tokens: 1600,
+        max_tokens: 600,
         stream: false
       });
     }
@@ -5304,6 +5305,19 @@ function malScoreByTitle(db, title) {
 function localQuickAnswer(userMsg) {
   const msg = String(userMsg || '');
   if (!msg) return null;
+
+  /* Instant local replies for the questions people ask most - no network,
+     no 5-second wait for a greeting or "which model are you?". */
+  if (/^(hi|hello|hey|yo|salam|assalamu|assalamu alaikum|good morning|good evening)\b/i.test(msg) && msg.length < 32) {
+    var who = (typeof signedInName === 'function') ? signedInName() : '';
+    return quickAiReply((who ? who + ', ' : '') + 'hey! 👋 Ask me anything about the anime on this hub — recommendations, stats, or a quick fun fact.');
+  }
+  if (/model name|which model|what model|which ai|who are you|what are you/i.test(msg) && msg.length < 60) {
+    var me = AI_PROVIDER === 'gemini'
+      ? 'Google ' + (GEMINI_MODELS && GEMINI_MODELS[0] ? GEMINI_MODELS[0] : 'Gemini Flash')
+      : 'Groq-hosted ' + (GROQ_MODELS && GROQ_MODELS[0] ? GROQ_MODELS[0] : 'gpt-oss');
+    return quickAiReply('I am ' + me + ' ⚡ — Fardin\'s anime assistant. Stay weeb, stay deadly!');
+  }
 
   // 🗓️ when was the hub last updated? — the page's own publish time, straight from the header
   if (/last updated|latest update|site.*updat|updat.*site|when.*updat/i.test(msg)) {
