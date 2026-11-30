@@ -512,11 +512,16 @@ function showAllAwardWinners() {
     });
 
     if (matchingCard) {
-      matchingCard.classList.remove('hidden');
-      matchingCard.style.display = "block";
-      const badge = matchingCard.querySelector('.badge');
+      /* clone: the same anime can win more than one year (e.g. Jujutsu
+         Kaisen in 2021 and 2024) and moving the original node would only
+         show it once */
+      const winnerCard = matchingCard.cloneNode(true);
+      winnerCard.classList.add('award-clone');
+      winnerCard.classList.remove('hidden');
+      winnerCard.style.display = "block";
+      const badge = winnerCard.querySelector('.badge');
       if (badge) badge.textContent = `👑 ${year} WINNER`;
-      grid.appendChild(matchingCard);
+      grid.appendChild(winnerCard);
       foundCount++;
     }
   });
@@ -542,6 +547,8 @@ function goHome() {
   var grid = document.getElementById('grid');
   if (grid) {
     grid.style.display = '';
+    /* drop the cloned award cards from a previous winners view */
+    Array.prototype.forEach.call(grid.querySelectorAll('.card.award-clone'), function (c) { c.remove(); });
     var allCards = Array.from(document.querySelectorAll('.card'));
     allCards.sort(function(a, b) {
       var numA = parseInt((a.querySelector('.number') || {}).textContent.replace(/\D/g, '') || '0');
