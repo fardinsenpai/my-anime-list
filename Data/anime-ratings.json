@@ -2632,5 +2632,19 @@
                         "Action"
                 ],
                 "storyRating": 7.9
+        },
+        "293": {
+                "malScore": 7.48,
+                "characters": 8,
+                "animRating": 7.8,
+                "animePlanet": 4.1,
+                "anilist": 72,
+                "title": "The Seven Deadly Sins",
+                "genres": [
+                        "Action",
+                        "Adventure",
+                        "Comedy"
+                ],
+                "storyRating": 8.4
         }
 }
