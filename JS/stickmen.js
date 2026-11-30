@@ -164,12 +164,12 @@
     if (!cfg.clothesOn || !outfit) return;
     ctx.save();
     if (outfit.hat === 'cap') {
-      ctx.fillStyle = '#6c5ce7';
+      ctx.fillStyle = (window.BonusFeatures && window.BonusFeatures.capColor()) || '#6c5ce7';
       ctx.beginPath(); ctx.arc(0, -40, 9.6, Math.PI, 0); ctx.fill();
       ctx.fillRect(1, -42, 10, 2.6);
     }
     if (outfit.shades && pose !== 'sleep' && pose !== 'dead') {
-      ctx.fillStyle = '#111';
+      ctx.fillStyle = (window.BonusFeatures && window.BonusFeatures.shadesColor()) || '#111';
       ctx.beginPath(); ctx.ellipse(-3, -40, 3.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(3, -40, 3.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillRect(-0.6, -41, 1.2, 1.4);
@@ -778,6 +778,11 @@
       s.vx *= 0.96;
       s.legPhase += Math.abs(s.vx) * 0.15 + 0.05;
       s.armPhase += 0.1;
+      if (window.BonusFeatures && window.BonusFeatures.dancing && window.BonusFeatures.dancing()) {
+        s.armPhase += 0.22;
+        s.legPhase += 0.16;
+        s.y -= Math.abs(Math.sin(s.armPhase)) * 1.5;
+      }
     });
   }
 
@@ -975,6 +980,7 @@
       s.bubbleTimer = 140;
       s.vx = 0; s.vy = 0;
     }
+    if (window.BonusFeatures && window.BonusFeatures.speak) window.BonusFeatures.speak(s.bubble);
   }
 
   function mountCanvas() {
@@ -1354,6 +1360,7 @@
       if (b) { b.textContent = SWING_REACTIONS[Math.floor(Math.random() * SWING_REACTIONS.length)]; b.classList.remove('ts-pop'); void b.offsetWidth; b.classList.add('ts-pop'); }
       el.classList.add('ts-react');
       setTimeout(function () { el.classList.remove('ts-react'); }, 700);
+      if (window.BonusFeatures && window.BonusFeatures.speak) window.BonusFeatures.speak(b ? b.textContent : 'wheee!');
     });
 
     /* one long stay, then one long break - never a rapid flicker */
