@@ -14,7 +14,7 @@
    ══════════════════════════════════════════════════════════════════════ */
 
 const MODEL_CANDIDATES = [
-  '../Assets/Komi%20Shouko.vrm',
+  'Assets/Komi%20Shouko.vrm',
   'assets/guide/alisa.vrm',
   'assets/guide/alisa.glb'
 ];

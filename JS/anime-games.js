@@ -2193,7 +2193,7 @@
     arcade: buildArcadeGame
   };
 
-  /* the itch.io arcade - the games are fetched into ../Data/itch-games.json */
+  /* the itch.io arcade - the games are fetched into Data/itch-games.json */
   function buildArcadeGame(api) {
     api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">Loading the arcade...</div></div>';
     fetch(SITE_BASE + 'Data/itch-games.json?v=20261112a', { cache: 'no-cache' })

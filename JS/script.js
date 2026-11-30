@@ -17,7 +17,7 @@
     var link = document.createElement('link');
     link.rel = 'preload';
     link.as = 'fetch';
-    link.href = '../Assets/Komi%20Shouko.vrm';
+    link.href = 'Assets/Komi%20Shouko.vrm';
     document.head.appendChild(link);
   } catch (e) {}
 })();
@@ -2960,7 +2960,7 @@ function animeListForPrompt() {
     const tags = (byNum[num || (i + 1)] || [])
       .filter(function (g) { return GENRE_COMMON.indexOf(g) === -1; })
       .map(function (g) { return GENRE_CODES[g] || g; });
-    /* MAL score straight from ../Data/anime-ratings.json (the same numbers the duel uses) */
+    /* MAL score straight from Data/anime-ratings.json (the same numbers the duel uses) */
     let malTxt = '';
     const entry = ratDb ? ratDb[num || (i + 1)] : null;
     if (entry && entry.malScore !== undefined && entry.malScore !== null && entry.malScore !== '') {
@@ -3001,7 +3001,7 @@ var DUB_RE = /(hindi|english dub|\bdub\b|dubbed|subbed|subtitle|voice|audio)/i;
 var _dubAsked = false;   /* the dub table only joins the prompt once it is needed */
 function loadDubData() {
   if (DUB_DATA) return Promise.resolve(DUB_DATA);
-  return fetch('../Data/anime-dubs.json', { cache: 'force-cache' })
+  return fetch('Data/anime-dubs.json', { cache: 'force-cache' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
       DUB_DATA = (j && j.titles) ? j.titles : {};
@@ -3015,8 +3015,8 @@ function loadDubData() {
    The AI does not answer from memory - it reads the files of this website
    first. The card rows come straight from the live DOM (never stale), the
    genre map from the site's own genre table, the ratings from
-   ../Data/anime-ratings.json and everything else (quest questions, clue sets,
-   true/false statements, the dub table) from ../Data/site-knowledge.json, which
+   Data/anime-ratings.json and everything else (quest questions, clue sets,
+   true/false statements, the dub table) from Data/site-knowledge.json, which
    scripts/build-site-knowledge.js writes from the real files.
    ══════════════════════════════════════════════════════════════════════ */
 var knowledgeReady = null;
@@ -3082,7 +3082,7 @@ function ensureKnowledge() {
   if (!window.SiteKnowledge) return Promise.resolve(null);
   if (knowledgeReady) return knowledgeReady;
   knowledgeReady = Promise.all([
-    window.SiteKnowledge.load('../Data/site-knowledge.json'),
+    window.SiteKnowledge.load('Data/site-knowledge.json'),
     loadRatings()
   ]).then(function () {
     var data = window.SiteKnowledge.data() || {};
@@ -3348,7 +3348,7 @@ let isResponding = false;
    EPISODE EXPLANATIONS (AniList + TVMaze + Jikan + Wikipedia + Groq)
 
    "Explain Blue Lock season 1 episode 13" is not answered from memory:
-   ../JS/anime-data.js fetches the episode from the live databases first, the
+   JS/anime-data.js fetches the episode from the live databases first, the
    model writes Bangla around that data, and the app always puts the real
    episode name at the very top. Two sections follow — spoiler-free, then
    the full detailed one — and three ↗ follow-up rows are offered after.
@@ -5095,7 +5095,7 @@ var ratingsLoading = null;
 function loadRatings() {
   if (ratingsCache) return Promise.resolve(ratingsCache);
   if (!ratingsLoading) {
-    ratingsLoading = fetch('../Data/anime-ratings.json', { cache: 'no-cache' })
+    ratingsLoading = fetch('Data/anime-ratings.json', { cache: 'no-cache' })
       .then(function (r) { return r.json(); })
       .then(function (d) { ratingsCache = d || {}; return ratingsCache; })
       .catch(function () { ratingsLoading = null; return null; });
@@ -5279,7 +5279,7 @@ function sameGenrePicks(card, want) {
   return picked.map(cardFacts).filter(Boolean);
 }
 
-/* The ratings entry for a title, straight from ../Data/anime-ratings.json (same file the duel uses) */
+/* The ratings entry for a title, straight from Data/anime-ratings.json (same file the duel uses) */
 function entryByTitle(db, title) {
   const t = String(title || '').toLowerCase();
   if (!t || !db) return null;
@@ -5435,7 +5435,7 @@ function localQuickAnswer(userMsg) {
       ' Want a different vibe? Just tell me.');
   }
 
-  // ⭐ highest rated — computed from ../Data/anime-ratings.json, same score as Anime Duel
+  // ⭐ highest rated — computed from Data/anime-ratings.json, same score as Anime Duel
   if (/highest rated|top rated|best rated|highest score|top anime|best anime/i.test(msg)) {
     return loadRatings().then(function (r) {
       const rows = [];
@@ -7084,7 +7084,7 @@ document.addEventListener('click', function(e) {
 
   var VOTE_UP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>';
   var VOTE_DOWN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10zM17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>';
-  // ---- the admin reply look (chosen in ../HTML/admin.html -> REPLY) ----------------
+  // ---- the admin reply look (chosen in HTML/admin.html -> REPLY) ----------------
   // the gold shield stays the default, now with a soft glow; every alternative is
   // a plain string so the panel can swap it without touching a line of CSS
   var ADMIN_BADGES = {
@@ -7105,12 +7105,12 @@ document.addEventListener('click', function(e) {
   var ADMIN_BADGE_DEFAULT = 'shield-glow';
 
   // every admin reply wears one of these faces - both files are small squares
-  var ADMIN_AVATAR_SRC = '../Assets/admin-avatar.png';   // the character from the site logo
-  var ADMIN_PHOTO_SRC = '../Assets/admin-photo.jpg';     // the real photo, cropped square
+  var ADMIN_AVATAR_SRC = 'Assets/admin-avatar.png';   // the character from the site logo
+  var ADMIN_PHOTO_SRC = 'Assets/admin-photo.jpg';     // the real photo, cropped square
   var ADMIN_AVATAR = 'site:admin';
   var ADMIN_REPLY_KEY = 'fardin.admin.reply';
 
-  // ../HTML/admin.html (REPLY tab) writes this key; the public page only ever reads it
+  // HTML/admin.html (REPLY tab) writes this key; the public page only ever reads it
   function htAdminCfg() {
     var cfg = { avatar: '', badge: '' };
     try {
@@ -8176,7 +8176,7 @@ document.addEventListener('click', function(e) {
      hianime.dk and 9anime both resolve a title slug straight to the anime
      page, so the button lands on the show instead of a search result.
      type:'slug' builds that path; type:'search' uses the site's search box.
-     9anime carries no page for a handful of titles — ../JS/watch-links.js lists
+     9anime carries no page for a handful of titles — JS/watch-links.js lists
      them, and those open the search box instead of a dead link. */
   var WATCH_SITES = [
     { name: 'Hianime', tag: 'SUB', type: 'slug', url: 'https://hianime.dk/', icon: 'H', color: '#6ee7ff' },
@@ -8710,10 +8710,10 @@ document.addEventListener('click', function(e) {
     document.addEventListener('DOMContentLoaded', initEnhancements);
   }
 
-  /* Consume SPA redirect from ../HTML/404.html (mobile-friendly).
+  /* Consume SPA redirect from HTML/404.html (mobile-friendly).
      IMPORTANT: this must run AFTER every <script> has been parsed. Rewriting
      the URL earlier changes the document base, so the relative script tags
-     below (../JS/tierlist.js, seasonal.js, ../JS/stickmen.js) resolve against the deep
+     below (JS/tierlist.js, seasonal.js, JS/stickmen.js) resolve against the deep
      path and 404 - e.g. /games/emoji -> /games/tierlist.js. Deferring it into
      routeOnPath() keeps the original base while those tags are loading. */
   function isKnownRoute(path) {
@@ -8815,7 +8815,7 @@ document.addEventListener('click', function(e) {
 // === Service Worker Registration ===
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('../sw.js').catch(function () { });
+    navigator.serviceWorker.register('sw.js').catch(function () { });
   });
 }
 
@@ -8855,7 +8855,7 @@ const GITHUB_REPO = 'my-anime-list';
 const GITHUB_BRANCH = 'main';
 
 // === ADMIN ACCESS: click All Genre 3 times ===
-// Same secret as before — but the panel is its own page now (../HTML/admin.html), so it opens
+// Same secret as before — but the panel is its own page now (HTML/admin.html), so it opens
 // as a blank tab instead of a pop-up. Pop-up blockers fall back to the old pop-up.
 (function() {
   var count = 0, timer = null;
@@ -8866,7 +8866,7 @@ const GITHUB_BRANCH = 'main';
     if (count === 3) {
       count = 0; clearTimeout(timer);
       var w = null;
-      try { w = window.open('../HTML/admin.html', 'fardinAdmin'); } catch (err) { w = null; }
+      try { w = window.open('HTML/admin.html', 'fardinAdmin'); } catch (err) { w = null; }
       if (w) { try { w.focus(); } catch (err2) {} }
       else openAdmin();   // blocked? the old pop-up still works
     } else {
@@ -10212,12 +10212,12 @@ async function commitAddAnime() {
     var indexData = await githubFetch('HTML/index.html');
     var scriptData = await githubFetch('JS/script.js');
     var ratingsData = await githubFetch('Data/anime-ratings.json');
-    if (!indexData || !scriptData) { hideLoading(); saveCommitResult('add-anime', false, 'fetch failed (../HTML/index.html / script.js)'); msgFail('Failed to fetch files. Check PAT.'); return; }
+    if (!indexData || !scriptData) { hideLoading(); saveCommitResult('add-anime', false, 'fetch failed (HTML/index.html / script.js)'); msgFail('Failed to fetch files. Check PAT.'); return; }
     var indexContent = decodeURIComponent(escape(atob(indexData.content)));
     var scriptContent = decodeURIComponent(escape(atob(scriptData.content)));
     var ratingsContent = ratingsData ? decodeURIComponent(escape(atob(ratingsData.content))) : '';
     var maxId = 0;
-    // card badges in ../HTML/index.html are the real serial numbers — script.js also
+    // card badges in HTML/index.html are the real serial numbers — script.js also
     // holds year keys like "2026": { that must never count as anime IDs
     var badgeMax = indexContent.match(/class="badge">#(\d+)</g);
     if (badgeMax) badgeMax.forEach(function(m) { var n = parseInt(m.replace(/\D/g,'')); if (n > maxId) maxId = n; });
@@ -10273,7 +10273,7 @@ async function commitAddAnime() {
         ratingsContent = _before + ',' + duelEntry + '\n}' + ratingsContent.substring(_rc + 1);
       }
     } else {
-      // ../Data/anime-ratings.json does not exist yet — create it with this single entry
+      // Data/anime-ratings.json does not exist yet — create it with this single entry
       ratingsContent = '{\n' + duelEntry + '\n}';
     }
     if (genre) {
@@ -11114,7 +11114,7 @@ function toggleAccountPop(force) {
 // Where an OAuth provider should send the visitor back to.
 //
 // This site's router rewrites the address bar to /my-anime-list/home, but GitHub
-// Pages does not actually serve that path — it serves ../HTML/404.html, whose SPA
+// Pages does not actually serve that path — it serves HTML/404.html, whose SPA
 // redirect bounces to the root and LOSES the #access_token in the process, so a
 // redirect login looks like it did nothing. Google never noticed because it
 // signs in through a popup (id_token) instead of a redirect.
@@ -11203,7 +11203,7 @@ function authFail(msg) {
    The router rewrites the address bar on boot (pushState('home')), which
    throws away both ?code=… (PKCE) and #access_token=… before this client —
    created lazily — ever looks at the URL. The first inline script in
-   ../HTML/index.html stores them in window.__AUTH_REDIRECT; this hands them to
+   HTML/index.html stores them in window.__AUTH_REDIRECT; this hands them to
    Supabase, so GitHub sign-in actually lands instead of silently doing
    nothing. Works for a code (PKCE) or for raw tokens in the fragment. */
 var AUTH_REDIRECT_DONE = false;

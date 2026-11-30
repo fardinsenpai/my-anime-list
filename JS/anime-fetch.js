@@ -14,7 +14,7 @@
                           when Jikan is blocked by the network.
      · Local fit        — if both of the above fail, MAL is estimated from the
                           AniList score with the line fitted on this site's own
-                          ../Data/anime-ratings.json (0.0725 * score + 2.2649, R² 0.72)
+                          Data/anime-ratings.json (0.0725 * score + 2.2649, R² 0.72)
                           and is clearly labelled as an estimate.
 
    The form field ids are the same in ../HTML/index.html (in-page panel) and ../HTML/admin.html,
@@ -663,7 +663,7 @@
       loadRatings().then(function (d) { done(d); }, function () { done(null); });
       return;
     }
-    fetch('../Data/anime-ratings.json', { cache: 'no-cache' })
+    fetch('Data/anime-ratings.json', { cache: 'no-cache' })
       .then(function (r) { return r.json(); })
       .then(function (d) { done(d); }, function () { done(null); });
   }
