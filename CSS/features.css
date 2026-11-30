@@ -516,7 +516,16 @@
   box-shadow: 0 4px 14px rgba(0, 230, 255, .3);
 }
 .sm-toggle:active { transform: translateY(0); }
-''', path='C:\\Users\\Mc\\AppData\\Local\\Temp\\opencode\\newblock.css')
+.sm-toggle--clothes {
+  border-color: rgba(255, 215, 0, .45);
+  background: rgba(255, 215, 0, .1);
+  color: #ffe9a8;
+}
+.sm-toggle--clothes:hover {
+  background: rgba(255, 215, 0, .22);
+  border-color: #22ff88;
+  box-shadow: 0 4px 14px rgba(255, 215, 0, .25);
+}
 /* === stickmen custom color palette === */
 .sm-palette {
   display: flex;
@@ -670,6 +679,7 @@
   transform: translateX(-50%);
   width: 120px;
   height: 190px;
+  transition: opacity .8s ease;
 }
 .top-swing .ts-rig {
   position: absolute;
@@ -709,6 +719,7 @@
   box-shadow: 0 0 6px rgba(34,255,136,.8);
 }
 .top-swing .ts-pop { animation: tsPop .3s ease both; }
+.top-swing .ts-clothes { opacity: var(--ts-clothes-op, 1); transition: opacity .25s ease; }
 @keyframes tsSway { 0%,100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 @keyframes tsWave { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(14deg); } }
 @keyframes tsKick { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-9deg); } }
