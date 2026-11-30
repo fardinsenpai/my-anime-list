@@ -9849,7 +9849,7 @@ async function commitMangaReading() {
     var img = foundCard.querySelector('.poster-wrap img').src;
     if (!meta) meta = 'Manga';
     var chapterDisplay = totalChapter ? 'Chapter ' + curChapter + ' / ' + totalChapter : 'Chapter ' + curChapter;
-    var data = await githubFetch('HTML/index.html');
+    var data = await githubFetch('index.html');
     if (!data) { hideLoading(); saveCommitResult('reading', false, 'fetch failed'); msgFail('Failed to fetch. Check PAT.'); return; }
     var content = decodeURIComponent(escape(atob(data.content)));
     var readBlock = content.match(/^.*<div class="stats-bar-card">\s*<div class="stats-bar-label">📖 Currently Reading.*$/m);
@@ -9867,7 +9867,7 @@ async function commitMangaReading() {
         '</div>' +
       '</div></div>';
     content = content.replace(oldHtml, newHtml);
-    var ok = await githubCommit('HTML/index.html', content, 'admin: update reading to ' + title);
+    var ok = await githubCommit('index.html', content, 'admin: update reading to ' + title);
     hideLoading();
     saveCommitResult('reading', ok, ok ? title : 'commit failed');
     if (ok) msgOk('Reading updated: ' + title);
@@ -9991,7 +9991,7 @@ async function commitEditAnime() {
   if (!_editId || !name) { msgFail('Select anime and enter name'); return; }
   showLoading();
   try {
-    var indexData = await githubFetch('HTML/index.html');
+    var indexData = await githubFetch('index.html');
     var scriptData = await githubFetch('JS/script.js');
     if (!indexData || !scriptData) { hideLoading(); msgFail('Failed to fetch files'); return; }
     var indexContent = decodeURIComponent(escape(atob(indexData.content)));
@@ -10017,7 +10017,7 @@ async function commitEditAnime() {
     if (malVal !== '' && isFinite(parseFloat(malVal))) {
       scriptContent = setRatingField(scriptContent, _editId, 'malScore', parseFloat(malVal));
     }
-    var ok1 = await githubCommit('HTML/index.html', indexContent, 'admin: edit anime #' + _editId + ' - ' + name);
+    var ok1 = await githubCommit('index.html', indexContent, 'admin: edit anime #' + _editId + ' - ' + name);
     var ok2 = await githubCommit('JS/script.js', scriptContent, 'admin: edit genres for #' + _editId);
     hideLoading();
     var ok = ok1 && ok2;
@@ -10034,11 +10034,11 @@ async function commitEditAnime() {
 async function commitDate(dateStr) {
   showLoading();
   try {
-    var data = await githubFetch('HTML/index.html');
+    var data = await githubFetch('index.html');
     if (!data) { hideLoading(); msgFail('Fetch failed. Check PAT.'); return; }
     var content = decodeURIComponent(escape(atob(data.content)));
     content = content.replace(/(<span id="lastUpdatedDate">)(.*?)(<\/span>)/, '$1' + dateStr + '$3');
-    var ok = await githubCommit('HTML/index.html', content, 'admin: update date to ' + dateStr);
+    var ok = await githubCommit('index.html', content, 'admin: update date to ' + dateStr);
     hideLoading();
     saveCommitResult('date', ok, ok ? dateStr : 'commit failed');
     if (ok) { msgOk('Date updated to ' + dateStr); var el = document.getElementById('lastUpdatedDate'); if (el) el.textContent = dateStr; }
@@ -10123,7 +10123,7 @@ async function commitWatching() {
       var seasonEl = foundCard.querySelector('.back-season');
       season = seasonEl ? seasonEl.textContent.replace(/[🌸📺]/g,'').trim() : 'Season-1';
     }
-    var data = await githubFetch('HTML/index.html');
+    var data = await githubFetch('index.html');
     if (!data) { hideLoading(); msgFail('Failed to fetch. Check PAT.'); return; }
     var content = decodeURIComponent(escape(atob(data.content)));
     var watchBlock = content.match(/^.*<div class="stats-bar-card">\s*<div class="stats-bar-label">🎬 Currently Watching.*$/m);
@@ -10141,7 +10141,7 @@ async function commitWatching() {
         '</div>' +
       '</div></div>';
     content = content.replace(oldHtml, newHtml);
-    var ok = await githubCommit('HTML/index.html', content, 'admin: update watching to ' + title);
+    var ok = await githubCommit('index.html', content, 'admin: update watching to ' + title);
     hideLoading();
     saveCommitResult('watching', ok, ok ? title : 'commit failed');
     if (ok) msgOk('Watching updated to: ' + title);
@@ -10209,7 +10209,7 @@ async function commitAddAnime() {
   if (!title || !img) { msgFail('Title and Image URL required'); return; }
   showLoading();
   try {
-    var indexData = await githubFetch('HTML/index.html');
+    var indexData = await githubFetch('index.html');
     var scriptData = await githubFetch('JS/script.js');
     var ratingsData = await githubFetch('Data/anime-ratings.json');
     if (!indexData || !scriptData) { hideLoading(); saveCommitResult('add-anime', false, 'fetch failed (HTML/index.html / script.js)'); msgFail('Failed to fetch files. Check PAT.'); return; }
@@ -10280,7 +10280,7 @@ async function commitAddAnime() {
       var addGenres = genre.split(/[,·]/).map(function(g) { return g.trim(); }).filter(Boolean);
       scriptContent = applyGenres(scriptContent, nextId, addGenres);
     }
-    var ok1 = await githubCommit('HTML/index.html', indexContent, 'admin: add anime #' + nextId + ' - ' + title);
+    var ok1 = await githubCommit('index.html', indexContent, 'admin: add anime #' + nextId + ' - ' + title);
     var ok2 = await githubCommit('JS/script.js', scriptContent, 'admin: add data for anime #' + nextId + ' - ' + title);
     var ok3 = await githubCommit('Data/anime-ratings.json', ratingsContent, 'admin: duel data for anime #' + nextId + ' - ' + title);
     hideLoading();
