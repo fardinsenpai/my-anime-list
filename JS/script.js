@@ -2655,6 +2655,29 @@ let currentModelIndex = 0;
 
 /* Optional Gemini provider beside Groq. Groq stays the default and is used
    automatically whenever Gemini is not configured or fails. */
+/* When set, every AI call goes through this Worker and no key exists in the
+   browser at all. Empty/placeholder means the old direct-key mode. */
+const AI_PROXY_URL = 'AI_PROXY_URL_PLACEHOLDER';
+function proxyReady() {
+  return AI_PROXY_URL && !/^AI_PROXY_URL_/.test(AI_PROXY_URL);
+}
+async function proxyCall(provider, action, payload, model) {
+  var res = await fetch(AI_PROXY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider: provider, action: action, payload: payload, model: model })
+  });
+  var data = await res.json().catch(function () { return null; });
+  var out = data && data.data;
+  /* Gemini's native reply -> the choices[] shape the chat already reads */
+  if (provider === 'gemini' && out && out.candidates && !out.choices) {
+    var parts = out.candidates[0] && out.candidates[0].content && out.candidates[0].content.parts;
+    var textOut = parts ? parts.map(function (p) { return p.text || ''; }).join('') : '';
+    out = { choices: [{ message: { content: textOut } }] };
+  }
+  return { ok: !!(res.ok && data && data.ok), status: res.status, data: out, error: data && data.error };
+}
+
 const GEMINI_API_KEY = 'GEMINI_KEY_1';
 let GEMINI_API_KEYS = ['GEMINI_KEY_1', 'GEMINI_KEY_2'].filter(function (k) { return k && !/^GEMINI_KEY_/.test(k); });
 let geminiKeyIndex = 0;
@@ -2746,6 +2769,16 @@ function getNextKeyIndex() {
 }
 
 async function fetchWithFallback(body) {
+  /* Worker proxy mode: no keys in the browser at all */
+  if (proxyReady()) {
+    try {
+      var pr = await proxyCall(AI_PROVIDER === 'gemini' ? 'gemini' : 'groq', 'chat', body, (GEMINI_MODELS && GEMINI_MODELS[0]));
+      if (pr.ok && pr.data) {
+        return { ok: true, status: 200, json: function () { return Promise.resolve(pr.data); } };
+      }
+      if (pr.error) console.warn('AI proxy error:', pr.error);
+    } catch (e) { console.warn('AI proxy unavailable:', e && e.message); }
+  }
   /* Gemini first when the admin selected it; any failure falls through to
      the existing Groq key/model rotation, so the chat never goes down. */
   if (geminiReady()) {
@@ -9087,12 +9120,17 @@ async function gradeGeminiModels(models) {
     try {
       var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
-      var r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 8 } }),
-        signal: ctl ? ctl.signal : undefined
-      });
+      var r;
+      if (proxyReady()) {
+        r = await proxyCall('gemini', 'chat', { contents: [{ role: 'user', parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 8 } }, model);
+      } else {
+        r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 8 } }),
+          signal: ctl ? ctl.signal : undefined
+        });
+      }
       if (timer) clearTimeout(timer);
       var ms = Date.now() - started;
       quality = r.ok ? (ms < 2500 ? 'green' : 'yellow') : 'red';
@@ -9114,9 +9152,17 @@ async function refreshGeminiModels() {
   }
   if (st) st.textContent = 'fetching Gemini model list...';
   try {
-    var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
-    var j = await r.json();
-    if (!r.ok || !j.models) throw new Error('HTTP ' + r.status);
+    var j;
+    if (proxyReady()) {
+      var gm = await proxyCall('gemini', 'models', null, GEMINI_MODELS[0]);
+      if (!gm.ok) throw new Error('proxy HTTP ' + gm.status);
+      j = gm.data;
+    } else {
+      var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+      j = await r.json();
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    }
+    if (!j.models) throw new Error('no Gemini models returned');
     var names = j.models.filter(function (m) {
       var methods = m.supportedGenerationMethods || [];
       return methods.indexOf('generateContent') > -1 && /gemini/i.test(m.name || '');
@@ -9166,9 +9212,16 @@ async function refreshAiModels() {
   if (!sel || !status) return;
   status.textContent = 'fetching Groq model list...';
   try {
-    var res = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + GROQ_API_KEYS[0] } });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    var data = await res.json();
+    var data;
+    if (proxyReady()) {
+      var gr = await proxyCall('groq', 'models', null);
+      if (!gr.ok) throw new Error('proxy HTTP ' + gr.status);
+      data = gr.data;
+    } else {
+      var res = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + GROQ_API_KEYS[0] } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      data = await res.json();
+    }
     var deny = /prompt-guard|safeguard|whisper|orpheus|tts|embed|stable-diffusion/i;
     var list = (data.data || []).filter(function(m) {
       if (m.active === false) return false;

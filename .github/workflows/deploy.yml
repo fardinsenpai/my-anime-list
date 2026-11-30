@@ -18,7 +18,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Inject API keys
+      - name: Inject API keys (or point to the AI proxy)
         env:
           G1: ${{ secrets.GROQ_KEY_1 }}
           G2: ${{ secrets.GROQ_KEY_2 }}
@@ -27,31 +27,40 @@ jobs:
           G5: ${{ secrets.GROQ_KEY_5 }}
           M1: ${{ secrets.GEMINI_KEY_1 }}
           M2: ${{ secrets.GEMINI_KEY_2 }}
+          PX: ${{ secrets.AI_PROXY_URL }}
         run: |
-          have=0
-          for i in 1 2 3 4 5; do
-            eval val=\$G$i
-            if [ -n "$val" ]; then
-              have=1
-              sed -i "s|GROQ_KEY_${i}|${val}|g" JS/script.js
-            else
-              sed -i "s|GROQ_KEY_${i}||g" JS/script.js
+          if [ -n "$PX" ]; then
+            # secure mode: the browser only knows the Worker URL
+            sed -i "s|AI_PROXY_URL_PLACEHOLDER|${PX}|g" JS/script.js
+            for i in 1 2 3 4 5; do sed -i "s|GROQ_KEY_${i}||g" JS/script.js; done
+            for i in 1 2; do sed -i "s|GEMINI_KEY_${i}||g" JS/script.js; done
+          else
+            # legacy mode: keys injected at build time (public)
+            have=0
+            for i in 1 2 3 4 5; do
+              eval val=\$G$i
+              if [ -n "$val" ]; then
+                have=1
+                sed -i "s|GROQ_KEY_${i}|${val}|g" JS/script.js
+              else
+                sed -i "s|GROQ_KEY_${i}||g" JS/script.js
+              fi
+            done
+            for i in 1 2; do
+              eval val=\$M$i
+              if [ -n "$val" ]; then
+                sed -i "s|GEMINI_KEY_${i}|${val}|g" JS/script.js
+              else
+                sed -i "s|GEMINI_KEY_${i}||g" JS/script.js
+              fi
+            done
+            if [ "$have" -eq 0 ]; then
+              echo "::error::No GROQ_KEY set and no AI_PROXY_URL. Add at least one secret."
+              exit 1
             fi
-          done
-          for i in 1 2; do
-            eval val=\$M$i
-            if [ -n "$val" ]; then
-              sed -i "s|GEMINI_KEY_${i}|${val}|g" JS/script.js
-            else
-              sed -i "s|GEMINI_KEY_${i}||g" JS/script.js
-            fi
-          done
-          if [ "$have" -eq 0 ]; then
-            echo "::error::No GROQ_KEY_1..5 secret is set. Add at least one in Settings -> Secrets and variables -> Actions."
-            exit 1
           fi
-          if grep -qE 'GROQ_KEY_[0-9]|GEMINI_KEY_[0-9]' JS/script.js; then
-            echo "::error::Key injection left a placeholder in JS/script.js. The deploy was stopped before publishing a broken AI."
+          if grep -qE 'GROQ_KEY_[0-9]|GEMINI_KEY_[0-9]|AI_PROXY_URL_PLACEHOLDER' JS/script.js; then
+            echo "::error::Key injection left a placeholder in JS/script.js. Deploy stopped."
             exit 1
           fi
       - name: Write the build stamp

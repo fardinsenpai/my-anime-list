@@ -43,6 +43,22 @@ var SPECIAL_CARD_NAMES = {
 };
 var AWARD_WINNERS = {};
 var GROQ_MODELS = [];
+var AI_PROXY_URL = 'AI_PROXY_URL_PLACEHOLDER';
+function proxyReady() { return AI_PROXY_URL && !/^AI_PROXY_URL_/.test(AI_PROXY_URL); }
+async function proxyCall(provider, action, payload, model) {
+  var res = await fetch(AI_PROXY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider: provider, action: action, payload: payload, model: model })
+  });
+  var d = await res.json().catch(function () { return null; });
+  var out = d && d.data;
+  if (provider === 'gemini' && out && out.candidates && !out.choices) {
+    var parts = out.candidates[0] && out.candidates[0].content && out.candidates[0].content.parts;
+    out = { choices: [{ message: { content: parts ? parts.map(function (p) { return p.text || ''; }).join('') : '' } }] };
+  }
+  return { ok: !!(res.ok && d && d.ok), status: res.status, data: out, error: d && d.error };
+}
 var AI_PROVIDER = 'groq';
 var GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.8-flash'];
 var GEMINI_API_KEY = '';
@@ -414,6 +430,7 @@ async function loadAdminData() {
     AI_PROVIDER = grabLiteral(jsText, 'AI_PROVIDER') || 'groq';
     GEMINI_MODELS = grabLiteral(jsText, 'GEMINI_MODELS') || ['gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.8-flash'];
     GEMINI_API_KEY = grabLiteral(jsText, 'GEMINI_API_KEY') || '';
+    AI_PROXY_URL = grabLiteral(jsText, 'AI_PROXY_URL') || 'AI_PROXY_URL_PLACEHOLDER';
     GEMINI_API_KEYS = grabLiteral(jsText, 'GEMINI_API_KEYS') || [];
     var avatars = grabLiteral(jsText, 'CHAT_AVATARS');
     if (avatars && typeof avatars === 'object') CHAT_AVATARS = avatars;
@@ -1358,12 +1375,17 @@ async function gradeGeminiModels(models) {
     try {
       var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
-      var r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 8 } }),
-        signal: ctl ? ctl.signal : undefined
-      });
+      var r;
+      if (proxyReady()) {
+        r = await proxyCall('gemini', 'chat', { contents: [{ role: 'user', parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 8 } }, model);
+      } else {
+        r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 8 } }),
+          signal: ctl ? ctl.signal : undefined
+        });
+      }
       if (timer) clearTimeout(timer);
       var ms = Date.now() - started;
       quality = r.ok ? (ms < 2500 ? 'green' : 'yellow') : 'red';
@@ -1385,9 +1407,17 @@ async function refreshGeminiModels() {
   }
   if (st) st.textContent = 'fetching Gemini model list...';
   try {
-    var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
-    var j = await r.json();
-    if (!r.ok || !j.models) throw new Error('HTTP ' + r.status);
+    var j;
+    if (proxyReady()) {
+      var gm = await proxyCall('gemini', 'models', null, GEMINI_MODELS[0]);
+      if (!gm.ok) throw new Error('proxy HTTP ' + gm.status);
+      j = gm.data;
+    } else {
+      var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+      j = await r.json();
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    }
+    if (!j.models) throw new Error('no Gemini models returned');
     var names = j.models.filter(function (m) {
       var methods = m.supportedGenerationMethods || [];
       return methods.indexOf('generateContent') > -1 && /gemini/i.test(m.name || '');
