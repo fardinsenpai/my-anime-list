@@ -245,7 +245,7 @@ const AWARD_WINNERS = {
   "2026": { id: 1,   title: "My Hero Academia FINAL SEASON" },
   "2025": { id: 10,  title: "Solo Leveling" },
   "2024": { id: 11,  title: "Jujutsu Kaisen Season 2" },
-  "2021": { id: 29,  title: "Attack on Titan Final Season" },
+  "2021": { id: 11,  title: "Jujutsu Kaisen" },
   "2023": { id: 75,  title: "Cyberpunk: Edgerunners" },
   "2022": { id: 29,  title: "Attack on Titan Final Season" },
   "2020": { id: 24,  title: "Demon Slayer" },
