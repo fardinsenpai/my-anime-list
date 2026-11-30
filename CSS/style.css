@@ -1695,7 +1695,7 @@ body.perf-no-blink .back-special-label::before { display: none !important; }
   animation: floatingCard 4s ease-in-out infinite;
 }
 
-/* ── lazy-motion rules (see the BOOT BUDGET block in script.js) ──────────
+/* ── lazy-motion rules (see the BOOT BUDGET block in ../JS/script.js) ──────────
    vii) only cards near the viewport float — the rest hold perfectly still
    ii)  nothing floats for the first 12s after a reload
    iv)  counters own the compositor while they animate
@@ -3936,7 +3936,7 @@ body.perf-no-counter-anim .td-base i { animation: none !important; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════
-   🧍 FULL-SCREEN 3D MASCOT + MANGA BUBBLE (guide-mascot.js)
+   🧍 FULL-SCREEN 3D MASCOT + MANGA BUBBLE (../JS/guide-mascot.js)
    The canvas is a transparent overlay above the tour dim. The tour card
    turns into a hand-drawn speech bubble pinned above her head.
    ══════════════════════════════════════════════════════════════════════ */
@@ -6712,7 +6712,7 @@ body.perf-no-glow .poster-wrap img { transition: none !important; }
   60%  { opacity: 1; filter: blur(0); }
   100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
 }
-/* hidden while Anime Duel is active (duel-system.js toggles body.duel-mode-active) */
+/* hidden while Anime Duel is active (../JS/duel-system.js toggles body.duel-mode-active) */
 body.duel-mode-active #nowStrip { display: none !important; }
 .now-ringwrap {
   position: relative;

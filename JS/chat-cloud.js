@@ -19,7 +19,7 @@
   var loadedFor = null;
 
   /* This file is its own IIFE, so it cannot borrow the readSession()
-     helper that lives inside wishlist.js / anime-games.js. It needs
+     helper that lives inside ../JS/wishlist.js / anime-games.js. It needs
      its own copy, otherwise every cloud save dies with a ReferenceError. */
   function readSession() {
     return new Promise(function (resolve) {

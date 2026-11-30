@@ -364,7 +364,7 @@
   }
 
   /* ---------------------------------------------- the entry point */
-  // script.js calls this before the old password flow; returning true means
+  // ../JS/script.js calls this before the old password flow; returning true means
   // "handled, stop here".
   function intercept(ctx) {
     // the human check comes before anything else - no tick, no sign in
@@ -469,7 +469,7 @@
   if (document.readyState === 'complete' || document.readyState === 'interactive') wire();
   else document.addEventListener('DOMContentLoaded', wire);
 
-  // the public handle used by script.js
+  // the public handle used by ../JS/script.js
   window.otpAuth = {
     intercept: intercept,
     showEmailStep: showEmailStep,

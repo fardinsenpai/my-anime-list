@@ -44,7 +44,7 @@
 
   /* the admin can add extra titles that are not cards yet */
   function extraTitles(cb) {
-    fetch('anime-ratings.json', { cache: 'force-cache' })
+    fetch('../Data/anime-ratings.json', { cache: 'force-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         var out = [];
@@ -173,17 +173,34 @@
     }
     input.addEventListener('input', refresh);
     input.addEventListener('focus', refresh);
-    input.addEventListener('blur', function () { if (!('ontouchstart' in window)) setTimeout(close, 180); });
+    /* stay open until the close button or a picked title dismisses it */
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { close(); input.blur(); }
     });
   }
 
-  document.addEventListener('click', function (e) {
-    if (!('ontouchstart' in window) && openBox && !openBox.contains(e.target) && e.target !== owner) close();
-  });
+  /* no outside-click auto-close: the list stays up until ✕ or a selection */
 
-  window.addEventListener('scroll', function () { close(); }, true);
+  /* Scrolling must not yank the dropdown away - keep it pinned under the
+     input and only the close button / a picked title dismisses it. */
+  function pin() {
+    if (!openBox || !owner) return;
+    var r = owner.getBoundingClientRect();
+    openBox.style.left = Math.round(r.left) + 'px';
+    openBox.style.top = Math.round(r.bottom + 6) + 'px';
+    openBox.style.width = Math.round(Math.max(r.width, 260)) + 'px';
+  }
+  window.addEventListener('scroll', pin, true);
+  window.addEventListener('resize', pin);
+  /* if the screen that owned the list is replaced (game start, route change),
+     drop the stale popup instead of leaving it floating over the home page */
+  try {
+    var obs = new MutationObserver(function () {
+      if (openBox && owner && !owner.isConnected) close();
+    });
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  } catch (e) {}
+  window.addEventListener('popstate', close);
 
   window.AnimeSearch = {
     attach: attach,

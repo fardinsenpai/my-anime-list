@@ -1,10 +1,10 @@
 /* ============================================================
    ANIME TOURNAMENT MODE
-   Reuses duel-system.css design tokens (:root vars, fonts).
+   Reuses ../CSS/duel-system.css design tokens (:root vars, fonts).
    All classes prefixed tourney- to avoid collisions.
    ============================================================ */
 
-/* ---- Tokens (mirror duel-system.css :root for safety) ---- */
+/* ---- Tokens (mirror ../CSS/duel-system.css :root for safety) ---- */
 :root {
   --tourney-cyan:    #00f0ff;
   --tourney-magenta: #ff00aa;

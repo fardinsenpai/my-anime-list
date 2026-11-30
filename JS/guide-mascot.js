@@ -10,11 +10,11 @@
      loaded and used instead of the built-in figure.
    • Otherwise a toon-shaded chibi Alisa is built from three.js geometry.
    • Nothing loads until the tour starts (createGuide() is imported on
-     demand from script.js), and rendering stops when the tour closes.
+     demand from ../JS/script.js), and rendering stops when the tour closes.
    ══════════════════════════════════════════════════════════════════════ */
 
 const MODEL_CANDIDATES = [
-  './Komi%20Shouko.vrm',
+  '../Assets/Komi%20Shouko.vrm',
   'assets/guide/alisa.vrm',
   'assets/guide/alisa.glb'
 ];

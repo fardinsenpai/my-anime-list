@@ -33,25 +33,25 @@ jobs:
             eval val=\$G$i
             if [ -n "$val" ]; then
               have=1
-              sed -i "s|GROQ_KEY_${i}|${val}|g" script.js
+              sed -i "s|GROQ_KEY_${i}|${val}|g" JS/script.js
             else
-              sed -i "s|GROQ_KEY_${i}||g" script.js
+              sed -i "s|GROQ_KEY_${i}||g" JS/script.js
             fi
           done
           for i in 1 2; do
             eval val=\$M$i
             if [ -n "$val" ]; then
-              sed -i "s|GEMINI_KEY_${i}|${val}|g" script.js
+              sed -i "s|GEMINI_KEY_${i}|${val}|g" JS/script.js
             else
-              sed -i "s|GEMINI_KEY_${i}||g" script.js
+              sed -i "s|GEMINI_KEY_${i}||g" JS/script.js
             fi
           done
           if [ "$have" -eq 0 ]; then
             echo "::error::No GROQ_KEY_1..5 secret is set. Add at least one in Settings -> Secrets and variables -> Actions."
             exit 1
           fi
-          if grep -qE 'GROQ_KEY_[0-9]|GEMINI_KEY_[0-9]' script.js; then
-            echo "::error::Key injection left a placeholder in script.js. The deploy was stopped before publishing a broken AI."
+          if grep -qE 'GROQ_KEY_[0-9]|GEMINI_KEY_[0-9]' JS/script.js; then
+            echo "::error::Key injection left a placeholder in JS/script.js. The deploy was stopped before publishing a broken AI."
             exit 1
           fi
       - name: Write the build stamp

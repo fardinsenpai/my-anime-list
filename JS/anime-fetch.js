@@ -14,10 +14,10 @@
                           when Jikan is blocked by the network.
      · Local fit        — if both of the above fail, MAL is estimated from the
                           AniList score with the line fitted on this site's own
-                          anime-ratings.json (0.0725 * score + 2.2649, R² 0.72)
+                          ../Data/anime-ratings.json (0.0725 * score + 2.2649, R² 0.72)
                           and is clearly labelled as an estimate.
 
-   The form field ids are the same in index.html (in-page panel) and admin.html,
+   The form field ids are the same in ../HTML/index.html (in-page panel) and ../HTML/admin.html,
    so one implementation serves both.
    ============================================================================ */
 (function () {
@@ -641,7 +641,7 @@
 
   /* ── site ratings DB ────────────────────────────────────────────────
      characters / animRating / animePlanet live in anime-ratings.json.
-     They must NEVER be read from RATING_DATA (script.js) — that object
+     They must NEVER be read from RATING_DATA (../JS/script.js) — that object
      only carries { rating, season, malScore } and has no title field, so
      looking a title up there always failed and FETCH fell back to a
      made-up estimate (round(mal*2)/2). That was the bug: the boxes were
@@ -663,7 +663,7 @@
       loadRatings().then(function (d) { done(d); }, function () { done(null); });
       return;
     }
-    fetch('anime-ratings.json', { cache: 'no-cache' })
+    fetch('../Data/anime-ratings.json', { cache: 'no-cache' })
       .then(function (r) { return r.json(); })
       .then(function (d) { done(d); }, function () { done(null); });
   }

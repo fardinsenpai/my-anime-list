@@ -5,49 +5,49 @@
    the first time they are seen. API calls (the AI chat, Supabase, AniList)
    always go to the network - when there is none, the site still runs.
    ══════════════════════════════════════════════════════════════════════ */
-var VERSION = 'fardin-hub-v78';
+var VERSION = 'fardin-hub-v79';
 var IMG_VERSION = 'fardin-img-v1';
 var CORE = [
   './',
-  './index.html',
-  './style.css',
-  './features.css',
-  './chat-styles.css',
-  './duel-system.css',
-  './tournament.css',
-  './anime-games.css',
-  './login-otp.css',
-  './search-suggest.css',
-  './script.js',
-  './tierlist.js',
-  './stickmen.js',
-  './shortcuts.js',
-  './perf-guard.js',
-  './duel-system.js',
-  './tournament.js',
-  './game-data.js',
-  './game-data-extra.js',
-  './game-data-facts.js',
-  './anime-search.js',
-  './anime-games.js',
-  './chat-cloud.js',
-  './wishlist.js',
-  './anime-fetch.js',
-  './quest-data.js',
-  './guide-mascot.js',
-  './site-knowledge.js',
-  './site-knowledge.json',
-  './anime-data.js',
-  './watch-links.js',
-  './anime-ratings.json',
-  './anime-dubs.json',
-  './itch-games.json',
-  './manifest.json',
-  './logo.png',
-  './logo-2.png',
-  './login-otp.js',
-  './privacy.html',
-  './terms.html'
+  './',
+  './CSS/style.css',
+  './CSS/features.css',
+  './CSS/chat-styles.css',
+  './CSS/duel-system.css',
+  './CSS/tournament.css',
+  './CSS/anime-games.css',
+  './CSS/login-otp.css',
+  './CSS/search-suggest.css',
+  './JS/script.js',
+  './JS/tierlist.js',
+  './JS/stickmen.js',
+  './JS/shortcuts.js',
+  './JS/perf-guard.js',
+  './JS/duel-system.js',
+  './JS/tournament.js',
+  './JS/game-data.js',
+  './JS/game-data-extra.js',
+  './JS/game-data-facts.js',
+  './JS/anime-search.js',
+  './JS/anime-games.js',
+  './JS/chat-cloud.js',
+  './JS/wishlist.js',
+  './JS/anime-fetch.js',
+  './JS/quest-data.js',
+  './JS/guide-mascot.js',
+  './JS/site-knowledge.js',
+  './Data/site-knowledge.json',
+  './JS/anime-data.js',
+  './JS/watch-links.js',
+  './Data/anime-ratings.json',
+  './Data/anime-dubs.json',
+  './Data/itch-games.json',
+  './Data/manifest.json',
+  './Assets/logo.png',
+  './Assets/logo-2.png',
+  './JS/login-otp.js',
+  './HTML/privacy.html',
+  './HTML/terms.html'
 ];
 
 /* Versioned URLs (script.js?v=…) must still find the unversioned copy
@@ -122,7 +122,7 @@ self.addEventListener('fetch', function (e) {
 
   /* a page: network first, the cached copy when there is no network.
      IMPORTANT: the response is cached under the URL that was requested -
-     caching every navigation under './index.html' would poison the app
+     caching every navigation under './' would poison the app
      shell with the admin page the moment somebody opens it. */
   if (req.mode === 'navigate') {
     e.respondWith(
@@ -134,7 +134,7 @@ self.addEventListener('fetch', function (e) {
         return res;
       }).catch(function () {
         return cacheMatch(req).then(function (hit) {
-          return hit || cacheMatch('./index.html');
+          return hit || cacheMatch('./');
         });
       })
     );

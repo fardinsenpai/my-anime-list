@@ -3,7 +3,7 @@
    Emoji sets: three or four pictures that stand in for a series.
    True/False: 500+ statements about the anime in the list. The pool carries
    both truths and deliberate lies; the game builds every round with exactly
-   five TRUE and five FALSE statements (balancedFactRound in anime-games.js).
+   five TRUE and five FALSE statements (balancedFactRound in ../JS/anime-games.js).
    ══════════════════════════════════════════════════════════════════════ */
 window.EMOJI_SETS = {
   'My Hero Academia': ['🦸', '💥', '🏫'],

@@ -2384,3 +2384,35 @@
   -webkit-overflow-scrolling: touch;
 }
 .ag-wrap--game .ag-result { position: relative; z-index: 2; }
+
+/* ── cleaner How to Play button + mobile start screen ── */
+.ag-wrap .ag-howto-btn {
+  position: absolute;
+  right: 60px;
+  top: 12px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 240, 255, .45);
+  background: linear-gradient(135deg, rgba(0, 240, 255, .16), rgba(99, 102, 241, .16));
+  color: #dffaff;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .8px;
+  box-shadow: 0 0 16px -6px rgba(0, 240, 255, .7), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.ag-wrap .ag-howto-btn:hover,
+.ag-wrap .ag-howto-btn.active {
+  border-color: #00f0ff;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(0, 240, 255, .32), rgba(99, 102, 241, .3));
+  box-shadow: 0 0 24px -4px rgba(0, 240, 255, .85);
+}
+.ag-stage .ag-howto { text-align: left; margin-top: 16px; }
+.ag-stage .ag-howto .ag-howto-list { font-size: 12px; }
+@media (max-width: 640px) {
+  .ag-wrap .ag-howto-btn { right: 52px; top: 8px; min-height: 32px; padding: 0 10px; font-size: 11px; }
+  .ag-start .ag-btn--big { min-width: 190px; }
+  .ag-stage .ag-howto { padding: 12px 14px; margin-top: 12px; }
+}

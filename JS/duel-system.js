@@ -40,8 +40,8 @@
     // Fetch fresh
     try {
       // no-cache: revalidate with the server (ETag) so an edited
-      // anime-ratings.json is never served from a stale HTTP cache
-      const res  = await fetch('anime-ratings.json', { cache: 'no-cache' });
+      // ../Data/anime-ratings.json is never served from a stale HTTP cache
+      const res  = await fetch('../Data/anime-ratings.json', { cache: 'no-cache' });
       if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       DuelState.animeDatabase = Array.isArray(data) ? data : Object.values(data);
@@ -76,7 +76,7 @@
   function isDuelPathAllowed() {
     var p = (window.location.pathname || '').replace(/\/+$/, '');
 
-    // Local preview: file:///E:/Text/index.html — 404.html বাদ
+    // Local preview: file:///E:/Text/index.html — ../HTML/404.html বাদ
     if (window.location.protocol === 'file:') {
       return /\/index\.html$/i.test(p) || p === '' || p === '/';
     }

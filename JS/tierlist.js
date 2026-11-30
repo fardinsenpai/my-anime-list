@@ -274,7 +274,7 @@
     cv.width = W * S; cv.height = H * S;
     var ctx = cv.getContext('2d');
     ctx.scale(S, S);
-    var logoImg = await loadImage(SITE_BASE + 'logo-2.png');
+    var logoImg = await loadImage(SITE_BASE + 'Assets/logo-2.png');
 
     var bg = ctx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, '#1a0a24');

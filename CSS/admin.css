@@ -6,7 +6,7 @@
      · night — black glass, neon green, glow accents
 
    Everything colour-related is a token in :root / [data-theme=dark], so
-   the theme button repaints the whole panel. Only admin.html loads this
+   the theme button repaints the whole panel. Only ../HTML/admin.html loads this
    file; nothing here touches the main site.
    ══════════════════════════════════════════════════════════════════════ */
 

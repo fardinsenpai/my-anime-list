@@ -1187,8 +1187,8 @@
       '<div class="ag-start">' +
         '<div class="ag-start-title">' + esc(title) + '</div>' +
         '<p class="ag-start-note">' + esc(note) + '</p>' +
-        howToBlock(key) +
         '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">START ▸</button>' +
+        howToBlock(key) +
       '</div>';
     var b = api.stage.querySelector('#' + btnId);
     if (b) b.onclick = onStart;
@@ -1265,7 +1265,7 @@
       var verdicts = wrap.querySelectorAll('.ag-stage .ag-verdict');
       var v = verdicts.length ? verdicts[verdicts.length - 1] : null;
       if (!v) return;
-      try { v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      try { v.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       catch (e) { try { v.scrollIntoView(); } catch (e2) {} }
     }, 60);
   }
@@ -2155,7 +2155,14 @@
         note.className = 'ag-saved-note ' + (saved ? 'ag-saved-note--yes' : '');
       }
     }, 900);
-    wrap.querySelector('#agAgain').onclick = function () { openGameScreen(key); };
+    wrap.querySelector('#agAgain').onclick = function () {
+      openGameScreen(key);
+      /* go straight into a fresh round, just like the hub's PLAY card */
+      setTimeout(function () {
+        var start = document.querySelector('#gamesHubBody .ag-start .ag-btn--go');
+        if (start) start.click();
+      }, 120);
+    };
     wrap.querySelector('#agBackHub').onclick = function () { renderHub(); };
   }
 
@@ -2186,10 +2193,10 @@
     arcade: buildArcadeGame
   };
 
-  /* the itch.io arcade - the games are fetched into itch-games.json */
+  /* the itch.io arcade - the games are fetched into ../Data/itch-games.json */
   function buildArcadeGame(api) {
     api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">Loading the arcade...</div></div>';
-    fetch(SITE_BASE + 'itch-games.json?v=20261112a', { cache: 'no-cache' })
+    fetch(SITE_BASE + 'Data/itch-games.json?v=20261112a', { cache: 'no-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         var list = (j && j.games) || [];

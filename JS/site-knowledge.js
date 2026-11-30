@@ -6,9 +6,9 @@
    answering from memory.
 
    How it works:
-     1. scripts/build-site-knowledge.js reads index.html + quest-data.js +
-        game-data.js + game-data-extra.js + game-data-facts.js and writes
-        site-knowledge.json (the "files" of the site in one bundle).
+     1. scripts/build-site-knowledge.js reads ../HTML/index.html + ../JS/quest-data.js +
+        ../JS/game-data.js + ../JS/game-data-extra.js + ../JS/game-data-facts.js and writes
+        ../Data/site-knowledge.json (the "files" of the site in one bundle).
      2. This module loads that bundle, merges it with the live DOM (so the
         card data is never stale) and can pull out the rows that matter for
         a question.
@@ -25,7 +25,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var DATA = null;      /* the parsed site-knowledge.json                */
+  var DATA = null;      /* the parsed ../Data/site-knowledge.json                */
   var ROWS = [];        /* the anime rows (live DOM in the browser)      */
   var SPECIAL = {};     /* the special card kinds                        */
   var LOADING = null;   /* the in-flight load promise                    */
@@ -115,7 +115,7 @@
   function load(url) {
     if (DATA) return Promise.resolve(DATA);
     if (LOADING) return LOADING;
-    var target = url || 'site-knowledge.json';
+    var target = url || '../Data/site-knowledge.json';
     /* the default cache mode: the service worker keeps the file for
        offline use, and a hard cache request fails on some browsers */
     LOADING = fetch(target)
@@ -125,7 +125,7 @@
     return LOADING;
   }
 
-  /* data = the parsed site-knowledge.json, rows = the live anime rows */
+  /* data = the parsed ../Data/site-knowledge.json, rows = the live anime rows */
   function use(data, rows) {
     if (data) DATA = data;
     if (rows) ROWS = rows;
