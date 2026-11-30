@@ -1120,6 +1120,21 @@ function readCommitLog() {
   } catch (e) { return []; }
 }
 
+/* A commit is written locally AND mirrored to Supabase. When the cloud list
+   is merged back, the same event can appear twice (local copy + cloud copy).
+   Collapse rows that share kind, detail and minute. */
+function dedupeHistory(rows) {
+  var seen = {}, out = [];
+  (rows || []).forEach(function (row) {
+    var minute = String(row.t || '').slice(0, 16);      // YYYY-MM-DDTHH:MM
+    var key = [row.k, String(row.d || ''), minute, !!row.ok].join('|');
+    if (seen[key]) return;
+    seen[key] = 1;
+    out.push(row);
+  });
+  return out;
+}
+
 /* Pull the shared list from Supabase, merge it with the local one, and cache
    it back to localStorage. Silently keeps whatever it already had on error. */
 function syncCommitLogFromSupabase() {
@@ -1135,6 +1150,7 @@ function syncCommitLogFromSupabase() {
       var seen = {};
       merged.forEach(function (m) { seen[m.t + '|' + m.k] = 1; });
       readCommitLog().forEach(function (l) { if (!seen[l.t + '|' + l.k]) merged.push(l); });
+      merged = dedupeHistory(merged);
       merged.sort(function (a, b) { return new Date(b.t) - new Date(a.t); });
       if (merged.length > COMMIT_LOG_MAX) merged.length = COMMIT_LOG_MAX;
       try { localStorage.setItem(COMMIT_LOG_KEY, JSON.stringify(merged)); } catch (e) {}
@@ -1158,7 +1174,7 @@ var HISTORY_LABELS = {
 function renderHistoryTab() {
   var host = document.getElementById('adHistoryList');
   if (!host) return;
-  var log = readCommitLog().slice(0, HISTORY_SHOW);
+  var log = dedupeHistory(readCommitLog()).slice(0, HISTORY_SHOW);
   if (!log.length) {
     host.innerHTML = '<div class="ad-history-empty">No commits recorded yet.<br>The next admin commit will appear here.</div>';
   } else {
