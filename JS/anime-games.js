@@ -28,10 +28,12 @@
 
   var db = null;
   var player = null;
+  var adminTestPlayer = null;
   var charPool = null;
   /* pass-and-play / play-with-friends state */
   var match = null;
   var primaryPlayer = null;
+  var roomSeries = null;
 
   /* ─────────────────────────────────────────── helpers */
   function el(tag, cls, html) {
@@ -426,6 +428,19 @@
       window.GameUid.show(saved, function (uid) { saved.uid = uid; writePlayer(saved); cb(); });
       return;
     }
+    if (agAdmin) {
+      if (!adminTestPlayer) {
+        adminTestPlayer = {
+          id: 'admin-test',
+          uid: window.GameUid ? window.GameUid.random() : String(1000 + Math.floor(Math.random() * 9000)),
+          name: 'Admin Tester',
+          avatar: ''
+        };
+      }
+      player = adminTestPlayer;
+      cb();
+      return;
+    }
     signedIn().then(function (ok) {
       if (!ok) {
         openGate('Sign in to play', 'The games keep a leaderboard with your name, so you need to sign in first.', null, function () {
@@ -712,6 +727,33 @@
     });
   }
 
+  function renderRoomDashboard(root) {
+    var host = root.querySelector('#agRoomDashboard');
+    if (!host) return;
+    if (!window.GameRooms || typeof window.GameRooms.adminDashboard !== 'function') {
+      host.textContent = 'Room dashboard is unavailable.';
+      return;
+    }
+    window.GameRooms.adminDashboard().then(function (data) {
+      if (!host.isConnected) return;
+      host.innerHTML =
+        '<div class="ag-room-admin-stats">' +
+          '<div><b>' + esc(String(data.roomsCreated)) + '</b><span>Total rooms created</span></div>' +
+          '<div><b>' + esc(String(data.roomsActive)) + '</b><span>Active rooms</span></div>' +
+        '</div>' +
+        (data.logs.length ? '<div class="ag-room-admin-logs">' + data.logs.map(function (row) {
+          var label = row.action === 'room_created' ? 'Created room ' + row.room_id
+            : row.action === 'match_started' ? row.host_name + ' vs ' + row.guest_name + ' started ' + row.game_key
+            : row.player_name + ' played ' + row.game_key + ' (' + row.score + '/' + row.max_score + ')';
+          return '<div class="ag-room-admin-log"><span>' + esc(label || 'Room activity') +
+            '</span><time>' + esc(whenText(row.created_at)) + '</time></div>';
+        }).join('') + '</div>' : '<div class="ag-board-empty">No room activity recorded yet.</div>');
+    }).catch(function (error) {
+      if (host.isConnected) host.textContent = 'Could not load room statistics. Check Supabase configuration.';
+      console.error('Room dashboard load failed:', error);
+    });
+  }
+
   /* the boards are read from the cloud again after a removal */
   function refreshBoards() {
     var overall = document.getElementById('agOverallBoard');
@@ -728,7 +770,10 @@
         gb.innerHTML = boardHtml(rows, 'No scores yet - be the first!', 'row');
       });
     }
-    if (agAdmin) renderAdminList();
+    if (agAdmin) {
+      renderAdminList();
+      renderRoomDashboard(wrap);
+    }
   }
 
   /* one click on the boards removes a result - the handler lives on the
@@ -859,11 +904,15 @@
     var wrap = el('div', 'ag-wrap');
     wrap.innerHTML =
       '<header class="ag-head">' +
-        '<div class="ag-head-title" id="agMainTitle">Anime Games to Play:</div>' +
-        (agAdmin ? '<div class="ag-admin-badge" id="agAdminBadge">BOARD KEEPER ON - TAP TO LOCK</div>' : '') +
-        '<div class="ag-head-sub">' + GAMES.length + ' games built from Fardin\'s own list - play, score, climb the board.</div>' +
-        '<button class="ag-howto-btn" id="agHowtoBtn" title="How to Play" aria-label="How to Play">(?)</button>' +
-        '<button class="ag-close" id="agHubClose" aria-label="Close">✕</button>' +
+        '<div class="ag-head-main">' +
+          '<div class="ag-head-title" id="agMainTitle">Anime Games to Play:</div>' +
+          (agAdmin ? '<div class="ag-admin-badge" id="agAdminBadge">BOARD KEEPER ON - TAP TO LOCK</div>' : '') +
+          '<div class="ag-head-sub">' + GAMES.length + ' games built from Fardin\'s own list - play, score, climb the board.</div>' +
+        '</div>' +
+        '<div class="ag-head-actions">' +
+          '<button class="ag-howto-btn" id="agHowtoBtn" title="How to Play" aria-label="How to Play">How to play</button>' +
+          '<button class="ag-close" id="agHubClose" aria-label="Close">✕</button>' +
+        '</div>' +
       '</header>' +
       '<div class="ag-howto ag-howto--hub" id="agHowtoBlock" hidden>' +
         '<div class="ag-howto-title">HOW TO PLAY</div>' +
@@ -874,12 +923,21 @@
         '</ol>' +
         '<div class="ag-howto-duel"><span class="ag-duel-vs">VS</span><span class="ag-duel-text"><b>Duel games</b> \u2014 play against the bot or invite your friends. The same board works for all of them.</span></div>' +
       '</div>' +
+      '<nav class="ag-room-quick" aria-label="Online games">' +
+        '<button type="button" data-room-action="make">Make a Room</button>' +
+        '<button type="button" data-room-action="join">Join in a Room</button>' +
+        '<button type="button" data-room-action="watch">Watch Party</button>' +
+      '</nav>' +
       '<div class="ag-grid" id="agGameGrid"></div>' +
       '<section class="ag-overall">' +
         '<div class="ag-section-title">OVERALL LEADERBOARD <span>points across every game</span></div>' +
         '<div class="ag-board" id="agOverallBoard"><div class="ag-board-empty">Loading…</div></div>' +
       '</section>' +
       (agAdmin ?
+        '<section class="ag-room-admin-dashboard">' +
+          '<div class="ag-section-title">ROOM DASHBOARD <span>live room activity</span></div>' +
+          '<div id="agRoomDashboard"><div class="ag-board-empty">Loading room activity…</div></div>' +
+        '</section>' +
         '<section class="ag-admin">' +
           '<div class="ag-section-title">BOARD KEEPER <span>admin - remove any result</span></div>' +
           '<div class="ag-admin-note">Every score on the cloud. The cross removes one result, WIPE empties a whole game.</div>' +
@@ -899,6 +957,13 @@
       grid.appendChild(card);
     });
     wrap.querySelector('#agHubClose').onclick = closeGames;
+    Array.prototype.forEach.call(wrap.querySelectorAll('[data-room-action]'), function (button) {
+      button.onclick = function () {
+        var rooms = window.GameRooms;
+        var action = button.getAttribute('data-room-action');
+        if (rooms && typeof rooms[action] === 'function') rooms[action]();
+      };
+    });
     /* three taps on the heading open the board keeper */
     wireAgAdminUnlock(wrap.querySelector('#agMainTitle'));
     /* how-to-play toggle button */
@@ -919,7 +984,10 @@
     }
     var badge = wrap.querySelector('#agAdminBadge');
     if (badge) badge.onclick = function () { setAgAdmin(false); };
-    if (agAdmin) renderAdminList();
+    if (agAdmin) {
+      renderAdminList();
+      renderRoomDashboard(wrap);
+    }
     overallBoard().then(function (rows) {
       var host = wrap.querySelector('#agOverallBoard');
       if (host) host.innerHTML = boardHtml(rows, 'No scores yet - play a game and claim the top!', 'player');
@@ -1019,9 +1087,98 @@
     };
   }
 
-  function startRoomMatch(key, host, guest) {
-    player = host;
-    beginMatch(key, guest, function () { clickFreshStart(); });
+  function launchRoomSeriesGame() {
+    if (!roomSeries || roomSeries.index >= roomSeries.games.length) return;
+    var key = roomSeries.games[roomSeries.index];
+    roomSeries.currentKey = key;
+    openGameScreen(key);
+    requestAnimationFrame(function () {
+      paintTurn();
+      clickFreshStart();
+    });
+  }
+  function finishRoomSeries(key, score, wrap, max) {
+    stopTimer();
+    roomSeries.results.push({ key: key, score: score, max: max });
+    if (window.GameRooms && typeof window.GameRooms.pushResult === 'function') {
+      window.GameRooms.pushResult(key, player, score, max, roomSeries.index, roomSeries.games.length, roomSeries.mode);
+    }
+    saveScore(key, score, max).catch(function (error) {
+      console.error('Room score save failed:', error);
+    });
+    ['agHud', 'agQType', 'agInRow', 'agSkipRow', 'agNextRow'].forEach(function (id) {
+      var c = wrap.querySelector('#' + id);
+      if (c) c.hidden = true;
+    });
+    var overall = wrap.querySelector('.ag-overall--game');
+    if (overall) overall.hidden = false;
+    var completed = roomSeries.index + 1;
+    if (completed < roomSeries.games.length) {
+      wrap.querySelector('#agStage').innerHTML =
+        '<div class="ag-result ag-room-series-result">' +
+          '<div class="ag-result-bubble">' + esc(GAME_BY_KEY[key].title) + ' complete</div>' +
+          '<div class="ag-result-score">' + score + ' / ' + max + '</div>' +
+          '<p class="ag-start-note">' + esc(roomSeries.mode === 'tournament' ? 'Tournament round ' : 'Series game ') +
+            completed + ' of ' + roomSeries.games.length + '</p>' +
+          '<button class="ag-btn ag-btn--go" id="agSeriesNext">NEXT GAME ▸</button>' +
+        '</div>';
+      wrap.querySelector('#agSeriesNext').onclick = function () {
+        roomSeries.index++;
+        launchRoomSeriesGame();
+      };
+      return;
+    }
+    var totalScore = roomSeries.results.reduce(function (sum, result) { return sum + result.score; }, 0);
+    var totalMax = roomSeries.results.reduce(function (sum, result) { return sum + result.max; }, 0);
+    var points = roomSeries.results.reduce(function (sum, result) {
+      return sum + (result.max ? result.score / result.max : 0);
+    }, 0);
+    if (window.GameRooms && typeof window.GameRooms.pushSeriesTotal === 'function') {
+      window.GameRooms.pushSeriesTotal(roomSeries.mode, points, roomSeries.games.length);
+    }
+    wrap.querySelector('#agStage').innerHTML =
+      '<div class="ag-result ag-room-series-result">' +
+        '<div class="ag-result-bubble">' + (roomSeries.mode === 'tournament' ? 'TOURNAMENT COMPLETE' : 'SERIES COMPLETE') + '</div>' +
+        '<div class="ag-result-score">' + totalScore + ' / ' + totalMax + '</div>' +
+        '<div class="ag-result-time">COMBINED POINTS <b>' + points.toFixed(2) + ' / ' + roomSeries.games.length + '</b></div>' +
+        '<div class="ag-match-scores">' + roomSeries.results.map(function (result) {
+          var game = GAME_BY_KEY[result.key];
+          return '<div class="ag-match-row"><span class="ag-match-name">' + esc(game ? game.title : result.key) +
+            '</span><span class="ag-match-score">' + result.score + ' / ' + result.max + '</span></div>';
+        }).join('') + '</div>' +
+        '<div class="ag-result-actions">' +
+          '<button class="ag-btn ag-btn--go" id="agRoomSeriesAgain">PLAY AGAIN</button>' +
+          '<button class="ag-btn ag-btn--ghost" id="agRoomSeriesHub">ALL GAMES</button>' +
+        '</div>' +
+      '</div>';
+    wrap.querySelector('#agRoomSeriesAgain').onclick = function () {
+      roomSeries.index = 0;
+      roomSeries.results = [];
+      launchRoomSeriesGame();
+    };
+    wrap.querySelector('#agRoomSeriesHub').onclick = function () {
+      roomSeries = null; match = null; player = primaryPlayer || player; renderHub();
+    };
+  }
+  function startRoomMatch(key, host, guest, side, options) {
+    var local = readPlayer() || {};
+    var roomPlayer = side === 'guest' ? guest : host;
+    match = null;
+    primaryPlayer = local;
+    player = Object.assign({}, local, roomPlayer, {
+      id: local.id || roomPlayer.id,
+      uid: roomPlayer.uid,
+      name: roomPlayer.name || local.name,
+      avatar: roomPlayer.avatar || local.avatar || ''
+    });
+    options = options || {};
+    roomSeries = {
+      mode: options.mode || 'single',
+      games: Array.isArray(options.gameKeys) && options.gameKeys.length ? options.gameKeys.slice() : [key],
+      index: 0,
+      results: []
+    };
+    launchRoomSeriesGame();
   }
 
   function startGame(key) {
@@ -1156,6 +1313,7 @@
     host.appendChild(wrap);
     wrap.querySelector('#agGameClose').onclick = function () {
       stopTimer();
+      roomSeries = null;
       if (match) { match = null; player = primaryPlayer || player; }
       renderHub();
     };
@@ -1182,7 +1340,12 @@
     });
 
     var builder = BUILDERS[key];
-    if (builder) builder(api);
+    if (builder) {
+      builder(api);
+    } else {
+      api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">' +
+        esc(g.title) + '</div><p class="ag-start-note">This game is temporarily unavailable.</p></div>';
+    }
   }
 
   /* ─────────────────────── the permanent play chrome (header / timer / skip) */
@@ -1321,6 +1484,10 @@
         }
       }
     }
+    if (window.GameRooms && typeof window.GameRooms.pushState === 'function') {
+      window.GameRooms.pushState(api.key, player, api.score, api.round, api.rounds, label,
+        roomSeries ? roomSeries.index : 0);
+    }
     return '';
   }
   function howToBlock(key) {
@@ -1340,6 +1507,7 @@
           '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">PLAY SOLO ▸</button>' +
           '<button class="ag-btn ag-btn--friends ag-btn--big" id="agFriendsBtn">👥 PLAY WITH FRIENDS</button>' +
         '</div>' +
+        '<button class="ag-btn ag-btn--online ag-btn--big" id="agOnlineBtn">PLAY ONLINE</button>' +
         howToBlock(key) +
       '</div>';
     var b = api.stage.querySelector('#' + btnId);
@@ -1351,6 +1519,10 @@
         window.GameUid.friendsModal(function (p2) { beginMatch(key, p2, onStart); });
       };
     }
+    var online = api.stage.querySelector('#agOnlineBtn');
+    if (online) online.onclick = function () {
+      if (window.GameRooms) window.GameRooms.open();
+    };
   }
   /* the answer box: no auto focus, tap or click to open the keyboard, empty
      submits are ignored. It now lives in the permanent input row under the
@@ -2260,6 +2432,13 @@
     clearPageLocks();
     var g = GAME_BY_KEY[key];
     max = max || 5;
+    if (roomSeries && roomSeries.currentKey === key) {
+      finishRoomSeries(key, score, wrap, max);
+      return;
+    }
+    if (window.GameRooms && typeof window.GameRooms.pushResult === 'function') {
+      window.GameRooms.pushResult(key, player, score, max);
+    }
 
     /* ── pass-and-play: one player's full run is one turn ── */
     if (match && match.key === key) {
@@ -2369,18 +2548,7 @@
     fight: buildFightGame,
     power: buildPowerGame,
     genre: buildGenreGame,
-    arcade: buildArcadeGame,
-    relic: buildRelicGame,
-    airhockey: buildAirHockeyGame,
-    tug: buildTugGame,
-    kunai: buildKunaiGame,
-    ttt: buildTttGame,
-    memory2: buildMemory2Game,
-    pong: buildPongGame,
-    jutsu: buildJutsuGame,
-    shadowrace: buildShadowRaceGame,
-    bounty: buildBountyGame,
-    quote: buildQuoteGame
+    arcade: buildArcadeGame
   };
 
   /* the itch.io arcade - the games are fetched into Data/itch-games.json */
@@ -2437,10 +2605,15 @@
   window.openGamesHub = openGamesHub;
   window.AnimeGames = {
     open: openGamesHub, close: closeGames, games: GAMES,
+    roomGames: GAMES.filter(function (g) { return !!BUILDERS[g.key]; }),
     saveScore: saveScore, topScores: topScores, overallBoard: overallBoard,
     boardHtml: boardHtml, readPlayer: readPlayer, buildDb: buildDb,
     _openGameScreen: openGameScreen, _startGame: startGame,
     _beginMatch: beginMatch, _finishGame: finishGame,
+    ensurePlayer: function (done) {
+      askPlayerName(function () { if (typeof done === 'function') done(player); });
+    },
+    startRoomMatch: startRoomMatch,
     fetchCharacters: fetchCharacters
   };
 

@@ -11,7 +11,9 @@
   var TABLE = 'game_rooms';
   var client = null, channel = null;
   var roomId = null, myUid = '', myName = '', myRole = 'spectator';
+  var roomSettings = { reactions_enabled: true };
   var pollTimer = null, reconnectTimer = null, reconnectUntil = 0, onEventCb = null;
+  var lastCleanup = 0, cleanupPromise = null;
   var reactionLast = {}, floats = [], chatLog = [];
   var REACT_COOLDOWN = 2500, MAX_FLOATS = 3;
 
@@ -32,50 +34,184 @@
 
   /* ---------- REST (small payloads only) ---------- */
   function fetchRoom(id) {
-    return fetch(URL + '/rest/v1/' + TABLE + '?id=eq.' + encodeURIComponent(id), { headers: h() })
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .then(function (rows) { return rows && rows[0] || null; })
-      .catch(function () { return null; });
+    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,password_required,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,created_at,updated_at';
+    return fetch(URL + '/rest/v1/' + TABLE + '?select=' + columns + '&id=eq.' + encodeURIComponent(id), { headers: h() })
+      .then(function (r) {
+        if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load this room.'); });
+        return r.json();
+      })
+      .then(function (rows) { return rows && rows[0] || null; });
   }
   function listRooms() {
     var cut = new Date(Date.now() - 10 * 60000).toISOString();
-    return fetch(URL + '/rest/v1/' + TABLE + '?select=*&status=neq.closed&updated_at=gte.' + encodeURIComponent(cut) + '&order=updated_at.desc&limit=30', { headers: h() })
-      .then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,updated_at';
+    return fetch(URL + '/rest/v1/' + TABLE + '?select=' + columns + '&privacy=eq.Public&status=neq.closed&updated_at=gte.' + encodeURIComponent(cut) + '&order=updated_at.desc&limit=30', { headers: h() })
+      .then(function (r) {
+        if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load public rooms.'); });
+        return r.json();
+      });
   }
   function saveRoom(row) {
-    var isNew = !row._exists;
     var body = {
       id: row.id, privacy: row.privacy || 'Public', status: row.status || 'waiting',
       host_uid: row.host_uid || '', host_name: row.host_name || '', host_avatar: row.host_avatar || '',
-      guest_uid: row.guest_uid || '', guest_name: row.guest_name || '', guest_avatar: row.guest_avatar || '',
+      guest_uid: row.guest_uid || null, guest_name: row.guest_name || '', guest_avatar: row.guest_avatar || '',
       game_key: row.game_key || '', host_ready: !!row.host_ready, guest_ready: !!row.guest_ready,
-      updated_at: new Date().toISOString()
+      game_keys: row.game_keys || [row.game_key], room_mode: row.room_mode || 'single',
+      series_size: row.series_size || 3, password_hash: row.password_hash || null,
+      password_salt: row.password_salt || null, password_required: !!row.password_hash,
+      spectators_enabled: row.spectators_enabled !== false,
+      spectator_limit: row.spectator_limit == null ? 10 : Number(row.spectator_limit), reactions_enabled: row.reactions_enabled !== false,
+      inactivity_minutes: row.inactivity_minutes || 8,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString()
     };
-    if (isNew) body.created_at = body.updated_at;
-    return fetch(URL + '/rest/v1/' + TABLE + (isNew ? '' : '?id=eq.' + encodeURIComponent(row.id)), {
-      method: isNew ? 'POST' : 'PATCH',
-      headers: h({ Prefer: isNew ? 'return=minimal' : 'return=minimal' }),
+    return fetch(URL + '/rest/v1/' + TABLE, {
+      method: 'POST',
+      headers: h({ Prefer: 'return=minimal' }),
       body: JSON.stringify(body)
-    }).then(function (r) { return r.ok; }).catch(function () { return false; });
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not create the room.'); });
+      row._exists = true;
+      return true;
+    });
+  }
+  function updateRoom(id, patch, filters, options) {
+    var params = 'id=eq.' + encodeURIComponent(id);
+    if (filters) params += '&' + filters;
+    if (options && options.representation) params += '&select=id';
+    var body = Object.assign({ updated_at: new Date().toISOString() }, patch);
+    return fetch(URL + '/rest/v1/' + TABLE + '?' + params, {
+      method: 'PATCH', headers: h({ Prefer: (options && options.representation) ? 'return=representation' : 'return=minimal' }),
+      body: JSON.stringify(body),
+      keepalive: !!(options && options.keepalive)
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not update the room.'); });
+      return options && options.representation ? r.json() : true;
+    });
+  }
+  function cleanup() {
+    var cut = new Date(Date.now() - 5 * 60000).toISOString();
+    return fetch(URL + '/rest/v1/' + TABLE + '?select=id,updated_at,inactivity_minutes&updated_at=lt.' + encodeURIComponent(cut) + '&limit=200', {
+      headers: h()
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not check expired rooms.'); });
+      return r.json();
+    }).then(function (rows) {
+      var expired = rows.filter(function (row) {
+        var minutes = Number(row.inactivity_minutes) || 8;
+        return Date.now() - Date.parse(row.updated_at) >= minutes * 60000;
+      });
+      if (!expired.length) return;
+      var ids = expired.map(function (row) { return row.id; }).join(',');
+      return fetch(URL + '/rest/v1/' + TABLE + '?id=in.(' + ids + ')', {
+        method: 'DELETE', headers: h({ Prefer: 'return=minimal' })
+      }).then(function (r) {
+        if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not clean up expired rooms.'); });
+      });
+    });
+  }
+  function isStale(row) {
+    var minutes = Number(row && row.inactivity_minutes) || 8;
+    return !row || Date.now() - Date.parse(row.updated_at || 0) >= minutes * 60000;
+  }
+  function publicRoom(r) {
+    return {
+      id: r.id, privacy: r.privacy, status: r.status, game_key: r.game_key,
+      game_keys: r.game_keys || [r.game_key], room_mode: r.room_mode || 'single',
+      series_size: r.series_size || 3, host_uid: r.host_uid, host_name: r.host_name,
+      host_avatar: r.host_avatar, guest_uid: r.guest_uid, guest_name: r.guest_name,
+      guest_avatar: r.guest_avatar, host_ready: !!r.host_ready, guest_ready: !!r.guest_ready,
+      spectators_enabled: r.spectators_enabled !== false, spectator_limit: r.spectator_limit == null ? 10 : Number(r.spectator_limit),
+      reactions_enabled: r.reactions_enabled !== false, inactivity_minutes: r.inactivity_minutes || 8,
+      updated_at: r.updated_at
+    };
+  }
+  function cleanupIfDue() {
+    if (cleanupPromise) return cleanupPromise;
+    if (Date.now() - lastCleanup < 60000) return Promise.resolve();
+    lastCleanup = Date.now();
+    cleanupPromise = cleanup().then(function () {
+      cleanupPromise = null;
+    }, function (error) {
+      cleanupPromise = null;
+      throw error;
+    });
+    return cleanupPromise;
   }
   function closeRoom(id) {
     return fetch(URL + '/rest/v1/' + TABLE + '?id=eq.' + encodeURIComponent(id), {
-      method: 'PATCH', headers: h({ Prefer: 'return=minimal' }),
-      body: JSON.stringify({ status: 'closed', updated_at: new Date().toISOString() })
-    }).catch(function () {});
+      method: 'DELETE', headers: h({ Prefer: 'return=minimal' }), keepalive: true
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not remove the room.'); });
+    }).catch(function (error) { console.error('Room close failed:', error); });
   }
-  function cleanup() {
-    var cut = new Date(Date.now() - 8 * 60000).toISOString();
-    return fetch(URL + '/rest/v1/' + TABLE + '?updated_at=lt.' + encodeURIComponent(cut), {
-      method: 'DELETE', headers: h({ Prefer: 'return=minimal' })
-    }).catch(function () {});
+  function logActivity(entry) {
+    var body = Object.assign({ created_at: new Date().toISOString() }, entry);
+    return fetch(URL + '/rest/v1/game_room_activity', {
+      method: 'POST', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not save room activity.'); });
+    }).catch(function (error) {
+      console.error('Room activity log failed:', error);
+    });
   }
-  setInterval(cleanup, 60000);
+  function countQuery(path) {
+    return fetch(URL + '/rest/v1/' + path, {
+      headers: h({ Prefer: 'count=exact', Range: '0-0' })
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load room counts.'); });
+      var range = r.headers.get('Content-Range') || '';
+      var total = range.split('/').pop();
+      return total === '*' ? 0 : Number(total) || 0;
+    });
+  }
+  function adminDashboard() {
+    var cutoff = encodeURIComponent(new Date(Date.now() - 10 * 60000).toISOString());
+    var activityCount = countQuery('game_room_activity?select=id&action=eq.room_created');
+    var activeRows = fetch(URL + '/rest/v1/' + TABLE + '?select=updated_at,inactivity_minutes&status=neq.closed&updated_at=gte.' + cutoff + '&limit=1000', {
+      headers: h()
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load active rooms.'); });
+      return r.json();
+    });
+    var logs = fetch(URL + '/rest/v1/game_room_activity?select=id,action,room_id,host_name,guest_name,player_name,opponent_name,game_key,score,max_score,created_at&order=created_at.desc&limit=20', {
+      headers: h()
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load room activity.'); });
+      return r.json();
+    });
+    return Promise.all([activityCount, activeRows, logs]).then(function (values) {
+      return {
+        roomsCreated: values[0],
+        roomsActive: values[1].filter(function (row) { return !isStale(row); }).length,
+        logs: values[2]
+      };
+    });
+  }
+  function claimRoom(id, p) {
+    return fetch(URL + '/rest/v1/rpc/claim_game_room', {
+      method: 'POST', headers: h(),
+      body: JSON.stringify({
+        p_room_id: id, p_player_uid: p.uid, p_player_name: p.name,
+        p_player_avatar: p.avatar || '', p_room_password: p.roomPassword || null
+      })
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not join this room.'); });
+      return r.json();
+    }).then(function (rows) {
+      var row = Array.isArray(rows) ? rows[0] : rows;
+      if (!row) throw new Error('This room is full, has started, or the password is incorrect.');
+      return row;
+    });
+  }
 
   /* ---------- realtime broadcast ---------- */
   function broadcast(payload) {
     if (!channel) return;
-    try { channel.send({ type: 'broadcast', event: 'room', payload: payload }); } catch (e) {}
+    try {
+      var sent = channel.send({ type: 'broadcast', event: 'room', payload: payload });
+      if (sent && typeof sent.catch === 'function') sent.catch(function () { banner('Realtime send failed — reconnecting…', true); });
+    } catch (e) { banner('Realtime send failed — reconnecting…', true); }
   }
   function banner(text, on) {
     var b = document.getElementById('agNetBanner');
@@ -83,24 +219,55 @@
     b.textContent = text;
     b.classList.toggle('ag-net-banner--on', !!on);
   }
-  function subscribe(id, cb) {
+  function subscribe(id, cb, options) {
+    options = options || {};
     unsubscribe();
     roomId = id; onEventCb = cb;
     var c = getClient();
     if (!c) { banner('Realtime unavailable — using room snapshots', true); return; }
     reconnectUntil = Date.now() + 15000;
     function attach() {
-      channel = c.channel('room:' + id, { config: { broadcast: { self: false } } });
-      channel.on('broadcast', { event: 'room' }, function (p) {
+      if (channel) {
+        try { c.removeChannel(channel); } catch (e) {}
+        channel = null;
+      }
+      var presenceKey = options.spectator ? 'watcher-' + Math.random().toString(36).slice(2) : myUid;
+      var nextChannel = c.channel('room:' + id, {
+        config: { broadcast: { self: false }, presence: { key: presenceKey } }
+      });
+      channel = nextChannel;
+      nextChannel.on('broadcast', { event: 'room' }, function (p) {
         if (onEventCb) onEventCb(p.payload || {});
       });
-      channel.subscribe(function (status) {
+      if (options.spectator && typeof options.onPresence === 'function') {
+        nextChannel.on('presence', { event: 'sync' }, function () {
+          var state = nextChannel.presenceState();
+          var spectators = [];
+          Object.keys(state).forEach(function (key) {
+            (state[key] || []).forEach(function (entry) {
+              if (entry.role === 'spectator') {
+                spectators.push({ key: key, joinedAt: Number(entry.joinedAt) || 0 });
+              }
+            });
+          });
+          spectators.sort(function (a, b) { return a.joinedAt - b.joinedAt || a.key.localeCompare(b.key); });
+          var ownIndex = spectators.findIndex(function (entry) { return entry.key === presenceKey; });
+          var limit = options.spectatorLimit == null ? 10 : Number(options.spectatorLimit);
+          options.onPresence(spectators.length, ownIndex >= limit);
+        });
+      }
+      nextChannel.subscribe(function (status) {
         if (status === 'SUBSCRIBED') {
           banner('', false);
+          if (options.spectator) {
+            nextChannel.track({ role: 'spectator', uid: myUid || presenceKey, joinedAt: Date.now() })
+              .catch(function () { banner('Spectator presence unavailable.', true); });
+          }
           if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
           return;
         }
         if ((status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !reconnectTimer) {
+          reconnectUntil = Date.now() + 15000;
           banner('Reconnecting…', true);
           reconnectTimer = setInterval(function () {
             if (Date.now() > reconnectUntil) {
@@ -108,7 +275,7 @@
               banner('Connection lost — room is saved. Reopen to retry.', true);
               unsubscribe();
             } else attach();
-          }, 3000);
+          }, 5000);
         }
       });
     }
@@ -117,13 +284,19 @@
   function unsubscribe() {
     if (channel) { try { getClient() && getClient().removeChannel(channel); } catch (e) {} channel = null; }
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
+    roomId = null;
+    onEventCb = null;
   }
   function pollRoom(cb) {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(function () {
       if (!roomId) return;
-      fetchRoom(roomId).then(function (r) { if (r && onEventCb) onEventCb({ type: 'snapshot', room: r }); });
-    }, 3000);
+      fetchRoom(roomId).then(function (r) {
+        var handler = cb || onEventCb;
+        if (handler) handler(r ? { type: 'snapshot', room: r } : { type: 'closed' });
+      }).catch(function () { banner('Reconnecting…', true); });
+    }, 5000);
   }
 
   /* ---------- modal shell ---------- */
@@ -133,18 +306,38 @@
     m.innerHTML = '<div class="ag-room-box">' + html + '</div>';
     document.body.appendChild(m);
     requestAnimationFrame(function () { m.classList.add('ag-room-open'); });
+    var handle = { node: m, close: null, onClose: null };
     function close() {
+      if (m.dataset.closed === 'true') return;
+      m.dataset.closed = 'true';
+      if (typeof handle.onClose === 'function') handle.onClose();
       m.classList.remove('ag-room-open');
       setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 220);
     }
-    m.addEventListener('click', function (e) { if (e.target === m) close(); });
-    return { node: m, close: close };
+    handle.close = close;
+    m.addEventListener('click', function (e) {
+      if (e.target === m && cls !== 'ag-room-lobby') close();
+    });
+    return handle;
   }
   function player() {
     try { return (window.AnimeGames && window.AnimeGames.readPlayer()) || null; } catch (e) { return null; }
   }
   function games() {
-    try { return (window.AnimeGames && window.AnimeGames.games) || []; } catch (e) { return []; }
+    try { return (window.AnimeGames && (window.AnimeGames.roomGames || window.AnimeGames.games)) || []; } catch (e) { return []; }
+  }
+  function requirePlayer(done) {
+    var api = window.AnimeGames;
+    if (api && typeof api.ensurePlayer === 'function') {
+      api.ensurePlayer(function (p) {
+        if (p && /^\d{4}$/.test(String(p.uid || ''))) { done(p); return; }
+        ovToast('Confirm your player name and 4-digit UID first.');
+      });
+      return;
+    }
+    var p = player();
+    if (p && /^\d{4}$/.test(String(p.uid || ''))) done(p);
+    else ovToast('Player setup is unavailable. Reload the games page and try again.');
   }
   function av(p) {
     if (p && p.avatar) return '<img class="ag-room-ava" src="' + esc(p.avatar) + '" alt="">';
@@ -168,21 +361,47 @@
 
   /* ---------- host lobby ---------- */
   function makeRoom() {
-    var p = player();
-    if (!p) { ovToast('Confirm your player name first.'); return; }
-    var id = p.uid || String(1000 + Math.floor(Math.random() * 9000));
-    p.uid = id;
+    requirePlayer(function (p) {
+      var id = String(p.uid);
+      cleanupIfDue().catch(function (error) { console.error('Room cleanup failed:', error); }).then(function () {
+        return fetchRoom(id);
+      }).then(function (existing) {
+        if (existing && existing.status !== 'closed' && !isStale(existing)) {
+          ovToast('You already have an active room with this ID.');
+          return;
+        }
+        createRoom(id, p);
+      }).catch(function (error) {
+        ovToast('Could not check room availability. Please try again.');
+        console.error('Room availability check failed:', error);
+      });
+    });
+  }
+  function createRoom(id, p) {
     var row = {
       id: id, privacy: 'Public', status: 'waiting',
       host_uid: id, host_name: p.name, host_avatar: p.avatar || '',
       guest_uid: '', guest_name: '', guest_avatar: '',
       game_key: (games()[0] || {}).key || 'card',
+      room_mode: 'single', game_keys: [(games()[0] || {}).key || 'card'], series_size: 3,
+      password_hash: null, password_salt: null, spectators_enabled: true, spectator_limit: 10,
+      reactions_enabled: true, inactivity_minutes: 8,
       host_ready: false, guest_ready: false, _exists: false
     };
     myUid = id; myName = p.name; myRole = 'host';
-    var ov = lobby(row, p);
-    saveRoom(row).then(function () { subscribe(id, function (ev) { ov.update(ev); }); pollRoom(ov.update); });
-    banner('', false);
+    saveRoom(row).then(function () {
+      logActivity({
+        action: 'room_created', room_id: id,
+        host_uid: id, host_name: p.name, game_key: row.game_key
+      });
+      var ov = lobby(row, p);
+      subscribe(id, function (ev) { ov.update(ev); });
+      pollRoom(ov.update);
+      banner('', false);
+    }).catch(function (error) {
+      ovToast('Could not create the room. Check your connection and try again.');
+      console.error('Room creation failed:', error);
+    });
   }
 
   function lobby(initial, me) {
@@ -194,6 +413,41 @@
         return '<option value="' + esc(g.key) + '"' + (g.key === sel ? ' selected' : '') + '>' + esc(g.title) + '</option>';
       }).join('');
     }
+    function gameModeMarkup(isHost) {
+      if (!isHost) return '<div class="ag-room-mode-readout">' +
+        esc((row.room_mode || 'single').replace('-', ' ')) + ': ' +
+        esc((row.game_keys || [row.game_key]).map(function (key) {
+          var game = games().find(function (g) { return g.key === key; });
+          return game ? game.title : key;
+        }).join(', ')) + '</div>';
+      var mode = row.room_mode || 'single';
+      var modeSelect = '<label class="ag-room-label">Room mode<select id="agRoomMode">' +
+        '<option value="single"' + (mode === 'single' ? ' selected' : '') + '>Single game</option>' +
+        '<option value="series"' + (mode === 'series' ? ' selected' : '') + '>Multi-game series</option>' +
+        '<option value="tournament"' + (mode === 'tournament' ? ' selected' : '') + '>Points tournament</option>' +
+      '</select></label>';
+      if (mode === 'single') {
+        return modeSelect + '<label class="ag-room-label">Next game<select id="agRoomGame">' + options(games(), row.game_key) + '</select></label>';
+      }
+      var keys = row.game_keys || [row.game_key];
+      var seriesSize = mode === 'series'
+        ? '<label class="ag-room-label">Games in series<select id="agRoomSeriesSize">' +
+          '<option value="3"' + (Number(row.series_size) === 3 ? ' selected' : '') + '>3 games</option>' +
+          '<option value="5"' + (Number(row.series_size) === 5 ? ' selected' : '') + '>5 games</option>' +
+        '</select></label>'
+        : '';
+      return modeSelect +
+        seriesSize +
+        '<div class="ag-room-mode-readout">' +
+          (mode === 'series'
+            ? 'Select exactly ' + esc(String(row.series_size || 3)) + ' games; they play in listed order.'
+            : 'Select 2–5 games; they play in listed order.') +
+        '</div>' +
+        '<div class="ag-room-game-picks">' + games().map(function (g) {
+          return '<label><input type="checkbox" data-room-game="' + esc(g.key) + '"' +
+            (keys.indexOf(g.key) !== -1 ? ' checked' : '') + '> ' + esc(g.title) + '</label>';
+        }).join('') + '</div>';
+    }
     function render() {
       var isHost = myRole === 'host';
       var second = row.guest_name
@@ -201,92 +455,235 @@
         : '<span class="ag-room-wait">Waiting for second player…</span>';
       ov.node.querySelector('#agLobbyBody').innerHTML =
         '<div class="ag-room-title">ROOM LOBBY</div>' +
-        '<div class="ag-room-id-row"><span class="ag-room-id">' + esc(row.id) + '</span>' +
+        (isHost ? '<button class="ag-room-settings-btn" id="agRoomSettings">Settings</button>' : '') +
+        '<div class="ag-room-id-row"><span class="ag-room-id" id="agRoomId">' + esc(row.id) + '</span>' +
           '<button class="ag-room-copy" id="agRoomCopy">Copy</button></div>' +
+        '<div class="ag-room-error" id="agRoomCopyErr" aria-live="polite"></div>' +
         '<div class="ag-room-privacy">Privacy: ' +
           '<button class="ag-room-toggle' + (row.privacy === 'Public' ? ' on' : '') + '" data-priv="Public"' + (isHost ? '' : ' disabled') + '>Public</button>' +
           '<button class="ag-room-toggle' + (row.privacy === 'Private' ? ' on' : '') + '" data-priv="Private"' + (isHost ? '' : ' disabled') + '>Private</button>' +
         '</div>' +
         '<div class="ag-room-player"><b>Admin / Host</b>' + av({ name: row.host_name, avatar: row.host_avatar }) + '<span>' + esc(row.host_name) + '</span></div>' +
         '<div class="ag-room-player"><b>Second Player</b>' + second + '</div>' +
-        (isHost ? '<label class="ag-room-label">Next game<select id="agRoomGame">' + options(games(), row.game_key) + '</select></label>' : '') +
+        gameModeMarkup(isHost) +
         '<div class="ag-room-ready">' +
           '<button class="ag-room-ready-btn' + (row.host_ready ? ' on' : '') + '" id="agRoomHostReady"' + (myUid === row.host_uid ? '' : ' disabled') + '>Host Ready: ' + (row.host_ready ? 'YES' : 'NO') + '</button>' +
           '<button class="ag-room-ready-btn' + (row.guest_ready ? ' on' : '') + '" id="agRoomGuestReady"' + (myUid === row.guest_uid ? '' : ' disabled') + '>Player 2 Ready: ' + (row.guest_ready ? 'YES' : 'NO') + '</button>' +
         '</div>' +
+        '<div class="ag-room-error" id="agRoomControlErr" aria-live="polite"></div>' +
         '<div class="ag-room-count" id="agRoomCount"></div>' +
         '<div class="ag-room-actions"><button class="ag-room-close" id="agRoomExit">Exit room</button></div>';
+      var settingsButton = ov.node.querySelector('#agRoomSettings');
+      if (settingsButton) settingsButton.onclick = function () { showRoomSettings(row, render); };
       ov.node.querySelector('#agRoomCopy').onclick = function () {
-        try { navigator.clipboard.writeText(row.id); } catch (e) {}
-        this.textContent = 'Copied!';
-        var self = this; setTimeout(function () { self.textContent = 'Copy'; }, 1400);
+        var button = this;
+        var copied = function () {
+          button.textContent = 'Copied!';
+          setTimeout(function () { if (button.isConnected) button.textContent = 'Copy'; }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(row.id).then(copied).catch(function () {
+            ov.node.querySelector('#agRoomCopyErr').textContent = 'Copy failed — select the Room ID to copy it.';
+          });
+        } else {
+          ov.node.querySelector('#agRoomCopyErr').textContent = 'Copy is unavailable — select the Room ID to copy it.';
+        }
       };
       Array.prototype.forEach.call(ov.node.querySelectorAll('[data-priv]'), function (b) {
         b.onclick = function () {
           if (!isHost) return;
-          row.privacy = b.getAttribute('data-priv'); row._exists = true;
-          saveRoom(row); broadcast({ type: 'state', room: slim(row) }); render();
+          row.privacy = b.getAttribute('data-priv');
+          updateRoom(row.id, { privacy: row.privacy }).catch(function (error) {
+            ovToast('Could not update room privacy.');
+            console.error('Room privacy update failed:', error);
+          });
+          broadcast({ type: 'state', room: slim(row) }); render();
         };
       });
       var sel = ov.node.querySelector('#agRoomGame');
       if (sel) sel.onchange = function () {
-        row.game_key = sel.value; row._exists = true;
-        saveRoom(row); broadcast({ type: 'state', room: slim(row) });
+        row.game_key = sel.value;
+        row.game_keys = [row.game_key];
+        persistLobby({ game_key: row.game_key, game_keys: row.game_keys });
+        broadcast({ type: 'state', room: publicRoom(row) });
       };
+      var mode = ov.node.querySelector('#agRoomMode');
+      if (mode) mode.onchange = function () {
+        row.room_mode = mode.value;
+        if (row.room_mode === 'single') row.game_keys = [row.game_key];
+        else {
+          row.series_size = row.room_mode === 'series' ? (Number(row.series_size) === 5 ? 5 : 3) : row.series_size;
+          row.game_keys = games().slice(0, row.room_mode === 'series' ? row.series_size : 3).map(function (g) { return g.key; });
+          row.game_key = row.game_keys[0];
+        }
+        persistLobby({ room_mode: row.room_mode, game_keys: row.game_keys, game_key: row.game_key });
+        broadcast({ type: 'state', room: publicRoom(row) });
+        render();
+      };
+      var seriesSize = ov.node.querySelector('#agRoomSeriesSize');
+      if (seriesSize) seriesSize.onchange = function () {
+        row.series_size = Number(seriesSize.value);
+        row.game_keys = games().slice(0, row.series_size).map(function (g) { return g.key; });
+        row.game_key = row.game_keys[0];
+        persistLobby({ series_size: row.series_size, game_keys: row.game_keys, game_key: row.game_key });
+        broadcast({ type: 'state', room: publicRoom(row) });
+        render();
+      };
+      Array.prototype.forEach.call(ov.node.querySelectorAll('[data-room-game]'), function (checkbox) {
+        checkbox.onchange = function () {
+          var selected = Array.prototype.map.call(ov.node.querySelectorAll('[data-room-game]:checked'), function (input) {
+            return input.getAttribute('data-room-game');
+          });
+          if (!selected.length) {
+            checkbox.checked = true;
+            ov.node.querySelector('#agRoomControlErr').textContent = 'Keep at least one game selected.';
+            return;
+          }
+          var maxGames = row.room_mode === 'series' ? Number(row.series_size) : 5;
+          if (selected.length > maxGames) {
+            checkbox.checked = false;
+            ov.node.querySelector('#agRoomControlErr').textContent = 'Choose no more than ' + maxGames + ' games.';
+            return;
+          }
+          row.game_keys = selected;
+          row.game_key = selected[0] || row.game_key;
+          persistLobby({ game_keys: row.game_keys, game_key: row.game_key });
+          broadcast({ type: 'state', room: slim(row) });
+          ov.node.querySelector('#agRoomControlErr').textContent =
+            row.room_mode === 'series' && selected.length !== maxGames
+              ? 'Choose exactly ' + maxGames + ' games before starting.'
+              : selected.length < 2 ? 'Choose at least 2 games before starting.' : '';
+        };
+      });
+      function persistLobby(patch) {
+        updateRoom(row.id, patch).catch(function (error) {
+          ovToast('Could not save room settings.');
+          console.error('Room settings update failed:', error);
+        });
+      }
       function ready(which) {
-        row[which] = !row[which]; row._exists = true;
-        saveRoom(row); broadcast({ type: 'state', room: slim(row) }); render();
+        if (which === 'host_ready' && !row.guest_uid) {
+          ov.node.querySelector('#agRoomControlErr').textContent = 'Waiting for the second player to join.';
+          return;
+        }
+        if (which === 'host_ready' && row.room_mode === 'series' && row.game_keys.length !== Number(row.series_size)) {
+          ov.node.querySelector('#agRoomControlErr').textContent = 'Choose exactly ' + row.series_size + ' games before starting.';
+          return;
+        }
+        if (which === 'host_ready' && row.room_mode === 'tournament' && row.game_keys.length < 2) {
+          ov.node.querySelector('#agRoomControlErr').textContent = 'Choose at least 2 games before starting.';
+          return;
+        }
+        row[which] = !row[which];
+        updateRoom(row.id, (function () { var patch = {}; patch[which] = row[which]; return patch; })())
+          .catch(function (error) {
+            row[which] = !row[which];
+            render();
+            ovToast('Could not update ready status.');
+            console.error('Room ready update failed:', error);
+          });
+        broadcast({ type: 'state', room: slim(row) }); render();
         if (row.host_ready && row.guest_ready && myRole === 'host') countdown();
+        else stopCountdown();
       }
       ov.node.querySelector('#agRoomHostReady').onclick = function () { if (myUid === row.host_uid) ready('host_ready'); };
       ov.node.querySelector('#agRoomGuestReady').onclick = function () { if (myUid === row.guest_uid) ready('guest_ready'); };
       ov.node.querySelector('#agRoomExit').onclick = function () {
         broadcast({ type: 'leave', uid: myUid });
         if (myRole === 'host') closeRoom(row.id);
+        else updateRoom(row.id, {
+          guest_uid: null, guest_name: '', guest_avatar: '', guest_ready: false
+        }).catch(function (error) { console.error('Room leave failed:', error); });
         unsubscribe(); ov.close();
       };
     }
     function slim(r) {
-      return {
-        id: r.id, privacy: r.privacy, status: r.status, game_key: r.game_key,
-        host_uid: r.host_uid, host_name: r.host_name, host_avatar: r.host_avatar,
-        guest_uid: r.guest_uid, guest_name: r.guest_name, guest_avatar: r.guest_avatar,
-        host_ready: r.host_ready, guest_ready: r.guest_ready
-      };
+      return publicRoom(r);
+    }
+    var countdownTimer = null;
+    function stopCountdown() {
+      if (countdownTimer) { clearTimeout(countdownTimer); countdownTimer = null; }
+      counting = false;
+      var out = ov.node.querySelector('#agRoomCount');
+      if (out) out.textContent = '';
     }
     function countdown() {
       if (counting) return;
       counting = true;
       var n = 3, out = ov.node.querySelector('#agRoomCount');
       (function tick() {
-        if (!out) return;
+        if (!out || !ov.node.isConnected) { stopCountdown(); return; }
+        if (!row.host_ready || !row.guest_ready) { stopCountdown(); return; }
         out.textContent = n > 0 ? String(n) + '...' : 'GO!';
         if (n < 0) {
-          row.status = 'playing'; row._exists = true; saveRoom(row);
-          broadcast({ type: 'start', game: row.game_key, room: slim(row) });
-          unsubscribe(); ov.close(); startMatch(row); return;
+          row.status = 'playing';
+          updateRoom(row.id, { status: 'playing' }, 'status=eq.waiting&guest_uid=not.is.null', { representation: true }).then(function (rows) {
+            if (!rows || rows.length !== 1) throw new Error('Room is no longer waiting for a match.');
+            logActivity({
+              action: 'match_started', room_id: row.id, host_uid: row.host_uid,
+              host_name: row.host_name, guest_uid: row.guest_uid,
+              guest_name: row.guest_name, game_key: row.game_key
+            });
+            broadcast({ type: 'start', game: row.game_key, room: slim(row) });
+            unsubscribe(); ov.close(); startMatch(row);
+          }).catch(function (error) {
+            row.status = 'waiting';
+            stopCountdown();
+            ovToast('Could not start the match. Check your connection.');
+            console.error('Room start failed:', error);
+          });
+          return;
         }
-        n--; setTimeout(tick, 800);
+        n--; countdownTimer = setTimeout(tick, 1000);
       })();
     }
     function startMatch(r) {
       var host = { id: 'uid-' + r.host_uid, uid: r.host_uid, name: r.host_name, avatar: r.host_avatar };
       var guest = { id: 'uid-' + r.guest_uid, uid: r.guest_uid, name: r.guest_name, avatar: r.guest_avatar };
       roomId = r.id; myUid = (typeof player() === 'object' && player().uid) || myUid;
-      subscribe(r.id, function (ev) { if (ev.type === 'reaction') showReaction(ev.emoji); if (ev.type === 'chat') showChat(ev); });
-      try { window.AnimeGames.startRoomMatch(r.game_key, host, guest); } catch (e) {}
+      roomSettings = r;
+      subscribe(r.id, function (ev) {
+        if (ev.type === 'state' && ev.room) roomSettings = Object.assign(roomSettings, ev.room);
+        if (ev.type === 'reaction' && roomSettings.reactions_enabled !== false) showReaction(ev.emoji);
+        if (ev.type === 'chat') showPlayerChat(ev);
+      });
+      if (window.AnimeGames && typeof window.AnimeGames.startRoomMatch === 'function') {
+        window.AnimeGames.startRoomMatch(r.game_key, host, guest, myRole, {
+          mode: r.room_mode || 'single',
+          gameKeys: r.game_keys && r.game_keys.length ? r.game_keys : [r.game_key]
+        });
+      } else {
+        banner('Could not start the selected game. Reload and try again.', true);
+      }
     }
     render();
     return {
       update: function (ev) {
-        if (ev.type === 'snapshot' && ev.room) {
-          row = Object.assign(row, ev.room); render(); return;
+        if (ev.type === 'closed') {
+          stopCountdown();
+          ov.node.querySelector('#agLobbyBody').innerHTML =
+            '<div class="ag-room-title">ROOM CLOSED</div>' +
+            '<p class="ag-room-note">The host closed this room.</p>' +
+            '<button class="ag-room-close" id="agRoomClosedExit">Close</button>';
+          ov.node.querySelector('#agRoomClosedExit').onclick = function () { unsubscribe(); ov.close(); };
+          unsubscribe();
+          return;
         }
-        if (ev.type === 'state' && ev.room) {
-          row = Object.assign(row, ev.room); render(); return;
+        if ((ev.type === 'snapshot' || ev.type === 'state') && ev.room) {
+          row = Object.assign(row, ev.room); render();
+          if (row.status === 'playing' && myRole === 'guest') {
+            unsubscribe(); ov.close(); startMatch(row); return;
+          }
+          if (row.host_ready && row.guest_ready && myRole === 'host') countdown();
+          else stopCountdown();
+          return;
         }
         if (ev.type === 'join') {
           row.guest_uid = ev.uid; row.guest_name = ev.name; row.guest_avatar = ev.avatar || ''; render(); return;
+        }
+        if (ev.type === 'leave' && ev.uid === row.guest_uid) {
+          row.guest_uid = null; row.guest_name = ''; row.guest_avatar = ''; row.guest_ready = false;
+          render(); return;
         }
         if (ev.type === 'start' && myRole === 'guest') {
           row = Object.assign(row, ev.room || {}); unsubscribe(); ov.close(); startMatch(row); return;
@@ -295,49 +692,171 @@
     };
   }
 
+  function makeSalt() {
+    if (!window.crypto || !window.crypto.getRandomValues || !window.crypto.subtle || !window.TextEncoder) {
+      return Promise.reject(new Error('Secure password support is unavailable in this browser context.'));
+    }
+    var bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    return Promise.resolve(Array.prototype.map.call(bytes, function (n) {
+      return n.toString(16).padStart(2, '0');
+    }).join(''));
+  }
+  function hashPassword(password, salt) {
+    if (!window.crypto || !window.crypto.subtle || !window.TextEncoder) {
+      return Promise.reject(new Error('Secure password support is unavailable in this browser context.'));
+    }
+    return window.crypto.subtle.digest('SHA-256', new window.TextEncoder().encode(salt + ':' + password))
+      .then(function (buffer) {
+        return Array.prototype.map.call(new Uint8Array(buffer), function (n) {
+          return n.toString(16).padStart(2, '0');
+        }).join('');
+      });
+  }
+  function showRoomSettings(row, onSaved) {
+    var ov = overlay('ag-room-settings',
+      '<div class="ag-room-title">ROOM SETTINGS</div>' +
+      '<label class="ag-room-label">Optional room password<input type="password" id="agRoomPassword" maxlength="64" autocomplete="new-password" placeholder="Leave blank to keep current"></label>' +
+      '<label class="ag-room-check"><input type="checkbox" id="agRoomClearPassword"> Remove existing password</label>' +
+      '<label class="ag-room-label">Spectators<select id="agRoomSpectators">' +
+        '<option value="off"' + (row.spectators_enabled === false ? ' selected' : '') + '>Off</option>' +
+        [5, 10, 20].map(function (n) {
+          return '<option value="' + n + '"' + (row.spectators_enabled !== false && Number(row.spectator_limit) === n ? ' selected' : '') + '>' + n + ' max</option>';
+        }).join('') +
+      '</select></label>' +
+      '<label class="ag-room-check"><input type="checkbox" id="agRoomReactions"' + (row.reactions_enabled !== false ? ' checked' : '') + '> Allow spectator reactions</label>' +
+      '<label class="ag-room-label">Close after inactivity<select id="agRoomIdle">' +
+        [5, 8, 10].map(function (n) {
+          return '<option value="' + n + '"' + (Number(row.inactivity_minutes || 8) === n ? ' selected' : '') + '>' + n + ' minutes</option>';
+        }).join('') +
+      '</select></label>' +
+      '<div class="ag-room-error" id="agRoomSettingsErr" aria-live="polite"></div>' +
+      '<div class="ag-room-actions"><button class="ag-room-go" id="agRoomSettingsSave">Save settings</button>' +
+        '<button class="ag-room-close" id="agRoomSettingsCancel">Cancel</button></div>'
+    );
+    ov.node.querySelector('#agRoomSettingsCancel').onclick = ov.close;
+    ov.node.querySelector('#agRoomSettingsSave').onclick = function () {
+      var error = ov.node.querySelector('#agRoomSettingsErr');
+      var password = ov.node.querySelector('#agRoomPassword').value;
+      var spectators = ov.node.querySelector('#agRoomSpectators').value;
+      var patch = {
+        spectators_enabled: spectators !== 'off',
+        spectator_limit: spectators === 'off' ? 0 : Number(spectators),
+        reactions_enabled: ov.node.querySelector('#agRoomReactions').checked,
+        inactivity_minutes: Number(ov.node.querySelector('#agRoomIdle').value)
+      };
+      var passwordWork = Promise.resolve();
+      if (ov.node.querySelector('#agRoomClearPassword').checked) {
+        patch.password_hash = null;
+        patch.password_salt = null;
+        patch.password_required = false;
+      } else if (password) {
+        passwordWork = makeSalt().then(function (salt) {
+          return hashPassword(password, salt).then(function (hash) {
+            patch.password_hash = hash;
+            patch.password_salt = salt;
+            patch.password_required = true;
+          });
+        });
+      }
+      error.textContent = 'Saving…';
+      passwordWork.then(function () {
+        return updateRoom(row.id, patch);
+      }).then(function () {
+        Object.keys(patch).forEach(function (key) { row[key] = patch[key]; });
+        roomSettings = row;
+        broadcast({ type: 'state', room: publicRoom(row) });
+        ov.close();
+        if (typeof onSaved === 'function') onSaved();
+      }).catch(function (cause) {
+        error.textContent = cause.message || 'Could not save room settings.';
+        console.error('Room settings save failed:', cause);
+      });
+    };
+  }
+
   /* ---------- join ---------- */
   function joinRoom() {
-    var p = player();
-    if (!p) { ovToast('Confirm your player name first.'); return; }
+    requirePlayer(function (p) { showJoinRoom(p); });
+  }
+  function showJoinRoom(p) {
     var ov = overlay('ag-room-join',
       '<div class="ag-room-title">JOIN IN A ROOM</div>' +
       '<p class="ag-room-note">Enter the 4-digit Room ID from the host.</p>' +
       '<input class="ag-room-input" id="agRoomJoinId" inputmode="numeric" maxlength="4" placeholder="Room ID">' +
+      '<input class="ag-room-input" id="agRoomJoinPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="Room password" hidden>' +
       '<div class="ag-room-error" id="agRoomJoinErr"></div>' +
       '<div class="ag-room-actions"><button class="ag-room-go" id="agRoomJoinGo">Join Room</button></div>'
     );
     ov.node.querySelector('#agRoomJoinGo').onclick = function () {
       var id = String(ov.node.querySelector('#agRoomJoinId').value || '').trim();
       if (!/^\d{4}$/.test(id)) { ov.node.querySelector('#agRoomJoinErr').textContent = 'Enter exactly 4 digits.'; return; }
+      if (id === String(p.uid)) { ov.node.querySelector('#agRoomJoinErr').textContent = 'You cannot join your own room.'; return; }
       ov.node.querySelector('#agRoomJoinErr').textContent = 'Checking room…';
       fetchRoom(id).then(function (r) {
-        if (!r || r.status === 'closed') { ov.node.querySelector('#agRoomJoinErr').textContent = 'No active room with that ID.'; return; }
-        myUid = p.uid || id; myName = p.name; myRole = 'guest';
-        r.guest_uid = myUid; r.guest_name = p.name; r.guest_avatar = p.avatar || '';
-        r._exists = true;
-        saveRoom(r).then(function () {
+        if (!r || r.status === 'closed' || isStale(r)) {
+          ov.node.querySelector('#agRoomJoinErr').textContent = 'No active room with that ID.';
+          return null;
+        }
+        if (r.status !== 'waiting') {
+          ov.node.querySelector('#agRoomJoinErr').textContent = 'This match has already started.';
+          return null;
+        }
+        if (r.guest_uid) {
+          ov.node.querySelector('#agRoomJoinErr').textContent = 'This room already has a second player.';
+          return null;
+        }
+        var passwordInput = ov.node.querySelector('#agRoomJoinPassword');
+        if (r.password_required) {
+          passwordInput.hidden = false;
+          var password = passwordInput.value;
+          if (!password) {
+            ov.node.querySelector('#agRoomJoinErr').textContent = 'Enter this room’s password to continue.';
+            passwordInput.focus();
+            return null;
+          }
+          p.roomPassword = password;
+        }
+        return claimRoom(id, p);
+      }).then(function (r) {
+        if (!r) return;
+        myUid = p.uid; myName = p.name; myRole = 'guest';
+        guestLobby = lobby(r, p);
+        subscribe(id, function (ev) { if (guestLobby) guestLobby.update(ev); });
+        pollRoom(function (ev) { if (guestLobby) guestLobby.update(ev); });
+        broadcast({ type: 'join', uid: myUid, name: p.name, avatar: p.avatar || '' });
+        if (ov.node.isConnected) {
           ov.close();
-          subscribe(id, function (ev) { if (guestLobby) guestLobby.update(ev); });
-          pollRoom(function (ev) { if (guestLobby) guestLobby.update(ev); });
-          broadcast({ type: 'join', uid: myUid, name: p.name, avatar: p.avatar || '' });
-          guestLobby = lobby(r, p);
-        });
+        }
+      }).catch(function (error) {
+        ov.node.querySelector('#agRoomJoinErr').textContent = error.message || 'Could not join this room.';
       });
     };
+    ov.node.querySelector('#agRoomJoinId').addEventListener('input', function () {
+      this.value = this.value.replace(/\D/g, '').slice(0, 4);
+    });
   }
   var guestLobby = null;
-  function lobbyHandle(ev, r) { if (guestLobby) guestLobby.update(ev); }
 
   /* ---------- watch party ---------- */
   function watchParty() {
     var ov = overlay('ag-room-watch',
       '<div class="ag-room-title">WATCH PARTY</div>' +
       '<p class="ag-room-note">Open public rooms appear here. Spectate either player\'s view.</p>' +
+      '<button class="ag-room-refresh" id="agWatchRefresh">Refresh rooms</button>' +
       '<div id="agWatchList">Loading rooms…</div>'
     );
     var hostNode = ov.node.querySelector('#agWatchList');
-    listRooms().then(function (rows) {
-      var publicRooms = rows.filter(function (r) { return r.privacy === 'Public' && r.status !== 'closed'; });
+    function loadRooms() {
+      hostNode.textContent = 'Loading rooms…';
+      cleanupIfDue().catch(function (error) { console.error('Room cleanup failed:', error); });
+      listRooms().then(function (rows) {
+      if (!ov.node.isConnected) return;
+      if (!rows.length) { hostNode.innerHTML = '<div class="ag-room-empty">No open public rooms right now.</div>'; return; }
+      var publicRooms = rows.filter(function (r) {
+        return r.privacy === 'Public' && r.status !== 'closed' &&
+          r.spectators_enabled !== false && !isStale(r);
+      });
       if (!publicRooms.length) { hostNode.innerHTML = '<div class="ag-room-empty">No open public rooms right now.</div>'; return; }
       hostNode.innerHTML = publicRooms.map(function (r) {
         return '<button class="ag-room-row" data-room="' + esc(r.id) + '"><b>ROOM ' + esc(r.id) + '</b>' +
@@ -345,16 +864,32 @@
           '<span class="ag-room-status">' + esc(r.status) + '</span></button>';
       }).join('');
       Array.prototype.forEach.call(hostNode.querySelectorAll('[data-room]'), function (b) {
-        b.onclick = function () { ov.close(); spectate(b.getAttribute('data-room')); };
+        b.onclick = function () {
+          var room = publicRooms.filter(function (entry) { return entry.id === b.getAttribute('data-room'); })[0];
+          ov.close(); spectate(b.getAttribute('data-room'), room);
+        };
       });
-    });
+      }).catch(function (error) {
+      if (ov.node.isConnected) hostNode.innerHTML =
+        '<div class="ag-room-empty">Could not load rooms. Check your connection and refresh.</div>';
+      console.error('Public room listing failed:', error);
+      });
+    }
+    ov.node.querySelector('#agWatchRefresh').onclick = loadRooms;
+    loadRooms();
   }
-  function spectate(id) {
+  function spectate(id, initial) {
+    if (initial && (initial.spectators_enabled === false || isStale(initial))) {
+      ovToast('Spectating is unavailable for this room.');
+      return;
+    }
     var ov = overlay('ag-room-spectate',
       '<div class="ag-room-title">SPECTATING ROOM ' + esc(id) + '</div>' +
       '<div class="ag-room-views"><button class="ag-room-view on" data-side="host">Player 1</button>' +
       '<button class="ag-room-view" data-side="guest">Player 2</button></div>' +
+      '<div class="ag-room-presence" id="agWatchPresence">Connecting…</div>' +
       '<div class="ag-room-screen" id="agWatchScreen">Game is not started yet</div>' +
+      '<button class="ag-room-exit" id="agSpectateExit">Leave watch party</button>' +
       '<div class="ag-room-chat" id="agWatchChat"></div>' +
       '<div class="ag-room-react">' +
         ['Nani?!', 'GG!', 'Dattebayo!', 'Too Easy!', '🔥', '😂', '😮', '👏'].map(function (r) {
@@ -364,8 +899,20 @@
         '<button class="ag-room-send" id="agWatchSend">Send</button>' +
       '</div><div class="ag-room-error" id="agWatchErr"></div>'
     );
-    var side = 'host', state = null;
+    var side = 'host', state = null, presenceRejected = false;
+    var reactionsAllowed = !initial || initial.reactions_enabled !== false;
+    var spectatorLimit = initial && initial.spectator_limit != null ? Number(initial.spectator_limit) : 10;
+    var watcher = player();
+    myRole = 'spectator';
+    myName = (watcher && watcher.name) || 'Watcher';
+    roomSettings = initial || { reactions_enabled: true };
     ov.node.querySelector('#agWatchScreen').textContent = 'Game is not started yet';
+    ov.onClose = function () {
+      unsubscribe();
+      roomId = null;
+      onEventCb = null;
+    };
+    ov.node.querySelector('#agSpectateExit').onclick = ov.close;
     Array.prototype.forEach.call(ov.node.querySelectorAll('[data-side]'), function (b) {
       b.onclick = function () {
         side = b.getAttribute('data-side');
@@ -375,45 +922,127 @@
     });
     function paint() {
       var s = ov.node.querySelector('#agWatchScreen');
+      if (state && state.status === 'closed') { s.textContent = 'Room has closed'; return; }
       if (!state || state.status !== 'playing') { s.textContent = 'Game is not started yet'; return; }
       var p = side === 'host' ? state.host : state.guest;
+      var selectedScore = state.scores[side] || 0;
+      var otherSide = side === 'host' ? 'guest' : 'host';
       s.innerHTML = '<div class="ag-room-watch-name">' + av(p) + '<span>' + esc(p.name) + '</span></div>' +
-        '<div class="ag-room-watch-score">ROUND ' + esc(state.round || 1) + ' / ' + esc(state.rounds || 5) + ' &nbsp; SCORE ' + esc(state.score || 0) + '</div>' +
-        '<div class="ag-room-watch-game">' + esc(state.game || '') + '</div>';
+        '<div class="ag-room-watch-score">ROUND ' + esc(state.round || 1) + ' / ' + esc(state.rounds || 5) +
+          ' &nbsp; SCORE ' + esc(selectedScore) + '</div>' +
+        '<div class="ag-room-watch-game">' + esc(state.game || '') + '</div>' +
+        (state.prompt ? '<div class="ag-room-watch-prompt">' + esc(state.prompt) + '</div>' : '') +
+        '<div class="ag-room-watch-other">' + esc(state[otherSide].name || 'Second Player') +
+          ': ' + esc(state.scores[otherSide] || 0) + '</div>' +
+        '<div class="ag-room-watch-total">Series points: ' +
+          esc(Number(state.totals[side] || 0).toFixed(2)) + ' / ' +
+          esc(String(state.totalGames || 1)) + '</div>';
     }
     subscribe(id, function (ev) {
-      if (ev.type === 'state' || ev.type === 'start' || ev.type === 'result' || ev.type === 'snapshot') {
-        var r = ev.room || state;
-        if (r) {
+      if (ev.type === 'closed') {
+        state = { status: 'closed' };
+        paint();
+        Array.prototype.forEach.call(ov.node.querySelectorAll('.ag-room-react button, #agWatchSend, #agWatchInput'), function (button) {
+          button.disabled = true;
+        });
+        ov.node.querySelector('#agWatchPresence').textContent = 'Room closed';
+        unsubscribe();
+        return;
+      }
+      if (ev.type === 'state' || ev.type === 'start' || ev.type === 'snapshot') {
+        var r = ev.room;
+        if (r && typeof r === 'object') {
+          var scores = state ? state.scores : { host: 0, guest: 0 };
+          var totals = state ? state.totals : { host: 0, guest: 0 };
           state = {
             status: r.status || (ev.type === 'start' ? 'playing' : 'waiting'),
             game: r.game_key || (ev.game || ''),
             host: { name: r.host_name, avatar: r.host_avatar },
             guest: { name: r.guest_name, avatar: r.guest_avatar },
-            round: ev.round, rounds: ev.rounds, score: ev.score
+            scores: scores, totals: totals,
+            totalGames: (r.game_keys && r.game_keys.length) || 1,
+            round: state ? state.round : 1,
+            rounds: state ? state.rounds : 5,
+            prompt: state ? state.prompt : ''
           };
+          roomSettings = r;
+          reactionsAllowed = r.reactions_enabled !== false;
           paint();
         }
       }
+      if (ev.type === 'live' && state) {
+        state.status = 'playing';
+        state.game = ev.game || state.game;
+        state.round = ev.round || state.round;
+        state.rounds = ev.rounds || state.rounds;
+        state.prompt = ev.prompt || '';
+        if (ev.side === 'host' || ev.side === 'guest') state.scores[ev.side] = ev.score || 0;
+        ov.node.querySelector('[data-side="host"]').textContent = state.host.name || 'Player 1';
+        ov.node.querySelector('[data-side="guest"]').textContent = state.guest.name || 'Player 2';
+        paint();
+      }
+      if (ev.type === 'result' && state && (ev.side === 'host' || ev.side === 'guest')) {
+        state.scores[ev.side] = ev.score || 0;
+        paint();
+      }
+      if (ev.type === 'series_total' && state && (ev.side === 'host' || ev.side === 'guest')) {
+        state.totals[ev.side] = ev.points || 0;
+        state.totalGames = ev.games || state.totalGames;
+        paint();
+      }
       if (ev.type === 'chat') showChat(ev, ov.node);
+    }, {
+      spectator: true,
+      spectatorLimit: spectatorLimit,
+      onPresence: function (count, overLimit) {
+        var status = ov.node.querySelector('#agWatchPresence');
+        if (status) status.textContent = count + ' watching';
+        if (overLimit && !presenceRejected) {
+          presenceRejected = true;
+          ov.node.querySelector('#agWatchErr').textContent = 'This room reached its spectator limit.';
+          unsubscribe();
+          Array.prototype.forEach.call(ov.node.querySelectorAll('.ag-room-react button'), function (button) {
+            button.disabled = true;
+          });
+        }
+      }
     });
+    pollRoom(function (ev) { if (onEventCb) onEventCb(ev); });
     function send(text, isReact) {
+      if (isReact && !reactionsAllowed) {
+        ov.node.querySelector('#agWatchErr').textContent = 'The host muted spectator reactions.';
+        return;
+      }
+      if (presenceRejected) return;
       var key = isReact ? 'react' : 'chat';
       var now = Date.now();
       if (reactionLast[key] && now - reactionLast[key] < REACT_COOLDOWN) {
         ov.node.querySelector('#agWatchErr').textContent = 'Slow down — a few seconds please.'; return;
       }
-      if (!String(text || '').trim()) return;
+      text = String(text || '').trim().slice(0, isReact ? 24 : 60);
+      if (!text) return;
       reactionLast[key] = now;
       ov.node.querySelector('#agWatchErr').textContent = '';
-      broadcast({ type: isReact ? 'reaction' : 'chat', text: String(text).trim(), by: myName || 'Watcher', emoji: isReact ? String(text).trim() : '' });
+      broadcast({ type: isReact ? 'reaction' : 'chat', text: text, by: myName || 'Watcher', emoji: isReact ? text : '' });
       if (!isReact) { ov.node.querySelector('#agWatchInput').value = ''; showChat({ by: myName, text: text }, ov.node); }
     }
     Array.prototype.forEach.call(ov.node.querySelectorAll('[data-react]'), function (b) {
       b.onclick = function () { send(b.getAttribute('data-react'), true); };
     });
     ov.node.querySelector('#agWatchSend').onclick = function () { send(ov.node.querySelector('#agWatchInput').value, false); };
-    fetchRoom(id).then(function (r) { if (r) { onEventCb({ type: 'snapshot', room: r }); } });
+    ov.node.querySelector('#agWatchInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); send(this.value, false); }
+    });
+    fetchRoom(id).then(function (r) {
+      if (r && onEventCb) onEventCb({ type: 'snapshot', room: r });
+      if (r) {
+        reactionsAllowed = r.reactions_enabled !== false;
+        roomSettings = r;
+      }
+    }).catch(function (error) {
+      ov.node.querySelector('#agWatchErr').textContent = 'Could not load this room.';
+      console.error('Spectator room load failed:', error);
+    });
   }
   function showChat(ev, root) {
     var box = (root || document).querySelector('#agWatchChat');
@@ -424,6 +1053,21 @@
       return '<div class="ag-room-chatline"><b>' + esc(c.by) + ':</b> ' + esc(c.text) + '</div>';
     }).join('');
     box.scrollTop = box.scrollHeight;
+  }
+  var chatNoticeTimer = null;
+  function showPlayerChat(ev) {
+    var notice = document.getElementById('agRoomChatNotice');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.id = 'agRoomChatNotice';
+      notice.className = 'ag-room-chat-notice';
+      notice.setAttribute('role', 'status');
+      document.body.appendChild(notice);
+    }
+    notice.textContent = String(ev.by || 'Watcher').slice(0, 40) + ': ' + String(ev.text || '').slice(0, 60);
+    notice.classList.add('on');
+    if (chatNoticeTimer) clearTimeout(chatNoticeTimer);
+    chatNoticeTimer = setTimeout(function () { notice.classList.remove('on'); }, 3000);
   }
 
   /* ---------- reactions on the player's screen ---------- */
@@ -436,6 +1080,8 @@
     return f;
   }
   function showReaction(emoji) {
+    emoji = String(emoji || '').slice(0, 24);
+    if (!emoji) return;
     var layer = floatLayer();
     if (floats.length >= MAX_FLOATS) {
       var old = floats.shift();
@@ -448,8 +1094,8 @@
     layer.appendChild(d); floats.push(d);
     setTimeout(function () {
       d.classList.add('ag-reaction-out');
-      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); floats = floats.filter(function (x) { return x !== d; }); }, 500);
-    }, 2500);
+      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); floats = floats.filter(function (x) { return x !== d; }); }, 400);
+    }, 2600);
   }
   function ovToast(msg) {
     var o = overlay('ag-room-msg', '<div class="ag-room-title">ROOM</div><p class="ag-room-note">' + esc(msg) + '</p>');
@@ -457,28 +1103,50 @@
   }
 
   /* ---------- hooks used by anime-games.js ---------- */
-  function pushState(key, turn, p, score, round, rounds) {
+  var lastRoomTouch = 0;
+  function pushState(key, p, score, round, rounds, prompt, seriesIndex) {
     if (!roomId) return;
+    if (myRole !== 'host' && myRole !== 'guest') return;
     broadcast({
-      type: 'state', room: roomId, side: turn === 0 ? 'host' : 'guest',
-      name: p.name, score: score, round: round, rounds: rounds, game: key
+      type: 'live', side: myRole, name: p && p.name, score: score,
+      round: round, rounds: rounds, game: key, prompt: String(prompt || '').slice(0, 80),
+      seriesIndex: seriesIndex || 0
     });
-    /* watchers merge the small live state into their snapshot */
-    broadcast({ type: 'live', score: score, round: round, rounds: rounds, game: key });
+    if (Date.now() - lastRoomTouch > 90000) {
+      lastRoomTouch = Date.now();
+      updateRoom(roomId, { status: 'playing' }).catch(function (error) {
+        console.error('Room activity refresh failed:', error);
+      });
+    }
   }
-  function pushResult(key, results) {
+  function pushResult(key, p, score, max, seriesIndex, totalGames, mode) {
     if (!roomId) return;
-    broadcast({ type: 'result', game: key, summary: results.map(function (r) {
-      return { name: r.player.name, score: r.score };
-    }) });
+    if (myRole !== 'host' && myRole !== 'guest') return;
+    broadcast({
+      type: 'result', side: myRole, game: key, name: p && p.name,
+      score: score, max: max, seriesIndex: seriesIndex || 0,
+      totalGames: totalGames || 1, mode: mode || 'single'
+    });
+    logActivity({
+      action: 'match_result', room_id: roomId, player_uid: myUid,
+      player_name: (p && p.name) || myName,
+      opponent_name: myRole === 'host'
+        ? (roomSettings.guest_name || 'Second Player')
+        : (roomSettings.host_name || 'Host'),
+      game_key: key, score: score, max_score: max
+    });
+  }
+  function pushSeriesTotal(mode, points, gamesCount) {
+    if (!roomId || (myRole !== 'host' && myRole !== 'guest')) return;
+    broadcast({ type: 'series_total', side: myRole, mode: mode, points: points, games: gamesCount });
   }
   function bindPlayers(id, host, guest) {
-    roomId = id;
     var me = player();
     myUid = (me && me.uid) || (host && host.uid) || '';
+    myRole = me && host && String(me.uid) === String(host.uid) ? 'host' : 'guest';
     subscribe(id, function (ev) {
-      if (ev.type === 'reaction') showReaction(ev.emoji || ev.text);
-      if (ev.type === 'chat') showChat(ev);
+      if (ev.type === 'reaction' && roomSettings.reactions_enabled !== false) showReaction(ev.emoji || ev.text);
+      if (ev.type === 'chat') showPlayerChat(ev);
     });
   }
   window.addEventListener('beforeunload', function () {
@@ -492,6 +1160,8 @@
     watch: watchParty,
     pushState: pushState,
     pushResult: pushResult,
+    pushSeriesTotal: pushSeriesTotal,
+    adminDashboard: adminDashboard,
     bindPlayers: bindPlayers,
     currentRoom: function () { return roomId; }
   };
