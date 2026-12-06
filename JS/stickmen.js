@@ -11,10 +11,13 @@
 (function () {
   'use strict';
 
-  var DEFAULT_COLORS = ['#ff4d4d', '#3ddc84', '#ff9f43', '#4da6ff', '#ffd93d'];
-  var COLORS = DEFAULT_COLORS.slice();
+  /* the last colour is the exact cyan of the Anime Web Games logo - permanent */
+  var LOGO_COLOR = '#00E5FF';
+  var DEFAULT_COLORS = ['#ff4d4d', '#3ddc84', '#ff9f43', '#4da6ff', '#ffd93d', LOGO_COLOR];
+  var CHANGE_COLORS = DEFAULT_COLORS.slice(0, 5);
+  var COLORS = CHANGE_COLORS.slice();
   var ENTRY_TYPES = ['rope','ladder','heli','swing','failrope','parachute','bungee','slipslide','smoke','jetpack','peekpop'];
-  var IDLE_STATES = ['happy','run','jump','laugh','angry','sad','sleep','sit','cooperate','lookup','lookdown','spar','rps','pushups','shock','runoff','chase'];
+  var IDLE_STATES = ['happy','run','jump','laugh','angry','sad','sleep','sit','cooperate','lookup','lookdown','scratchhead','spar','rps','pushups','shock','runoff','chase'];
   var RPS_MOVES = ['✊', '✋', '✌️'];
   /* only headwear now: a cap and/or glasses - nothing on the body */
   var OUTFITS = [
@@ -35,6 +38,7 @@
     cooperate: ['team!', 'together!', 'high five!'],
     lookup: ['up there!', 'oh?'],
     lookdown: ['hmm', 'oh?'],
+    scratchhead: ['hmm...', 'wait...', 'it itches', 'oh right', 'got it!'],
     spar: ['hiya!', 'en garde!', 'clash!'],
     rps: ['rock...', 'paper...', 'scissors...', 'go!'],
     pushups: ['one!', 'two!', 'exercise!', 'pump it!'],
@@ -51,7 +55,7 @@
   var stickmen = [];
   var raf = null;
   var tickCount = 0;
-  var cfg = { count: 2, colors: DEFAULT_COLORS.slice(), size: 2, swingHidden: false, clothesOn: true };
+  var cfg = { count: 3, colors: DEFAULT_COLORS.slice(), size: 2, swingHidden: false, clothesOn: true };
   var drag = null;
   var mouse = { x: -1000, y: -1000 };
   var suppressed = false;
@@ -65,13 +69,15 @@
       var c = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
       if (c) {
         if (typeof c.count === 'number') cfg.count = c.count;
+        /* the game-logo stickman is permanent - keep three on the page */
+        if (cfg.count === 1 || cfg.count === 2) cfg.count = 3;
         if (Array.isArray(c.colors) && c.colors.length) cfg.colors = c.colors;
         if (typeof c.size === 'number') cfg.size = c.size;
         if (typeof c.swingHidden === 'boolean') cfg.swingHidden = c.swingHidden;
         if (typeof c.clothesOn === 'boolean') cfg.clothesOn = c.clothesOn;
       }
     } catch (e) {}
-    /* ensure the 5 default colors always have a permanent place */
+    /* ensure the permanent defaults (including the game-logo cyan) stay */
     var customs = cfg.colors.filter(function (col) { return DEFAULT_COLORS.indexOf(col) === -1; });
     cfg.colors = DEFAULT_COLORS.slice().concat(customs).slice(0, 12);
   }
@@ -79,14 +85,35 @@
     try { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); } catch (e) {}
   }
 
+  function pickChangingColors() {
+    var pool = (cfg.colors && cfg.colors.length ? cfg.colors : DEFAULT_COLORS).filter(function (c) { return c !== LOGO_COLOR; });
+    if (pool.length < 2) pool = CHANGE_COLORS.slice();
+    var a = pool[Math.floor(Math.random() * pool.length)];
+    var b = pool[Math.floor(Math.random() * pool.length)];
+    while (b === a && pool.length > 1) b = pool[Math.floor(Math.random() * pool.length)];
+    return [a, b];
+  }
+  function recolorForGame() {
+    if (!stickmen.length) return;
+    var pair = pickChangingColors();
+    stickmen.forEach(function (s, i) {
+      if (!s.permanent && i < 2) s.color = pair[i];
+    });
+  }
+  var pendingRecolor = false;
+
   function makeStickman(i, entryType) {
-    var col = cfg.colors[i % cfg.colors.length];
+    /* index 2 is always the permanent game-logo stickman */
+    var permanent = i === 2;
+    var col = permanent ? LOGO_COLOR : pickChangingColors()[i % 2];
     return {
       x: 80 + i * 60,
       y: -60,
       vx: (Math.random() - 0.5) * 2,
       vy: 0,
       color: col,
+      permanent: permanent,
+      _index: i,
       outfit: OUTFITS[Math.floor(Math.random() * OUTFITS.length)],
       state: 'happy',
       stateTimer: 60 + Math.random() * 120,
@@ -118,6 +145,11 @@
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
   }
+  /* sit above the bottom controls so the scroll dock / chat / extras buttons
+     never sit on top of a stickman */
+  function groundLine() {
+    return window.innerHeight - (window.innerWidth < 640 ? 118 : 88);
+  }
 
   function cardTargets() {
     var cards = document.querySelectorAll('#grid .card');
@@ -132,12 +164,16 @@
   function initStickmen() {
     stickmen = [];
     for (var i = 0; i < cfg.count; i++) stickmen.push(makeStickman(i));
+    recolorForGame();
+    if (pendingRecolor) { recolorForGame(); pendingRecolor = false; }
   }
 
   function setState(s, state) {
     s.state = state;
     /* a nap on the floor lasts at least ten seconds (600+ frames) */
-    s.stateTimer = state === 'sleep' ? 620 + Math.floor(Math.random() * 260) : 60 + Math.random() * 120;
+    s.stateTimer = state === 'sleep' ? 620 + Math.floor(Math.random() * 260)
+      : state === 'scratchhead' ? 220 + Math.floor(Math.random() * 160)
+      : 60 + Math.random() * 120;
     if (Math.random() < 0.6) {
       var opts = BUBBLES[state] || ['...'];
       s.bubble = opts[Math.floor(Math.random() * opts.length)];
@@ -333,7 +369,7 @@
     var t = e.t;
     var col = s.color;
     activeOutfit = cfg.clothesOn ? s.outfit : null;
-    var groundY = window.innerHeight - 40;
+    var groundY = groundLine();
     var topY = -50;
     var sy = groundY; /* stickman y (canvas px) */
     ctx.save();
@@ -607,7 +643,7 @@
   function step() {
     var targets = cardTargets();
     var topBarH = 60;
-    var groundY = window.innerHeight - 40;
+    var groundY = groundLine();
     tickCount++;
 
     /* playful encounters: a light spar, mock sword fight, chase or a quick
@@ -693,6 +729,8 @@
       s.stateTimer--;
       if (s.stateTimer <= 0) {
         var ns = IDLE_STATES[Math.floor(Math.random() * IDLE_STATES.length)];
+        /* the bottom red guy scratches his head now and then, slowly */
+        if ((String(s.color).toLowerCase() === '#ff4d4d' || s._index === 0) && Math.random() < 0.32) ns = 'scratchhead';
         setState(s, ns);
       }
       if (s.bubbleTimer > 0) s.bubbleTimer--;
@@ -879,6 +917,11 @@
     } else if (s.state === 'sit' || s.state === 'sleep') {
       ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-11, -6); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(11, -6); ctx.stroke();
+    } else if (s.state === 'scratchhead') {
+      /* one hand rests while the other slowly scratches the head */
+      var sc = Math.sin(s.armPhase * 0.18);
+      ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-12, -16 + armSwing * 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(3 + sc * 3, -42 + Math.abs(sc) * 3); ctx.stroke();
     } else {
       ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-12, -16 + armSwing * 8); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(12, -16 - armSwing * 8); ctx.stroke();
@@ -933,11 +976,15 @@
     /* bubble */
     if (s.bubble && s.bubbleTimer > 0) {
       ctx.save();
-      ctx.font = 'bold 13px "Rajdhani", sans-serif';
+      var small = window.innerWidth < 640;
+      ctx.font = (small ? 'bold 11px' : 'bold 13px') + ' "Rajdhani", sans-serif';
       var txt = s.bubble;
-      var bw = ctx.measureText(txt).width + 14;
-      var bx = s.x - bw / 2, by = s.y - 60;
-      ctx.fillStyle = 'rgba(255,255,255,.92)';
+      var bw = Math.min(ctx.measureText(txt).width + 16, window.innerWidth - 20);
+      /* keep the bubble fully on screen - no squishing, no overlap at edges */
+      var bx = Math.max(10, Math.min(window.innerWidth - bw - 10, s.x - bw / 2));
+      var by = Math.max(8, Math.min(window.innerHeight - 40, s.y - 60));
+      var anchor = Math.max(bx + 10, Math.min(bx + bw - 10, s.x));
+      ctx.fillStyle = 'rgba(255,255,255,.94)';
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -945,11 +992,11 @@
       else { ctx.rect(bx, by, bw, 22); }
       ctx.fill(); ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(s.x - 4, by + 22); ctx.lineTo(s.x, by + 28); ctx.lineTo(s.x + 4, by + 22);
+      ctx.moveTo(anchor - 4, by + 22); ctx.lineTo(anchor, by + 28); ctx.lineTo(anchor + 4, by + 22);
       ctx.fill(); ctx.stroke();
       ctx.fillStyle = col;
       ctx.textAlign = 'center';
-      ctx.fillText(txt, s.x, by + 15);
+      ctx.fillText(txt, bx + bw / 2, by + 15);
       ctx.restore();
     }
   }
@@ -1110,7 +1157,7 @@
           cfg.colors[i] = COLORS[idx % COLORS.length];
           btn.style.background = cfg.colors[i];
           saveCfg();
-          stickmen.forEach(function (s, k) { if (k % cfg.colors.length === i) s.color = cfg.colors[i]; });
+          stickmen.forEach(function (s, k) { if (!s.permanent && k % cfg.colors.length === i) s.color = cfg.colors[i]; });
         }
       });
     });
@@ -1159,12 +1206,12 @@
                 cfg.colors[i] = COLORS[idx % COLORS.length];
                 b.style.background = cfg.colors[i];
                 saveCfg();
-                stickmen.forEach(function (s, k) { if (k % cfg.colors.length === i) s.color = cfg.colors[i]; });
+                stickmen.forEach(function (s, k) { if (!s.permanent && k % cfg.colors.length === i) s.color = cfg.colors[i]; });
               }
             });
           });
         }
-        stickmen.forEach(function (s) { if (Math.random() < 0.4) s.color = newColor; });
+        stickmen.forEach(function (s) { if (!s.permanent && Math.random() < 0.4) s.color = newColor; });
         if (palette) palette.style.display = 'none';
       });
     }
@@ -1402,5 +1449,11 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.Stickmen = { mount: mountCanvas, unmount: unmount, init: initStickmen, suppress: suppress, resume: resume };
+  window.Stickmen = {
+    mount: mountCanvas, unmount: unmount, init: initStickmen, suppress: suppress, resume: resume,
+    recolorForGame: function () {
+      if (!stickmen.length) { pendingRecolor = true; return; }
+      recolorForGame();
+    }
+  };
 })();

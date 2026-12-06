@@ -29,6 +29,9 @@
   var db = null;
   var player = null;
   var charPool = null;
+  /* pass-and-play / play-with-friends state */
+  var match = null;
+  var primaryPlayer = null;
 
   /* ─────────────────────────────────────────── helpers */
   function el(tag, cls, html) {
@@ -151,7 +154,30 @@
     { key: 'genre', title: 'Genre Rush', icon: '🏷️', tag: 'QUICK',
       desc: 'Fifteen seconds a card. Which genre does this anime belong to?' },
     { key: 'arcade', title: 'Action Arcade', icon: '🕹️', tag: 'ITCH.IO',
-      desc: 'Real action and anime games from itch.io, playable right here. Some come with their source code.' }
+      desc: 'Real action and anime games from itch.io, playable right here. Some come with their source code.' },
+    /* ═══════════ 2-PLAYER MINI-GAMES ═══════════ */
+    { key: 'relic', title: 'Anime Relic Hunt', icon: '🔮', tag: 'HUNT',
+      desc: 'Hide and find 5 famous anime items in closed boxes. Find an item to keep your turn — first to find all 5 wins!' },
+    { key: 'airhockey', title: 'Shuriken Air Hockey', icon: '🏒', tag: 'HOCKEY',
+      desc: 'Glowing shuriken puck, two paddles. First to 5 goals wins!' },
+    { key: 'tug', title: 'Chakra Tug of War', icon: '🪢', tag: 'TAP',
+      desc: 'Rapid-tap duel. Pull the chakra meter past the opponent’s threshold to win!' },
+    { key: 'kunai', title: 'Kunai Reflex Duel', icon: '⚡', tag: 'REFLEX',
+      desc: 'Wait for STRIKE! then tap first. Early taps penalize. Best of 5 rounds wins!' },
+    { key: 'ttt', title: 'Anime Tic-Tac-Toe', icon: '⭕', tag: 'GRID',
+      desc: 'Kunai vs Shuriken on a 3×3 grid. Align 3 in a row to win!' },
+    { key: 'memory2', title: 'Memory Card Clash', icon: '🧠', tag: 'MEMORY',
+      desc: 'Shared anime card grid. Match a pair for an extra turn. Most pairs wins!' },
+    { key: 'pong', title: 'Rasengan vs Chidori Pong', icon: '🏓', tag: 'PONG',
+      desc: 'High-speed energy-orb deflection. First to 7 points wins!' },
+    { key: 'jutsu', title: 'Jutsu Hand-Sign Showdown', icon: '🤟', tag: 'JUTSU',
+      desc: 'Secret Rock-Paper-Scissors jutsu selection each round. Best of 5 wins!' },
+    { key: 'shadowrace', title: 'Silhouette Speed Race', icon: '🌑', tag: 'RACE',
+      desc: 'A shadowy anime silhouette slowly reveals. First to buzz and pick right scores. First to 5 wins!' },
+    { key: 'bounty', title: 'Bounty Tap Arena', icon: '💰', tag: 'TAP',
+      desc: 'Tap anime targets +1, avoid bombs -1. Highest score before time runs out wins!' },
+    { key: 'quote', title: 'Emoji & Quote Duel', icon: '💬', tag: 'QUOTE',
+      desc: 'Race to match anime emoji clues or famous quotes. Fastest right answer wins the round. Best of 7 wins!' }
   ];
   /* every game gets a drawn logo instead of an emoji */
   var GAME_ICONS = {
@@ -169,7 +195,18 @@
     fight: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3L9 15h6l-3 10 11-13h-6z"/><path d="M6 24l3 3M26 24l-3 3"/></svg>',
     power: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10v12M23 10v12M12 16h8"/><path d="M5 11v10M27 11v10"/></svg>',
     genre: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14L14 4l12 12-10 10z"/><circle cx="11.5" cy="10.5" r="1.7" fill="currentColor" stroke="none"/></svg>',
-    arcade: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="12" width="25" height="16" rx="4"/><path d="M12 16v4M10 18h4"/><circle cx="21" cy="18" r="2.6"/></svg>'
+    arcade: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="12" width="25" height="16" rx="4"/><path d="M12 16v4M10 18h4"/><circle cx="21" cy="18" r="2.6"/></svg>',
+    relic: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M6 22l8-8M26 22l-8-8"/><path d="M10 14l-2 8M22 14l2 8"/><circle cx="14" cy="10" r="4"/></svg>',
+    airhockey: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="12" width="20" height="12" rx="2"/><path d="M10 16l8 4M22 16l-8 4"/><circle cx="16" cy="18" r="3"/><circle cx="16" cy="14" r="3"/></svg>',
+    tug: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16h20"/><path d="M10 20l4-10M22 20l-4-10"/><path d="M14 6l8 12"/><path d="M18 6l-8 12"/></svg>',
+    kunai: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h20"/><path d="M14 16l6-10M20 16l-6-10"/><circle cx="16" cy="24" r="4"/></svg>',
+    ttt: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l4-14 4 14"/><path d="M10 18h4"/><path d="M18 18h-4"/><circle cx="16" cy="10" r="4"/></svg>',
+    memory2: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="8" height="16" rx="1"/><rect x="18" y="8" width="8" height="16" rx="1"/><rect x="6" y="20" width="8" height="16" rx="1"/><rect x="18" y="20" width="8" height="16" rx="1"/></svg>',
+    pong: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="14" width="16" height="8" rx="1"/><circle cx="16" cy="16" r="6"/><circle cx="8" cy="24" r="4"/><circle cx="24" cy="24" r="4"/></svg>',
+    jutsu: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M8 24l8-8M24 24l-8-8"/><path d="M10 14l4-4M22 14l-4-4"/><path d="M12 10l-2 6M20 10l2 6"/></svg>',
+    shadowrace: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="12"/><path d="M16 9v9"/></svg>',
+    bounty: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4h8v8h-8z"/><path d="M12 20h8v8h-8z"/><circle cx="16" cy="12" r="3"/><circle cx="16" cy="20" r="3"/></svg>',
+    quote: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M6 22l8-8M26 22l-8-8"/><text x="16" y="18" font-family="inherit" font-size="11" fill="currentColor" text-anchor="middle">Nani?!</text><text x="16" y="22" font-family="inherit" font-size="11" fill="currentColor" text-anchor="middle">GG!</text></svg>'
   };
 
   var GAME_BY_KEY = {};
@@ -381,9 +418,14 @@
 
   /* ─────────────────────────────────────────── the name gate */
   function askPlayerName(cb) {
-    /* the visitor is already signed in: never ask again */
+    /* already known: show the 4-digit UID once if we never issued one */
     var saved = readPlayer();
-    if (saved && saved.id) { player = saved; cb(); return; }
+    if (saved && saved.id) {
+      player = saved;
+      if (saved.uid || !window.GameUid) { cb(); return; }
+      window.GameUid.show(saved, function (uid) { saved.uid = uid; writePlayer(saved); cb(); });
+      return;
+    }
     signedIn().then(function (ok) {
       if (!ok) {
         openGate('Sign in to play', 'The games keep a leaderboard with your name, so you need to sign in first.', null, function () {
@@ -396,7 +438,8 @@
         try { if (window.AUTH_USER && window.AUTH_USER.id) p.id = window.AUTH_USER.id; } catch (e) {}
         writePlayer(p);
         player = p;
-        cb();
+        if (!window.GameUid) { cb(); return; }
+        window.GameUid.show(p, function (uid) { p.uid = uid; writePlayer(p); cb(); });
       });
     });
   }
@@ -884,6 +927,103 @@
   }
 
   /* ─────────────────────────────────────────── a game screen */
+  /* ───────────────────── turn display + pass-and-play helpers ───────── */
+  function avatarTag(p, extra) {
+    var name = (p && p.name) || 'Player';
+    var cls = 'ag-turn-ava ' + (extra || '');
+    if (p && p.avatar) return '<img class="' + cls + '" src="' + esc(p.avatar) + '" alt="">';
+    return '<span class="' + cls + ' ag-turn-ava--none">' + esc(name.charAt(0).toUpperCase()) + '</span>';
+  }
+  function paintTurn(wrap) {
+    var host = (wrap || document).querySelector('#agTurn');
+    if (!host) return;
+    var p = match ? match.players[match.turn] : player;
+    if (!p) { host.innerHTML = ''; return; }
+    host.innerHTML = avatarTag(p, 'ag-turn-ava--sm') + '<span>' + esc(p.name) + "'s Turn</span>";
+  }
+  function clickFreshStart() {
+    var start = document.querySelector('#agStage .ag-start .ag-btn--go');
+    if (start) start.click();
+    else requestAnimationFrame(function () {
+      var s = document.querySelector('#agStage .ag-start .ag-btn--go');
+      if (s) s.click();
+    });
+  }
+  function beginMatch(key, p2, onStart) {
+    primaryPlayer = player;
+    match = { key: key, players: [player, p2], turn: 0, results: [] };
+    /* the first player is randomised, so Player 1 is not always first */
+    if (Math.random() < 0.5) match.players.reverse();
+    player = match.players[0];
+    openGameScreen(key);
+    requestAnimationFrame(function () { paintTurn(); onStart(); });
+  }
+  function restartMatch() {
+    if (!match) { clickFreshStart(); return; }
+    var key = match.key, p2 = match.players.find(function (p) { return p !== primaryPlayer; }) || match.players[1];
+    match.players = [primaryPlayer || match.players[0], p2];
+    if (Math.random() < 0.5) match.players.reverse();
+    match.turn = 0; match.results = [];
+    player = match.players[0];
+    openGameScreen(key);
+    requestAnimationFrame(function () { paintTurn(); clickFreshStart(); });
+  }
+  function showMatchResult(key, wrap, max) {
+    var a = match.results[0], b = match.results[1];
+    if (!a || !b) return;
+    var winner = a.score > b.score ? a : b.score > a.score ? b : (a.ms <= b.ms ? a : b);
+    var verdict = winner.player.name + ' wins the match!';
+    var row = function (r) {
+      return '<div class="ag-match-row' + (r === winner ? ' ag-match-row--win' : '') + '">' +
+        avatarTag(r.player, 'ag-turn-ava--sm') +
+        '<span class="ag-match-name">' + esc(r.player.name) + '</span>' +
+        '<span class="ag-match-score">' + r.score + ' / ' + (r.max || max) + '</span>' +
+        '<span class="ag-match-time">' + fmtTime(r.ms) + '</span></div>';
+    };
+    /* both qualifying scores go to the cloud leaderboard */
+    var queue = Promise.resolve();
+    match.results.forEach(function (r) {
+      queue = queue.then(function () { player = r.player; return saveScore(key, r.score, r.max || max); });
+    });
+    queue.then(function () {
+      player = primaryPlayer || player;
+      return topScores(key, 3);
+    }).then(function (rows) {
+      var host = wrap.querySelector('#agGameBoard');
+      if (host) host.innerHTML = boardHtml(rows, 'No scores yet - be the first!', 'row');
+    });
+
+    ['agHud', 'agQType', 'agInRow', 'agSkipRow', 'agNextRow'].forEach(function (id) {
+      var c = wrap.querySelector('#' + id); if (c) c.hidden = true;
+    });
+    var overall = wrap.querySelector('.ag-overall--game');
+    if (overall) overall.hidden = false;
+    wrap.querySelector('#agStage').innerHTML =
+      '<div class="ag-result ag-result--match">' +
+        '<div class="ag-result-head"><div class="ag-result-bubble">' + esc(verdict) + '</div></div>' +
+        '<div class="ag-match-scores">' + row(a) + row(b) + '</div>' +
+        '<div class="ag-result-time">Higher score wins — tie goes to less time</div>' +
+        '<div class="ag-saved-note" id="agSavedNote">Checking the leaderboard…</div>' +
+        '<div class="ag-result-actions">' +
+          '<button class="ag-btn ag-btn--go" id="agAgain">PLAY AGAIN</button>' +
+          '<button class="ag-btn ag-btn--ghost" id="agBackHub">ALL GAMES</button>' +
+        '</div>' +
+      '</div>';
+    setTimeout(function () {
+      var note = wrap.querySelector('#agSavedNote');
+      if (note) note.textContent = 'Match complete — qualifying scores were submitted.';
+    }, 700);
+    wrap.querySelector('#agAgain').onclick = restartMatch;
+    wrap.querySelector('#agBackHub').onclick = function () {
+      match = null; player = primaryPlayer || player; renderHub();
+    };
+  }
+
+  function startRoomMatch(key, host, guest) {
+    player = host;
+    beginMatch(key, guest, function () { clickFreshStart(); });
+  }
+
   function startGame(key) {
     var g = GAME_BY_KEY[key];
     if (!g) return;
@@ -966,6 +1106,8 @@
     try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
     /* the two permanent stickmen below replace the wandering crowd here */
     try { if (window.Stickmen && window.Stickmen.suppress) window.Stickmen.suppress(); } catch (e) {}
+    /* fresh colours for the two permanent stickmen on every new game */
+    try { if (window.Stickmen && window.Stickmen.recolorForGame) window.Stickmen.recolorForGame(); } catch (e) {}
     stopTimer();
     host.innerHTML = '';
     var wrap = el('div', 'ag-wrap ag-wrap--game');
@@ -978,6 +1120,7 @@
       '</header>' +
       '<div class="ag-play" id="agPlay">' +
         '<div class="ag-hud" id="agHud" hidden>' +
+          '<div class="ag-turn" id="agTurn"></div>' +
           /* the green one perches on the top edge of the score side */
           '<span class="ag-hud-perch">' + stickSvg('green', 'ag-stick--sit', 'sit') + '</span>' +
           /* the live timer lives in a neon thought bubble beside its head */
@@ -1011,7 +1154,12 @@
       '</section>' +
       '</div></div>';
     host.appendChild(wrap);
-    wrap.querySelector('#agGameClose').onclick = function () { stopTimer(); renderHub(); };
+    wrap.querySelector('#agGameClose').onclick = function () {
+      stopTimer();
+      if (match) { match = null; player = primaryPlayer || player; }
+      renderHub();
+    };
+    paintTurn(wrap);
     var stage = wrap.querySelector('#agStage');
 
     var api = {
@@ -1078,6 +1226,7 @@
       if (skip) skip.hidden = true;
     }
     play.classList.add('ag-play--live');
+    paintTurn(api.wrap);
     /* the leaderboard only belongs on the hub and result screen - hide it
        while a round is live so the play area fits without scrolling */
     var overall = api.wrap && api.wrap.querySelector('.ag-overall--game');
@@ -1187,11 +1336,21 @@
       '<div class="ag-start">' +
         '<div class="ag-start-title">' + esc(title) + '</div>' +
         '<p class="ag-start-note">' + esc(note) + '</p>' +
-        '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">START ▸</button>' +
+        '<div class="ag-start-modes">' +
+          '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">PLAY SOLO ▸</button>' +
+          '<button class="ag-btn ag-btn--friends ag-btn--big" id="agFriendsBtn">👥 PLAY WITH FRIENDS</button>' +
+        '</div>' +
         howToBlock(key) +
       '</div>';
     var b = api.stage.querySelector('#' + btnId);
-    if (b) b.onclick = onStart;
+    if (b) b.onclick = function () { if (match) { match = null; player = primaryPlayer || player; } onStart(); };
+    var f = api.stage.querySelector('#agFriendsBtn');
+    if (f) {
+      f.onclick = function () {
+        if (!window.GameUid) return;
+        window.GameUid.friendsModal(function (p2) { beginMatch(key, p2, onStart); });
+      };
+    }
   }
   /* the answer box: no auto focus, tap or click to open the keyboard, empty
      submits are ignored. It now lives in the permanent input row under the
@@ -1262,11 +1421,12 @@
     var wrap = api && api.wrap;
     if (!wrap) return;
     setTimeout(function () {
-      var verdicts = wrap.querySelectorAll('.ag-stage .ag-verdict');
-      var v = verdicts.length ? verdicts[verdicts.length - 1] : null;
-      if (!v) return;
-      try { v.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-      catch (e) { try { v.scrollIntoView(); } catch (e2) {} }
+      /* Scroll only the game's own stage - never the page behind it. This
+         keeps the start/game section in view on phones with a keyboard. */
+      var stage = wrap.querySelector('#agStage') || wrap.querySelector('.ag-stage');
+      if (!stage) return;
+      var target = stage.scrollHeight - stage.clientHeight;
+      stage.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
     }, 60);
   }
 
@@ -2100,6 +2260,23 @@
     clearPageLocks();
     var g = GAME_BY_KEY[key];
     max = max || 5;
+
+    /* ── pass-and-play: one player's full run is one turn ── */
+    if (match && match.key === key) {
+      var turnMs = elapsedMs();
+      stopTimer();
+      match.results[match.turn] = { score: score, max: max, ms: turnMs, player: match.players[match.turn] };
+      if (match.turn === 0) {
+        match.turn = 1;
+        player = match.players[1];
+        openGameScreen(key);
+        requestAnimationFrame(function () { paintTurn(); clickFreshStart(); });
+        return;
+      }
+      showMatchResult(key, wrap, max);
+      return;
+    }
+
     var saved = false;
     saveScore(key, score, max).then(function (ok) {
       saved = ok;
@@ -2157,11 +2334,13 @@
     }, 900);
     wrap.querySelector('#agAgain').onclick = function () {
       openGameScreen(key);
-      /* go straight into a fresh round, just like the hub's PLAY card */
-      setTimeout(function () {
-        var start = document.querySelector('#gamesHubBody .ag-start .ag-btn--go');
-        if (start) start.click();
-      }, 120);
+      /* go straight into a fresh round from the NEW screen only */
+      var start = document.querySelector('#agStage .ag-start .ag-btn--go');
+      if (start) start.click();
+      else requestAnimationFrame(function () {
+        var s = document.querySelector('#agStage .ag-start .ag-btn--go');
+        if (s) s.click();
+      });
     };
     wrap.querySelector('#agBackHub').onclick = function () { renderHub(); };
   }
@@ -2190,7 +2369,18 @@
     fight: buildFightGame,
     power: buildPowerGame,
     genre: buildGenreGame,
-    arcade: buildArcadeGame
+    arcade: buildArcadeGame,
+    relic: buildRelicGame,
+    airhockey: buildAirHockeyGame,
+    tug: buildTugGame,
+    kunai: buildKunaiGame,
+    ttt: buildTttGame,
+    memory2: buildMemory2Game,
+    pong: buildPongGame,
+    jutsu: buildJutsuGame,
+    shadowrace: buildShadowRaceGame,
+    bounty: buildBountyGame,
+    quote: buildQuoteGame
   };
 
   /* the itch.io arcade - the games are fetched into Data/itch-games.json */
@@ -2250,6 +2440,7 @@
     saveScore: saveScore, topScores: topScores, overallBoard: overallBoard,
     boardHtml: boardHtml, readPlayer: readPlayer, buildDb: buildDb,
     _openGameScreen: openGameScreen, _startGame: startGame,
+    _beginMatch: beginMatch, _finishGame: finishGame,
     fetchCharacters: fetchCharacters
   };
 

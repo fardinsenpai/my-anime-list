@@ -16,10 +16,8 @@
   };
   var cards = {};
   var overlay = null, picker = null, saveTimer = null, readOnly = false, undoStack = [];
-  var SITE_BASE = (function () {
-    var s = document.currentScript;
-    return s && s.src ? s.src.replace(/[^/]*$/, '') : './';
-  })();
+  /* Page root (not the JS folder) so Assets/... and the home route resolve. */
+  var SITE_BASE = location.pathname.replace(/[^/]*$/, '') || './';
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function esc(s) {
@@ -164,6 +162,39 @@
     toast(title + ' added');
   }
 
+  /* Search Online - ask AniList for a poster URL to fill the custom-anime form */
+  async function searchAniListPoster() {
+    var titleInput = $('#tl2NewTitle', overlay);
+    var posterInput = $('#tl2NewPoster', overlay);
+    var title = titleInput ? String(titleInput.value || '').trim() : '';
+    if (!title) { toast('Type an anime title first'); if (titleInput) titleInput.focus(); return; }
+    var btn = $('#tl2SearchOnline', overlay);
+    if (btn) btn.classList.add('busy');
+    toast('Searching AniList for “' + title + '”…');
+    try {
+      var query = 'query ($search: String) { Media(search: $search, type: ANIME) { title { romaji english native } coverImage { extraLarge large } } }';
+      var r = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ query: query, variables: { search: title } })
+      });
+      if (!r.ok) throw new Error('AniList returned HTTP ' + r.status);
+      var j = await r.json();
+      var m = j && j.data && j.data.Media;
+      var url = m && m.coverImage && (m.coverImage.extraLarge || m.coverImage.large);
+      if (!m || !url) { toast('No AniList match for “' + title + '”'); if (btn) btn.classList.remove('busy'); return; }
+      if (posterInput) { posterInput.value = url; posterInput.focus(); }
+      if (titleInput && !titleInput.value.trim()) {
+        titleInput.value = m.title && (m.title.english || m.title.romaji || m.title.native) || title;
+      }
+      toast('Poster found — added to the URL box');
+      if (btn) btn.classList.remove('busy');
+    } catch (e) {
+      toast('AniList search failed: ' + (e && e.message ? e.message : 'network error'));
+      if (btn) btn.classList.remove('busy');
+    }
+  }
+
   /* ---------- render ---------- */
   function chip(id, tier) {
     var c = cards[id] || { title: '#' + id, poster: '' };
@@ -232,8 +263,11 @@
         esc((state.names[t] || t).slice(0, 2)) + '</button>';
     }).join('') + '<button type="button" class="tl2-pick-none" data-tier="none">Remove</button>';
     var r = chipEl.getBoundingClientRect();
-    picker.style.left = Math.min(window.innerWidth - 180, Math.max(8, r.left)) + 'px';
-    picker.style.top = Math.min(window.innerHeight - 160, r.bottom + 6) + 'px';
+    var pw = 172, ph = 160;
+    var left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left));
+    var top = (r.bottom + 6 + ph > window.innerHeight && r.top > ph) ? r.top - ph : Math.max(8, Math.min(window.innerHeight - ph - 8, r.bottom + 6));
+    picker.style.left = left + 'px';
+    picker.style.top = top + 'px';
     picker.hidden = false;
     picker.onclick = function (e) {
       var b = e.target.closest('button');
@@ -244,25 +278,39 @@
   }
 
   /* ---------- PNG export ---------- */
-  function proxied(src) {
-    if (!src) return src;
-    if (/^data:/.test(src) || src.indexOf(location.origin) === 0) return src;
-    return 'https://wsrv.nl/?url=' + encodeURIComponent(src);
+  function imageSources(src) {
+    if (!src) return [];
+    if (/^data:/i.test(src) || src.indexOf(location.origin) === 0 || /^\.{1,2}\//.test(src) || /^\//.test(src)) return [src];
+    var enc = encodeURIComponent(src);
+    /* try the original first, then CORS-enabled image mirrors. Every image is
+       loaded with crossOrigin=anonymous so the export canvas stays clean. */
+    return [
+      src,
+      'https://wsrv.nl/?url=' + enc + '&output=jpg',
+      'https://images.weserv.nl/?url=' + enc + '&output=jpg',
+      'https://corsproxy.io/?url=' + enc
+    ];
   }
   function tryLoad(src, ms) {
     return new Promise(function (resolve) {
       if (!src) return resolve(null);
       var img = new Image(), done = false;
       img.crossOrigin = 'anonymous';
-      var t = setTimeout(function () { if (!done) { done = true; resolve(null); } }, ms || 4500);
-      img.onload = function () { if (done) return; done = true; clearTimeout(t); resolve(img); };
+      img.decoding = 'async';
+      var t = setTimeout(function () { if (!done) { done = true; img.src = ''; resolve(null); } }, ms || 4500);
+      img.onload = function () {
+        if (done) return; done = true; clearTimeout(t);
+        resolve(img.naturalWidth ? img : null);
+      };
       img.onerror = function () { if (done) return; done = true; clearTimeout(t); resolve(null); };
       img.src = src;
     });
   }
   function loadImage(src) {
-    if (!src) return Promise.resolve(null);
-    return tryLoad(src, 3500).then(function (img) { return img || tryLoad(proxied(src), 5500); });
+    var list = imageSources(src);
+    return list.reduce(function (p, url) {
+      return p.then(function (img) { return img || tryLoad(url, 4200); });
+    }, Promise.resolve(null));
   }
   async function exportPng() {
     /* 3x resolution: the PNG stays crisp when zoomed. Everything is drawn on
@@ -329,10 +377,13 @@
 
     /* the site logo in the top-right corner, like the quest certificate */
     if (logoImg) {
-      var maxW = 130, maxH = 110;
-      var scale = Math.min(maxW / logoImg.width, maxH / logoImg.height);
-      var dw = logoImg.width * scale, dh = logoImg.height * scale;
-      ctx.drawImage(logoImg, W - 40 - dw, 22, dw, dh);
+      /* contain the logo inside its box - never stretch or squeeze it */
+      var maxW = 150, maxH = 112;
+      var nw = logoImg.naturalWidth || logoImg.width, nh = logoImg.naturalHeight || logoImg.height;
+      var scale = Math.min(maxW / nw, maxH / nh);
+      var dw = Math.max(1, nw * scale), dh = Math.max(1, nh * scale);
+      var dx = W - 40 - dw, dy = 22 + (maxH - dh) / 2;
+      ctx.drawImage(logoImg, dx, dy, dw, dh);
     } else {
       ctx.save();
       ctx.translate(W - 96, 80);
@@ -442,7 +493,8 @@
         '<div class="tl2-readonly" hidden>This is a shared tier list — tap “Copy it” to make your own.</div>' +
         '<div class="tl2-addform" hidden>' +
           '<input id="tl2NewTitle" placeholder="Anime title" maxlength="60">' +
-          '<input id="tl2NewPoster" placeholder="Image URL (optional)" maxlength="300">' +
+          '<input id="tl2NewPoster" placeholder="Poster URL (or Search Online)" maxlength="300">' +
+          '<button type="button" id="tl2SearchOnline" title="Find the poster URL on AniList">🔍 Search Online</button>' +
           '<button type="button" id="tl2AddGo">Add</button>' +
         '</div>' +
         '<input class="tl2-search" id="tl2Search" placeholder="Search unranked titles…">' +
@@ -459,6 +511,7 @@
     overlay = el;
 
     $('#tl2Search', el).addEventListener('input', renderPool);
+    $('#tl2SearchOnline', el).addEventListener('click', searchAniListPoster);
     $('#tl2AddGo', el).addEventListener('click', function () {
       addCustom($('#tl2NewTitle', el).value, $('#tl2NewPoster', el).value);
       $('#tl2NewTitle', el).value = ''; $('#tl2NewPoster', el).value = '';

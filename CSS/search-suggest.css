@@ -2,11 +2,14 @@
    ANIME SEARCH SUGGESTIONS - the dropdown
    ══════════════════════════════════════════════════════════════════════ */
 .as-box {
-  position: fixed;
+  position: fixed !important;
   z-index: 100010;
   min-width: 260px;
-  max-height: 320px;
+  max-width: calc(100vw - 16px);
+  max-height: min(320px, 55vh);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 6px;
   border-radius: 14px;
   border: 1px solid rgba(255, 138, 190, .38);

@@ -2769,6 +2769,7 @@ function getNextKeyIndex() {
 }
 
 async function fetchWithFallback(body) {
+  ensurePrimaryProvider();
   /* Worker proxy mode: no keys in the browser at all */
   if (proxyReady()) {
     try {
@@ -4453,6 +4454,64 @@ const AVATAR_PRESETS = {
     svg: '<svg viewBox="0 0 24 24" fill="#f3e8ff"><circle cx="12" cy="8" r="4.2"></circle><path d="M3.8 21a8.2 8.2 0 0 1 16.4 0z"></path></svg>'
   }
 };
+
+/* A big anime-themed extension pack. Emoji-based SVG keeps every avatar
+   crisp and small while giving the picker a lot more personality. */
+(function addAnimeAvatarPack() {
+  function mk(label, emoji, c1, c2, border) {
+    return {
+      label: label,
+      bg: 'radial-gradient(circle at 32% 28%, ' + c1 + ', ' + c2 + ' 80%)',
+      border: border || 'rgba(255,255,255,0.6)',
+      glow: '0 0 10px ' + c2,
+      svg: '<svg viewBox="0 0 100 100"><text x="50" y="70" text-anchor="middle" font-size="58">' + emoji + '</text></svg>'
+    };
+  }
+  var pack = [
+    ['luffy', 'Luffy', '\uD83C\uDF3F', '#ffd9a0', '#e2562c', 'rgba(255,217,160,.8)'],
+    ['zoro', 'Zoro', '\u2694\uFE0F', '#bbf7d0', '#15803d', 'rgba(187,247,208,.8)'],
+    ['nami', 'Nami', '\uD83C\uDF0A', '#a5f3fc', '#0369a1', 'rgba(165,243,252,.8)'],
+    ['sanji', 'Sanji', '\uD83C\uDF44', '#fde68a', '#b45309', 'rgba(253,230,138,.8)'],
+    ['goku', 'Goku', '\uD83D\uDC28', '#fde68a', '#ea580c', 'rgba(253,230,138,.8)'],
+    ['vegeta', 'Vegeta', '\uD83D\uDE08', '#c4b5fd', '#6d28d9', 'rgba(196,181,253,.8)'],
+    ['narutoPack', 'Naruto', '\uD83E\uDD8A', '#fdba74', '#c2410c', 'rgba(253,186,116,.8)'],
+    ['sasuke', 'Sasuke', '\uD83D\uDDE1\uFE0F', '#c7d2fe', '#4338ca', 'rgba(199,210,254,.8)'],
+    ['sakuraPack', 'Sakura', '\uD83C\uDF38', '#fbcfe8', '#db2777', 'rgba(251,207,232,.8)'],
+    ['kakashi', 'Kakashi', '\uD83E\uDD8D', '#a5b4fc', '#4338ca', 'rgba(165,180,252,.8)'],
+    ['itachi', 'Itachi', '\uD83D\uDC41\uFE0F', '#fecaca', '#b91c1c', 'rgba(254,202,202,.8)'],
+    ['gojo', 'Gojo', '\uD83D\uDC40', '#a5f3fc', '#0284c7', 'rgba(165,243,252,.85)'],
+    ['megumi', 'Megumi', '\uD83D\uDC3A', '#a7f3d0', '#065f46', 'rgba(167,243,208,.8)'],
+    ['yuji', 'Yuji', '\uD83D\uDE0A', '#fecdd3', '#e11d48', 'rgba(254,205,211,.8)'],
+    ['tanjiro', 'Tanjiro', '\uD83D\uDDE1\uFE0F', '#fecaca', '#dc2626', 'rgba(254,202,202,.8)'],
+    ['nezuko', 'Nezuko', '\uD83C\uDF33', '#fbcfe8', '#be185d', 'rgba(251,207,232,.8)'],
+    ['zenitsu', 'Zenitsu', '\u26A1', '#fef08a', '#ca8a04', 'rgba(254,240,138,.8)'],
+    ['inosuke', 'Inosuke', '\uD83D\uDC3E', '#fed7aa', '#9a3412', 'rgba(254,215,170,.8)'],
+    ['levi', 'Levi', '\uD83E\uDDF9', '#d9f99d', '#3f6212', 'rgba(217,249,157,.8)'],
+    ['eren', 'Eren', '\uD83D\uDC3A', '#d6d3d1', '#44403c', 'rgba(214,211,209,.8)'],
+    ['mikasa', 'Mikasa', '\uD83E\uDDE0', '#fecdd3', '#9f1239', 'rgba(254,205,211,.8)'],
+    ['deku', 'Deku', '\uD83D\uDCA5', '#a7f3d0', '#047857', 'rgba(167,243,208,.8)'],
+    ['bakugo', 'Bakugo', '\uD83D\uDCA5', '#fde68a', '#b45309', 'rgba(253,230,138,.8)'],
+    ['shigaraki', 'Shigaraki', '\uD83D\uDC3C', '#e9d5ff', '#7e22ce', 'rgba(233,213,255,.8)'],
+    ['sung', 'Sung Jinwoo', '\uD83D\uDDE0\uFE0F', '#bfdbfe', '#1e3a8a', 'rgba(191,219,254,.8)'],
+    ['denji', 'Denji', '\uD83D\uDC29', '#fed7aa', '#9a3412', 'rgba(254,215,170,.8)'],
+    ['makima', 'Makima', '\uD83D\uDC40', '#fecaca', '#991b1b', 'rgba(254,202,202,.8)'],
+    ['yor', 'Yor', '\uD83D\uDD2A', '#fbcfe8', '#9d174d', 'rgba(251,207,232,.8)'],
+    ['anya', 'Anya', '\uD83D\uDE0B', '#fde68a', '#d97706', 'rgba(253,230,138,.8)'],
+    ['loid', 'Loid', '\uD83D\uDDA5\uFE0F', '#bfdbfe', '#1d4ed8', 'rgba(191,219,254,.8)'],
+    ['light', 'Light', '\uD83D\uDCDD', '#d9f99d', '#3f6212', 'rgba(217,249,157,.8)'],
+    ['ryuk', 'Ryuk', '\uD83D\uDC79', '#e5e7eb', '#4b5563', 'rgba(229,231,235,.8)'],
+    ['edward', 'Edward', '\u2697\uFE0F', '#fcd34d', '#92400e', 'rgba(252,211,77,.8)'],
+    ['alphonse', 'Alphonse', '\uD83E\uDD16', '#fcd34d', '#b45309', 'rgba(252,211,77,.8)'],
+    ['subaru', 'Subaru', '\uD83D\uDD04', '#c4b5fd', '#5b21b6', 'rgba(196,181,253,.8)'],
+    ['emilia', 'Emilia', '\u2744\uFE0F', '#e0f2fe', '#0369a1', 'rgba(224,242,254,.8)'],
+    ['rem', 'Rem', '\uD83D\uDC49', '#bfdbfe', '#1e40af', 'rgba(191,219,254,.8)'],
+    ['asuna', 'Asuna', '\u2694\uFE0F', '#fecdd3', '#be123c', 'rgba(254,205,211,.8)'],
+    ['kirito', 'Kirito', '\uD83D\uDDE1\uFE0F', '#c7d2fe', '#312e81', 'rgba(199,210,254,.8)'],
+    ['hiruhiko', 'Chihiro', '\uD83D\uDD25', '#fed7aa', '#c2410c', 'rgba(254,215,170,.8)'],
+    ['denki', 'Denki', '\u26A1', '#fef08a', '#a16207', 'rgba(254,240,138,.8)']
+  ];
+  pack.forEach(function (p) { AVATAR_PRESETS[p[0]] = mk(p[1], p[2], p[3], p[4], p[5]); });
+})();
 
 // The visitor's own choices (chat ⚙️ sheet) win per side; '' = use the site default for that side
 const MY_AVATAR_KEYS = { user: 'fardin_chat_my_avatar', ai: 'fardin_chat_my_avatar_ai' };
@@ -7664,7 +7723,7 @@ document.addEventListener('click', function(e) {
 
     var bar = document.createElement('div');
     bar.id = 'htAvatarBar';
-    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:-2px 0 0;';
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:-2px 0 0;max-height:74px;overflow-y:auto;padding:2px;overscroll-behavior:contain;';
 
     var lab = document.createElement('span');
     lab.textContent = 'AVATAR';
@@ -8487,31 +8546,50 @@ document.addEventListener('click', function(e) {
     '"Revenge is not justice. It\'s just our own anger." - Vinland Saga',
     '"If you die, you\'re dead. That\'s all there is to it." - Levi Ackerman',
     '"Those who stand at the top determine what\'s wrong and what\'s right!" - Lelouch vi Britannia',
-    '"I hate perfection. To be perfect is to be unable to improve." - Shigeo Kageyama (Mob Psycho 100)'
+    '"I hate perfection. To be perfect is to be unable to improve." - Shigeo Kageyama (Mob Psycho 100)',
+    '"My currently watching anime is always my favorite anime" - Fardin (Admin)'
   ];
-  var quoteIndex = -1, quoteTimer = null;
+  var quoteIndex = -1, quoteTimer = null, quoteFadeTimer = null, quotePaused = false;
   function displayQuote(index) {
     var el = document.getElementById('animeQuote');
     if (!el) return;
     quoteIndex = (index + ANIME_QUOTES.length) % ANIME_QUOTES.length;
     var q = ANIME_QUOTES[quoteIndex];
     el.style.opacity = '0';
-    setTimeout(function() {
+    if (quoteFadeTimer) clearTimeout(quoteFadeTimer);
+    quoteFadeTimer = setTimeout(function() {
       el.innerHTML = q.replace(/\(([^)]+)\)/g, '<span style="color:#ADFF2F;font-weight:600">($1)</span>');
       el.style.opacity = '1';
-    }, 300);
+    }, 240);
+  }
+  function autoQuote() {
+    /* sequential rotation avoids showing the same quote twice in a row */
+    displayQuote(quoteIndex + 1 + (Math.random() < 0.12 ? 2 : 0));
   }
   function nextQuote() { displayQuote(quoteIndex + 1); resetAutoTimer(); }
   function prevQuote() { displayQuote(quoteIndex - 1); resetAutoTimer(); }
   function resetAutoTimer() {
     if (quoteTimer) clearInterval(quoteTimer);
     window.__quoteTimer = quoteTimer = setInterval(function() {
-      // vii) no point rotating a quote nobody can see (or while counters run)
-      if (document.hidden || hubCounting()) return;
-      displayQuote(Math.floor(Math.random() * ANIME_QUOTES.length));
+      // no point rotating a quote nobody can see, while counters run, or on hover
+      if (document.hidden || hubCounting() || quotePaused) return;
+      autoQuote();
     }, 9000);
   }
-  setTimeout(function() { resetAutoTimer(); displayQuote(Math.floor(Math.random() * ANIME_QUOTES.length)); }, 1000);
+  setTimeout(function() {
+    resetAutoTimer();
+    var start = Math.floor(Math.random() * ANIME_QUOTES.length);
+    displayQuote(start);
+    var wrap = document.querySelector('.quote-wrap');
+    var el = document.getElementById('animeQuote');
+    if (el) el.setAttribute('aria-live', 'polite');
+    if (wrap) {
+      wrap.addEventListener('mouseenter', function () { quotePaused = true; });
+      wrap.addEventListener('mouseleave', function () { quotePaused = false; });
+      wrap.addEventListener('focusin', function () { quotePaused = true; });
+      wrap.addEventListener('focusout', function () { quotePaused = false; });
+    }
+  }, 1000);
   document.getElementById('quotePrevBtn').onclick = prevQuote;
   document.getElementById('quoteNextBtn').onclick = nextQuote;
 
@@ -8686,15 +8764,26 @@ document.addEventListener('click', function(e) {
      the visitor found the Graphics Mode menu. Now we look at memory, CPU
      cores, screen size and DPR and pick a sensible default the first time. */
   function detectLightDevice() {
-    try {
-      if (navigator.deviceMemory && navigator.deviceMemory <= 4) return true;
-      if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return true;
-      if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) return true;
-      var conn = navigator.connection;
-      if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))) return true;
-    } catch (e) {}
-    return false;
+    var m = recommendedGraphicsMode();
+    return m === 'poor' || m === 'low';
   }
+  function recommendedGraphicsMode() {
+    try {
+      var mem = navigator.deviceMemory || 8;
+      var cores = navigator.hardwareConcurrency || 8;
+      var dpr = window.devicePixelRatio || 1;
+      var mobile = (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) ||
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      var conn = navigator.connection;
+      var slow = conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''));
+      if (slow || mem <= 2 || cores <= 2) return 'poor';
+      if (mem <= 4 || cores <= 4 || (mobile && dpr >= 3)) return 'low';
+      if (mobile || mem <= 8 || cores <= 8 || dpr >= 2) return 'high';
+      if (mem >= 16 && cores >= 12 && !mobile) return 'ultra';
+    } catch (e) {}
+    return 'advanced';
+  }
+  window.recommendedGraphicsMode = recommendedGraphicsMode;
 
   var _savedMode = null;
   try { _savedMode = localStorage.getItem('perfMode'); } catch (e) {}
@@ -8706,14 +8795,16 @@ document.addEventListener('click', function(e) {
     document.addEventListener('DOMContentLoaded', wirePerfUI);
   }
 
-  // If the visitor never chose a mode, give a weak device a light default.
-  if (!_savedMode && window.__lightDevice) {
-    setPerfMode('poor');
-    try { localStorage.setItem('perfMode', 'poor'); } catch (e) {}
+  // First visit: let the device pick the mode instead of forcing one setting.
+  if (!_savedMode) {
+    var autoMode = recommendedGraphicsMode();
+    window.__lightDevice = (autoMode === 'poor' || autoMode === 'low');
+    setPerfMode(autoMode);
+    try { localStorage.setItem('perfMode', autoMode); } catch (e) {}
     setTimeout(function () {
       var popup = document.getElementById('perfPopup');
       if (popup) popup.querySelectorAll('.perf-mode-btn').forEach(function (b) {
-        b.classList.toggle('perf-mode-btn--active', b.getAttribute('data-mode') === 'poor');
+        b.classList.toggle('perf-mode-btn--active', b.getAttribute('data-mode') === autoMode);
       });
     }, 400);
   }
@@ -9085,17 +9176,46 @@ function switchAdminTab(tab) {
 // ===== AI CHATBOT MODEL PICKER (admin — rewrites GROQ_MODELS in script.js on GitHub) =====
 var GROQ_MODELS_DEFAULT = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
 
+function geminiConfigured() {
+  return !!(GEMINI_API_KEYS && GEMINI_API_KEYS.length) ||
+    !!(GEMINI_API_KEY && !/^GEMINI_KEY_/.test(GEMINI_API_KEY));
+}
+/* Gemini is only trusted while at least one model is healthy. If every graded
+   model is red, Groq becomes/stays the primary provider automatically. */
+function geminiHealthy() {
+  try {
+    var q = JSON.parse(localStorage.getItem('ai_model_quality') || '{}') || {};
+    var graded = Object.keys(q).filter(function (m) { return q[m] === 'green' || q[m] === 'yellow' || q[m] === 'red'; });
+    if (!graded.length) return true; /* not tested yet - let it try, Groq is the fallback */
+    return graded.some(function (m) { return q[m] === 'green' || q[m] === 'yellow'; });
+  } catch (e) { return false; }
+}
+function ensurePrimaryProvider() {
+  if (AI_PROVIDER === 'gemini' && (!geminiConfigured() || !geminiHealthy())) {
+    AI_PROVIDER = 'groq';
+    return false;
+  }
+  return true;
+}
 function updateAiStatus() {
+  var switched = !ensurePrimaryProvider();
   var el = document.getElementById('aiModelStatus');
-  if (el) el.textContent = 'provider: ' + AI_PROVIDER + '  |  Groq: ' + GROQ_MODELS[0] + '  (+ ' + (GROQ_MODELS.length - 1) + ' fallbacks)';
+  if (el) el.textContent = 'Primary provider: ' + AI_PROVIDER.toUpperCase() +
+    '  |  Groq model: ' + GROQ_MODELS[0] + '  (+' + (GROQ_MODELS.length - 1) + ' fallbacks)' +
+    '  |  Gemini: ' + (geminiConfigured() ? (geminiHealthy() ? 'ready' : 'unhealthy') : 'no key');
   var ps = document.getElementById('aiProviderSelect');
   if (ps) ps.value = AI_PROVIDER;
   var gm = document.getElementById('geminiModelSelect');
   if (gm && GEMINI_MODELS && GEMINI_MODELS[0]) gm.value = GEMINI_MODELS[0];
   applySavedAiColors();
   var st = document.getElementById('aiProviderStatus');
-  if (st) st.textContent = (GEMINI_API_KEYS.length || (GEMINI_API_KEY && !/^GEMINI_KEY_/.test(GEMINI_API_KEY)))
-    ? 'Gemini key: configured' : 'Gemini key: not set (Groq will be used)';
+  if (st) {
+    st.textContent = switched
+      ? '⚠ Gemini is not working — Groq is now the primary provider.'
+      : (geminiConfigured()
+        ? (geminiHealthy() ? '✅ Gemini ready — provider: ' + AI_PROVIDER.toUpperCase() : '⚠ Gemini models unhealthy — using Groq.')
+        : 'ℹ Gemini key not set — Groq is the primary provider.');
+  }
 }
 
 /* model health colours survive reloads in localStorage */
@@ -9201,6 +9321,11 @@ async function saveAiProvider() {
   if (!sel) return;
   var provider = sel.value === 'gemini' ? 'gemini' : 'groq';
   var model = gm ? gm.value : 'gemini-3-flash-preview';
+  if (provider === 'gemini' && (!geminiConfigured() || !geminiHealthy())) {
+    if (st) st.textContent = '❌ Cannot use Gemini: no key or every graded model is red. Groq stays primary.';
+    sel.value = 'groq';
+    return;
+  }
   try {
     var res = await githubFetch('JS/script.js');
     var text = typeof res === 'string' ? res : (res && res.content ? decodeURIComponent(escape(atob(res.content.replace(/\s/g, '')))) : null);
@@ -9213,10 +9338,12 @@ async function saveAiProvider() {
     if (!ok) throw new Error('GitHub commit failed');
     AI_PROVIDER = provider;
     GEMINI_MODELS = [model];
-    if (st) st.textContent = '✅ Committed: ' + provider + ' / ' + model + ' — live after the Pages deploy.';
+    if (st) st.textContent = '✅ SUCCESS — committed JS/script.js with primary provider ' + provider.toUpperCase() +
+      ' / model ' + model + '. It goes live after the Pages deploy finishes.';
     updateAiStatus();
   } catch (e) {
-    if (st) st.textContent = '❌ FAILED: ' + (e && e.message ? e.message : e) + ' — check your GitHub PAT.';
+    if (st) st.textContent = '❌ FAILED — could not change provider to ' + provider.toUpperCase() + ': ' +
+      (e && e.message ? e.message : e) + '. Check the GitHub PAT and that JS/script.js is writable, then try again.';
   }
 }
 

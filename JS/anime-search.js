@@ -89,10 +89,16 @@
   }
 
   function draw(input, list) {
-    close();
+    /* Reuse the existing popup while typing so it never flickers or jumps. */
+    var box = openBox;
+    if (!box || !box.parentNode) {
+      box = document.createElement('div');
+      box.className = 'as-box';
+      document.body.appendChild(box);
+      openBox = box;
+    }
     owner = input;
-    var box = document.createElement('div');
-    box.className = 'as-box';
+    box.textContent = '';
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'as-close';
@@ -150,12 +156,11 @@
       none.textContent = 'No anime matches that yet';
       box.appendChild(none);
     }
-    document.body.appendChild(box);
     var r = input.getBoundingClientRect();
     box.style.left = Math.round(r.left) + 'px';
     box.style.top = Math.round(r.bottom + 6) + 'px';
     box.style.width = Math.round(Math.max(r.width, 260)) + 'px';
-    openBox = box;
+    pinNow();
   }
 
   function attach(input, opts) {
@@ -183,12 +188,25 @@
 
   /* Scrolling must not yank the dropdown away - keep it pinned under the
      input and only the close button / a picked title dismisses it. */
-  function pin() {
-    if (!openBox || !owner) return;
+  var pinQueued = false;
+  function pinNow() {
+    pinQueued = false;
+    if (!openBox || !owner || !owner.isConnected) return;
     var r = owner.getBoundingClientRect();
-    openBox.style.left = Math.round(r.left) + 'px';
-    openBox.style.top = Math.round(r.bottom + 6) + 'px';
-    openBox.style.width = Math.round(Math.max(r.width, 260)) + 'px';
+    var w = Math.round(Math.max(r.width, 260));
+    var h = openBox.offsetHeight || 220;
+    var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
+    var top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8 && r.top > h) top = r.top - h - 6;
+    top = Math.max(8, Math.min(window.innerHeight - Math.min(h, window.innerHeight - 16) - 8, top));
+    openBox.style.left = Math.round(left) + 'px';
+    openBox.style.top = Math.round(top) + 'px';
+    openBox.style.width = w + 'px';
+  }
+  function pin() {
+    if (pinQueued) return;
+    pinQueued = true;
+    requestAnimationFrame(pinNow);
   }
   window.addEventListener('scroll', pin, true);
   window.addEventListener('resize', pin);

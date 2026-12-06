@@ -1342,17 +1342,44 @@ layoutPatForViewport();
 // ===== AI CHATBOT MODEL PICKER (admin — rewrites GROQ_MODELS in ../JS/script.js on GitHub) =====
 var GROQ_MODELS_DEFAULT = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
 
+function geminiConfigured() {
+  return !!(GEMINI_API_KEYS && GEMINI_API_KEYS.length) ||
+    !!(GEMINI_API_KEY && !/^GEMINI_KEY_/.test(GEMINI_API_KEY));
+}
+function geminiHealthy() {
+  try {
+    var q = JSON.parse(localStorage.getItem('ai_model_quality') || '{}') || {};
+    var graded = Object.keys(q).filter(function (m) { return q[m] === 'green' || q[m] === 'yellow' || q[m] === 'red'; });
+    if (!graded.length) return true;
+    return graded.some(function (m) { return q[m] === 'green' || q[m] === 'yellow'; });
+  } catch (e) { return true; }
+}
+function ensurePrimaryProvider() {
+  if (AI_PROVIDER === 'gemini' && (!geminiConfigured() || !geminiHealthy())) {
+    AI_PROVIDER = 'groq';
+    return false;
+  }
+  return true;
+}
 function updateAiStatus() {
+  var switched = !ensurePrimaryProvider();
   var el = document.getElementById('aiModelStatus');
-  if (el) el.textContent = 'provider: ' + AI_PROVIDER + '  |  Groq: ' + GROQ_MODELS[0] + '  (+ ' + (GROQ_MODELS.length - 1) + ' fallbacks)';
+  if (el) el.textContent = 'Primary provider: ' + AI_PROVIDER.toUpperCase() +
+    '  |  Groq model: ' + GROQ_MODELS[0] + '  (+' + (GROQ_MODELS.length - 1) + ' fallbacks)' +
+    '  |  Gemini: ' + (geminiConfigured() ? (geminiHealthy() ? 'ready' : 'unhealthy') : 'no key');
   var ps = document.getElementById('aiProviderSelect');
   if (ps) ps.value = AI_PROVIDER;
   var gm = document.getElementById('geminiModelSelect');
   if (gm && GEMINI_MODELS[0]) gm.value = GEMINI_MODELS[0];
   applySavedAiColors();
   var st = document.getElementById('aiProviderStatus');
-  if (st) st.textContent = (GEMINI_API_KEYS && GEMINI_API_KEYS.length) || (GEMINI_API_KEY && !/^GEMINI_KEY_/.test(GEMINI_API_KEY))
-    ? 'Gemini key: configured' : 'Gemini key: not set (Groq will be used)';
+  if (st) {
+    st.textContent = switched
+      ? '⚠ Gemini is not working — Groq is now the primary provider.'
+      : (geminiConfigured()
+        ? (geminiHealthy() ? '✅ Gemini ready — provider: ' + AI_PROVIDER.toUpperCase() : '⚠ Gemini models unhealthy — using Groq.')
+        : 'ℹ Gemini key not set — Groq is the primary provider.');
+  }
 }
 
 /* model health colours survive reloads in localStorage */
@@ -1458,6 +1485,11 @@ async function saveAiProvider() {
   if (!sel) return;
   var provider = sel.value === 'gemini' ? 'gemini' : 'groq';
   var model = gm ? gm.value : 'gemini-3-flash-preview';
+  if (provider === 'gemini' && (!geminiConfigured() || !geminiHealthy())) {
+    if (st) st.textContent = '❌ Cannot use Gemini: no key or every graded model is red. Groq stays primary.';
+    sel.value = 'groq';
+    return;
+  }
   try {
     var res = await githubFetch('JS/script.js');
     var text = res && res.content ? decodeURIComponent(escape(atob(res.content.replace(/\s/g, '')))) : null;
@@ -1470,10 +1502,12 @@ async function saveAiProvider() {
     if (!ok) throw new Error('GitHub commit failed');
     AI_PROVIDER = provider;
     GEMINI_MODELS = [model];
-    if (st) st.textContent = '✅ Committed: ' + provider + ' / ' + model + ' — live after the Pages deploy.';
+    if (st) st.textContent = '✅ SUCCESS — committed JS/script.js with primary provider ' + provider.toUpperCase() +
+      ' / model ' + model + '. It goes live after the Pages deploy finishes.';
     updateAiStatus();
   } catch (e) {
-    if (st) st.textContent = '❌ FAILED: ' + (e && e.message ? e.message : e) + ' — check your GitHub PAT.';
+    if (st) st.textContent = '❌ FAILED — could not change provider to ' + provider.toUpperCase() + ': ' +
+      (e && e.message ? e.message : e) + '. Check the GitHub PAT and that JS/script.js is writable, then try again.';
   }
 }
 
