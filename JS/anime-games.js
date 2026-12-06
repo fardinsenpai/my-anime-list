@@ -657,19 +657,19 @@
   }
   function wireAgAdminUnlock(titleEl) {
     if (!titleEl) return;
-    var clicks = 0, timer = null;
     titleEl.style.cursor = 'pointer';
-    titleEl.title = 'Tap three times for the admin tools';
-    titleEl.addEventListener('click', function () {
-      clicks++;
-      if (clicks === 3) {
-        clicks = 0;
-        clearTimeout(timer);
-        if (agAdmin) setAgAdmin(false);
-        else agAskPin(function () { setAgAdmin(true); });
-      } else {
-        clearTimeout(timer);
-        timer = setTimeout(function () { clicks = 0; }, 500);
+    titleEl.title = 'Open admin tools';
+    titleEl.setAttribute('role', 'button');
+    titleEl.tabIndex = 0;
+    function openAdmin() {
+      if (agAdmin) setAgAdmin(false);
+      else agAskPin(function () { setAgAdmin(true); });
+    }
+    titleEl.addEventListener('click', openAdmin);
+    titleEl.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openAdmin();
       }
     });
   }
@@ -964,7 +964,7 @@
         if (rooms && typeof rooms[action] === 'function') rooms[action]();
       };
     });
-    /* three taps on the heading open the board keeper */
+    /* the heading opens the board keeper PIN prompt */
     wireAgAdminUnlock(wrap.querySelector('#agMainTitle'));
     /* how-to-play toggle button */
     var howtoBtn = wrap.querySelector('#agHowtoBtn');
@@ -974,13 +974,6 @@
         howtoBlock.hidden = !howtoBlock.hidden;
         howtoBtn.classList.toggle('active', !howtoBlock.hidden);
       };
-    }
-    /* main title click reloads */
-    var mainTitle = wrap.querySelector('#agMainTitle');
-    if (mainTitle) {
-      mainTitle.style.cursor = 'pointer';
-      mainTitle.title = 'Click to reload';
-      mainTitle.addEventListener('click', function() { location.reload(); });
     }
     var badge = wrap.querySelector('#agAdminBadge');
     if (badge) badge.onclick = function () { setAgAdmin(false); };
