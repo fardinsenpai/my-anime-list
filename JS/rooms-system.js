@@ -6,8 +6,6 @@
 (function () {
   'use strict';
 
-  var URL = 'https://ldzlefdklcgvqcbqibtt.supabase.co';
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxkemxlZmRrbGNndnFjaWJ0dCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzgxMDM5NTkwLCJleHAiOjIwOTY2MTU1OTB9.X3TGuLIpjrnPXMgCv4ZKIIjB6pItPgkdebf4JPdhuYs';
   var TABLE = 'game_rooms';
   var client = null, channel = null;
   var roomId = null, myUid = '', myName = '', myRole = 'spectator';
@@ -22,15 +20,12 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function h(extra) {
-    var o = { apikey: KEY, 'Content-Type': 'application/json' };
+    var o = { 'Content-Type': 'application/json' };
     if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
     return o;
   }
   function getClient() {
     if (!client && typeof window.authClient === 'function') client = window.authClient();
-    if (!client && window.supabase) {
-      client = window.supabase.createClient(URL, KEY, { realtime: { params: { eventsPerSecond: 12 } } });
-    }
     return client;
   }
   function authUserId() {
@@ -52,15 +47,18 @@
   }
   function apiFetch(path, options) {
     var c = getClient();
-    if (!c) return Promise.reject(new Error('Supabase authentication is unavailable.'));
+    if (!c || !c.supabaseUrl || !c.supabaseKey) {
+      return Promise.reject(new Error('Supabase authentication client is unavailable or misconfigured.'));
+    }
     return c.auth.getSession().then(function (result) {
       if (result.error) throw result.error;
       var session = result.data && result.data.session;
       if (!session || !session.access_token) throw new Error('Sign in to use online rooms.');
       var config = Object.assign({}, options || {});
       config.headers = h(config.headers);
+      config.headers.apikey = c.supabaseKey;
       config.headers.Authorization = 'Bearer ' + session.access_token;
-      return fetch(URL + '/rest/v1/' + path, config);
+      return fetch(c.supabaseUrl + '/rest/v1/' + path, config);
     });
   }
 
