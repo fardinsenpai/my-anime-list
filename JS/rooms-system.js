@@ -22,20 +22,52 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function h(extra) {
-    var o = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+    var o = { apikey: KEY, 'Content-Type': 'application/json' };
     if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
     return o;
   }
   function getClient() {
-    if (!window.supabase) return null;
-    if (!client) client = window.supabase.createClient(URL, KEY, { realtime: { params: { eventsPerSecond: 12 } } });
+    if (!client && typeof window.authClient === 'function') client = window.authClient();
+    if (!client && window.supabase) {
+      client = window.supabase.createClient(URL, KEY, { realtime: { params: { eventsPerSecond: 12 } } });
+    }
     return client;
+  }
+  function authUserId() {
+    var c = getClient();
+    if (!c) return Promise.reject(new Error('Supabase authentication is unavailable.'));
+    return c.auth.getSession().then(function (result) {
+      if (result.error) throw result.error;
+      var session = result.data && result.data.session;
+      if (!session || !session.user || !session.access_token) {
+        throw new Error('Sign in to use online rooms.');
+      }
+      return session.user.id;
+    });
+  }
+  function requireRoomAuth(done) {
+    authUserId().then(function () { done(); }).catch(function (error) {
+      ovToast(error.message || 'Sign in to use online rooms.');
+    });
+  }
+  function apiFetch(path, options) {
+    var c = getClient();
+    if (!c) return Promise.reject(new Error('Supabase authentication is unavailable.'));
+    return c.auth.getSession().then(function (result) {
+      if (result.error) throw result.error;
+      var session = result.data && result.data.session;
+      if (!session || !session.access_token) throw new Error('Sign in to use online rooms.');
+      var config = Object.assign({}, options || {});
+      config.headers = h(config.headers);
+      config.headers.Authorization = 'Bearer ' + session.access_token;
+      return fetch(URL + '/rest/v1/' + path, config);
+    });
   }
 
   /* ---------- REST (small payloads only) ---------- */
   function fetchRoom(id) {
     var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,password_required,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,created_at,updated_at';
-    return fetch(URL + '/rest/v1/' + TABLE + '?select=' + columns + '&id=eq.' + encodeURIComponent(id), { headers: h() })
+    return apiFetch(TABLE + '?select=' + columns + '&id=eq.' + encodeURIComponent(id), { headers: h() })
       .then(function (r) {
         if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load this room.'); });
         return r.json();
@@ -45,69 +77,48 @@
   function listRooms() {
     var cut = new Date(Date.now() - 10 * 60000).toISOString();
     var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,updated_at';
-    return fetch(URL + '/rest/v1/' + TABLE + '?select=' + columns + '&privacy=eq.Public&status=neq.closed&updated_at=gte.' + encodeURIComponent(cut) + '&order=updated_at.desc&limit=30', { headers: h() })
+    return apiFetch(TABLE + '?select=' + columns + '&privacy=eq.Public&status=neq.closed&updated_at=gte.' + encodeURIComponent(cut) + '&order=updated_at.desc&limit=30', { headers: h() })
       .then(function (r) {
         if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load public rooms.'); });
         return r.json();
       });
   }
   function saveRoom(row) {
-    var body = {
-      id: row.id, privacy: row.privacy || 'Public', status: row.status || 'waiting',
-      host_uid: row.host_uid || '', host_name: row.host_name || '', host_avatar: row.host_avatar || '',
-      guest_uid: row.guest_uid || null, guest_name: row.guest_name || '', guest_avatar: row.guest_avatar || '',
-      game_key: row.game_key || '', host_ready: !!row.host_ready, guest_ready: !!row.guest_ready,
-      game_keys: row.game_keys || [row.game_key], room_mode: row.room_mode || 'single',
-      series_size: row.series_size || 3, password_hash: row.password_hash || null,
-      password_salt: row.password_salt || null, password_required: !!row.password_hash,
-      spectators_enabled: row.spectators_enabled !== false,
-      spectator_limit: row.spectator_limit == null ? 10 : Number(row.spectator_limit), reactions_enabled: row.reactions_enabled !== false,
-      inactivity_minutes: row.inactivity_minutes || 8,
-      created_at: new Date().toISOString(), updated_at: new Date().toISOString()
-    };
-    return fetch(URL + '/rest/v1/' + TABLE, {
-      method: 'POST',
-      headers: h({ Prefer: 'return=minimal' }),
-      body: JSON.stringify(body)
+    return authUserId().then(function (authId) {
+      var body = {
+        id: row.id, privacy: row.privacy || 'Public', host_uid: row.host_uid || '',
+        host_name: row.host_name || '', host_avatar: row.host_avatar || '',
+        game_key: row.game_key || '', game_keys: row.game_keys || [row.game_key],
+        room_mode: row.room_mode || 'single', series_size: row.series_size || 3,
+        host_auth_id: authId, password_hash: row.password_hash || null,
+        password_salt: row.password_salt || null, password_required: !!row.password_hash,
+        spectators_enabled: row.spectators_enabled !== false,
+        spectator_limit: row.spectator_limit == null ? 10 : Number(row.spectator_limit),
+        reactions_enabled: row.reactions_enabled !== false,
+        inactivity_minutes: row.inactivity_minutes || 8
+      };
+      return apiFetch(TABLE, {
+        method: 'POST', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(body)
+      }).then(function (r) {
+        if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not create the room.'); });
+        row._exists = true;
+        return true;
+      });
+    });
+  }
+  function updateRoom(id, patch) {
+    return apiFetch('rpc/update_game_room', {
+      method: 'POST', headers: h(), body: JSON.stringify({ p_room_id: id, p_patch: patch })
     }).then(function (r) {
-      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not create the room.'); });
-      row._exists = true;
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not update the room.'); });
       return true;
     });
   }
-  function updateRoom(id, patch, filters, options) {
-    var params = 'id=eq.' + encodeURIComponent(id);
-    if (filters) params += '&' + filters;
-    if (options && options.representation) params += '&select=id';
-    var body = Object.assign({ updated_at: new Date().toISOString() }, patch);
-    return fetch(URL + '/rest/v1/' + TABLE + '?' + params, {
-      method: 'PATCH', headers: h({ Prefer: (options && options.representation) ? 'return=representation' : 'return=minimal' }),
-      body: JSON.stringify(body),
-      keepalive: !!(options && options.keepalive)
-    }).then(function (r) {
-      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not update the room.'); });
-      return options && options.representation ? r.json() : true;
-    });
-  }
   function cleanup() {
-    var cut = new Date(Date.now() - 5 * 60000).toISOString();
-    return fetch(URL + '/rest/v1/' + TABLE + '?select=id,updated_at,inactivity_minutes&updated_at=lt.' + encodeURIComponent(cut) + '&limit=200', {
-      headers: h()
+    return apiFetch('rpc/cleanup_game_rooms', {
+      method: 'POST', headers: h(), body: '{}'
     }).then(function (r) {
-      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not check expired rooms.'); });
-      return r.json();
-    }).then(function (rows) {
-      var expired = rows.filter(function (row) {
-        var minutes = Number(row.inactivity_minutes) || 8;
-        return Date.now() - Date.parse(row.updated_at) >= minutes * 60000;
-      });
-      if (!expired.length) return;
-      var ids = expired.map(function (row) { return row.id; }).join(',');
-      return fetch(URL + '/rest/v1/' + TABLE + '?id=in.(' + ids + ')', {
-        method: 'DELETE', headers: h({ Prefer: 'return=minimal' })
-      }).then(function (r) {
-        if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not clean up expired rooms.'); });
-      });
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not clean up expired rooms.'); });
     });
   }
   function isStale(row) {
@@ -139,16 +150,30 @@
     return cleanupPromise;
   }
   function closeRoom(id) {
-    return fetch(URL + '/rest/v1/' + TABLE + '?id=eq.' + encodeURIComponent(id), {
-      method: 'DELETE', headers: h({ Prefer: 'return=minimal' }), keepalive: true
+    return apiFetch('rpc/leave_game_room', {
+      method: 'POST', headers: h(), body: JSON.stringify({ p_room_id: id }), keepalive: true
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not remove the room.'); });
     }).catch(function (error) { console.error('Room close failed:', error); });
   }
+  function startGameRoom(id) {
+    return apiFetch('rpc/start_game_room', {
+      method: 'POST', headers: h(), body: JSON.stringify({ p_room_id: id })
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not start the room.'); });
+      return true;
+    });
+  }
+  function touchRoom(id) {
+    return apiFetch('rpc/touch_game_room', {
+      method: 'POST', headers: h(), body: JSON.stringify({ p_room_id: id })
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not update room activity.'); });
+    });
+  }
   function logActivity(entry) {
-    var body = Object.assign({ created_at: new Date().toISOString() }, entry);
-    return fetch(URL + '/rest/v1/game_room_activity', {
-      method: 'POST', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(body)
+    return apiFetch('rpc/log_game_room_activity', {
+      method: 'POST', headers: h(), body: JSON.stringify({ p_entry: entry })
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not save room activity.'); });
     }).catch(function (error) {
@@ -156,7 +181,7 @@
     });
   }
   function countQuery(path) {
-    return fetch(URL + '/rest/v1/' + path, {
+    return apiFetch(path, {
       headers: h({ Prefer: 'count=exact', Range: '0-0' })
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load room counts.'); });
@@ -168,13 +193,13 @@
   function adminDashboard() {
     var cutoff = encodeURIComponent(new Date(Date.now() - 10 * 60000).toISOString());
     var activityCount = countQuery('game_room_activity?select=id&action=eq.room_created');
-    var activeRows = fetch(URL + '/rest/v1/' + TABLE + '?select=updated_at,inactivity_minutes&status=neq.closed&updated_at=gte.' + cutoff + '&limit=1000', {
+    var activeRows = apiFetch(TABLE + '?select=updated_at,inactivity_minutes&status=neq.closed&updated_at=gte.' + cutoff + '&limit=1000', {
       headers: h()
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load active rooms.'); });
       return r.json();
     });
-    var logs = fetch(URL + '/rest/v1/game_room_activity?select=id,action,room_id,host_name,guest_name,player_name,opponent_name,game_key,score,max_score,created_at&order=created_at.desc&limit=20', {
+    var logs = apiFetch('game_room_activity?select=id,action,room_id,host_name,guest_name,player_name,opponent_name,game_key,score,max_score,created_at&order=created_at.desc&limit=20', {
       headers: h()
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load room activity.'); });
@@ -189,7 +214,7 @@
     });
   }
   function claimRoom(id, p) {
-    return fetch(URL + '/rest/v1/rpc/claim_game_room', {
+    return apiFetch('rpc/claim_game_room', {
       method: 'POST', headers: h(),
       body: JSON.stringify({
         p_room_id: id, p_player_uid: p.uid, p_player_name: p.name,
@@ -233,7 +258,7 @@
       }
       var presenceKey = options.spectator ? 'watcher-' + Math.random().toString(36).slice(2) : myUid;
       var nextChannel = c.channel('room:' + id, {
-        config: { broadcast: { self: false }, presence: { key: presenceKey } }
+        config: { private: true, broadcast: { self: false }, presence: { key: presenceKey } }
       });
       channel = nextChannel;
       nextChannel.on('broadcast', { event: 'room' }, function (p) {
@@ -330,13 +355,16 @@
     var api = window.AnimeGames;
     if (api && typeof api.ensurePlayer === 'function') {
       api.ensurePlayer(function (p) {
-        if (p && /^\d{4}$/.test(String(p.uid || ''))) { done(p); return; }
+        if (p && /^\d{4}$/.test(String(p.uid || ''))) {
+          requireRoomAuth(function () { done(p); });
+          return;
+        }
         ovToast('Confirm your player name and 4-digit UID first.');
       });
       return;
     }
     var p = player();
-    if (p && /^\d{4}$/.test(String(p.uid || ''))) done(p);
+    if (p && /^\d{4}$/.test(String(p.uid || ''))) requireRoomAuth(function () { done(p); });
     else ovToast('Player setup is unavailable. Reload the games page and try again.');
   }
   function av(p) {
@@ -590,10 +618,7 @@
       ov.node.querySelector('#agRoomGuestReady').onclick = function () { if (myUid === row.guest_uid) ready('guest_ready'); };
       ov.node.querySelector('#agRoomExit').onclick = function () {
         broadcast({ type: 'leave', uid: myUid });
-        if (myRole === 'host') closeRoom(row.id);
-        else updateRoom(row.id, {
-          guest_uid: null, guest_name: '', guest_avatar: '', guest_ready: false
-        }).catch(function (error) { console.error('Room leave failed:', error); });
+        closeRoom(row.id);
         unsubscribe(); ov.close();
       };
     }
@@ -617,8 +642,7 @@
         out.textContent = n > 0 ? String(n) + '...' : 'GO!';
         if (n < 0) {
           row.status = 'playing';
-          updateRoom(row.id, { status: 'playing' }, 'status=eq.waiting&guest_uid=not.is.null', { representation: true }).then(function (rows) {
-            if (!rows || rows.length !== 1) throw new Error('Room is no longer waiting for a match.');
+          startGameRoom(row.id).then(function () {
             logActivity({
               action: 'match_started', room_id: row.id, host_uid: row.host_uid,
               host_name: row.host_name, guest_uid: row.guest_uid,
@@ -840,6 +864,9 @@
 
   /* ---------- watch party ---------- */
   function watchParty() {
+    requireRoomAuth(watchPartyAuthenticated);
+  }
+  function watchPartyAuthenticated() {
     var ov = overlay('ag-room-watch',
       '<div class="ag-room-title">WATCH PARTY</div>' +
       '<p class="ag-room-note">Open public rooms appear here. Spectate either player\'s view.</p>' +
@@ -1114,7 +1141,7 @@
     });
     if (Date.now() - lastRoomTouch > 90000) {
       lastRoomTouch = Date.now();
-      updateRoom(roomId, { status: 'playing' }).catch(function (error) {
+      touchRoom(roomId).catch(function (error) {
         console.error('Room activity refresh failed:', error);
       });
     }
