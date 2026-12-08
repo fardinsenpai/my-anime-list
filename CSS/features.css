@@ -975,7 +975,12 @@
 .tl2-chip:hover { transform: translateY(-2px); border-color: rgba(0,240,255,.6); box-shadow: 0 8px 18px -10px rgba(0,240,255,.7); }
 .tl2-chip:active { cursor: grabbing; }
 .tl2-chip img, .tl2-chip-emoji { width: 30px; height: 40px; flex: 0 0 30px; border-radius: 5px; object-fit: cover; background: rgba(255,255,255,.08); display: grid; place-items: center; }
-.tl2-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl2-chip > span:not(.tl2-chip-emoji) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.15;
+}
 .tl2-chip--in { border-color: var(--tl); }
 .tl2-dragging { opacity: .4; }
 .tl2-addtier {
@@ -1047,7 +1052,7 @@
   .tl2-body { display: flex; flex-direction: column; padding: 0 10px 10px; gap: 9px; overflow-x: hidden; }
   .tl2-pool-wrap { flex: 0 0 auto; padding: 7px; max-width: 100%; }
   .tl2-pool { flex-direction: row; max-height: none; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; overscroll-behavior-x: contain; }
-  .tl2-chip { flex: 0 0 auto; max-width: 132px; }
+  .tl2-chip { flex: 0 0 auto; max-width: min(220px, 70vw); }
   .tl2-row { min-height: 70px; padding: 4px; gap: 4px; width: 100%; }
   .tl2-tag { flex-basis: 52px; font-size: 16px; }
   .tl2-tag-x { font-size: 10px; top: 1px; right: 3px; }

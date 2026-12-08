@@ -28,7 +28,6 @@
 
   var db = null;
   var player = null;
-  var adminTestPlayer = null;
   var charPool = null;
   /* pass-and-play / play-with-friends state */
   var match = null;
@@ -79,6 +78,50 @@
     return a;
   }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var QUESTION_HISTORY_KEY = 'fardin_game_question_history_v1';
+  var recentQuestionKeys = [];
+  try {
+    var savedQuestionKeys = JSON.parse(localStorage.getItem(QUESTION_HISTORY_KEY) || '[]');
+    if (Array.isArray(savedQuestionKeys)) recentQuestionKeys = savedQuestionKeys.slice(0, 30);
+  } catch (e) {}
+  function questionKey(value) {
+    return String(value == null ? '' : value).toLowerCase().normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function rememberQuestion(value) {
+    var key = questionKey(value);
+    if (!key) return;
+    recentQuestionKeys = [key].concat(recentQuestionKeys.filter(function (old) { return old !== key; })).slice(0, 30);
+    try { localStorage.setItem(QUESTION_HISTORY_KEY, JSON.stringify(recentQuestionKeys)); } catch (e) {}
+  }
+  function questionIsRecent(value) {
+    var key = questionKey(value);
+    return !!key && recentQuestionKeys.indexOf(key) !== -1;
+  }
+  function pickQuestion(pool, keyOf) {
+    if (!pool || !pool.length) return null;
+    keyOf = keyOf || function (item) { return item; };
+    var fresh = pool.filter(function (item) { return !questionIsRecent(keyOf(item)); });
+    if (!fresh.length) fresh = pool.filter(function (item) { return questionKey(keyOf(item)) !== recentQuestionKeys[0]; });
+    var chosen = pick(fresh.length ? fresh : pool);
+    if (chosen != null) rememberQuestion(keyOf(chosen));
+    return chosen;
+  }
+  function pickQuestionSet(pool, count, keyOf) {
+    var remaining = (pool || []).slice(), out = [];
+    keyOf = keyOf || function (item) { return item; };
+    while (remaining.length && out.length < count) {
+      var fresh = remaining.filter(function (item) { return !questionIsRecent(keyOf(item)); });
+      if (!fresh.length) fresh = remaining.filter(function (item) { return questionKey(keyOf(item)) !== recentQuestionKeys[0]; });
+      var chosen = pick(fresh.length ? fresh : remaining);
+      out.push(chosen);
+      rememberQuestion(keyOf(chosen));
+      remaining.splice(remaining.indexOf(chosen), 1);
+    }
+    return out;
+  }
+  window.pickRecentAnimeQuestion = pickQuestion;
+  window.rememberAnimeQuestion = rememberQuestion;
 
   /* True or False is only a game when the truth is split down the middle.
      The facts file is mostly true statements, so shuffling it and taking ten
@@ -163,8 +206,6 @@
       desc: 'Three little pictures stand in for a whole series. Type the anime.' },
     { key: 'truefalse', title: 'True or False', icon: '⚖️', tag: 'FACTS',
       desc: 'Ten statements about the list - half of them are lies. Spot every one.' },
-    { key: 'wordle', title: 'Guess the Title', icon: '🟩', tag: 'WORD',
-      desc: 'Six guesses, green and yellow tiles. The title is longer than you think.' },
     { key: 'scramble', title: 'Title Scramble', icon: '🔀', tag: 'SCRAMBLE',
       desc: 'The anime title comes back in pieces. Put it back together.' },
     { key: 'initials', title: 'Initials Challenge', icon: '🔤', tag: 'INITIALS',
@@ -203,8 +244,10 @@
     { key: 'bounty', title: 'Bounty Tap Arena', icon: '💰', tag: 'TAP',
       desc: 'Tap anime targets +1, avoid bombs -1. Highest score before time runs out wins!' },
     { key: 'quote', title: 'Emoji & Quote Duel', icon: '💬', tag: 'QUOTE',
-      desc: 'Race to match anime emoji clues or famous quotes. Fastest right answer wins the round. Best of 7 wins!' }
+      desc: 'Race to identify a series from its emoji clue. Fastest right answer wins the round. Best of 7 wins!' }
   ];
+  var gameCountLink = document.getElementById('gamesHubLink');
+  if (gameCountLink) gameCountLink.setAttribute('data-game-count', String(GAMES.length));
   /* every game gets a drawn logo instead of an emoji */
   var GAME_ICONS = {
     quest: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="6"/><path d="M13.6 12.6a2.6 2.6 0 1 1 3.4 2.5c-.7.5-1 1-1 1.8"/><circle cx="16" cy="21" r=".9" fill="currentColor" stroke="none"/></svg>',
@@ -339,7 +382,6 @@
       return fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, opts, { headers: headers }));
     });
   }
-  function signedIn() { return readSession().then(function (s) { return !!(s && s.user); }); }
   function profileName() {
     var n = '';
     try { if (window.AUTH_USER && window.AUTH_USER.name) n = window.AUTH_USER.name; } catch (e) {}
@@ -350,6 +392,22 @@
     try { if (window.AUTH_USER && window.AUTH_USER.avatar) a = window.AUTH_USER.avatar; } catch (e) {}
     return a;
   }
+  function avatarMarkup(avatar, className, name) {
+    var cls = esc(className || '');
+    if (String(avatar || '').indexOf('preset:') === 0) {
+      var presetList = {};
+      try { presetList = typeof AVATAR_PRESETS !== 'undefined' ? AVATAR_PRESETS : (window.AVATAR_PRESETS || {}); } catch (e) {}
+      var preset = presetList[String(avatar).slice(7)];
+      if (preset && preset.svg) {
+        return '<span class="' + cls + ' ag-avatar-preset" style="background:' + esc(preset.bg || '#222') + '">' + preset.svg + '</span>';
+      }
+    } else if (avatar) {
+      return '<img class="' + cls + '" src="' + esc(avatar) + '" alt="">';
+    }
+    var fallback = cls.indexOf('ag-turn-ava') !== -1 ? ' ag-turn-ava--none' :
+      cls.indexOf('ag-board-ava') !== -1 ? ' ag-board-ava--none' : '';
+    return '<span class="' + cls + fallback + ' ag-avatar-fallback">' + esc(String(name || '?').charAt(0).toUpperCase()) + '</span>';
+  }
   function readPlayer() {
     try {
       var raw = localStorage.getItem(PLAYER_KEY);
@@ -358,6 +416,80 @@
     } catch (e) { return null; }
   }
   function writePlayer(p) { try { localStorage.setItem(PLAYER_KEY, JSON.stringify(p)); } catch (e) {} }
+  function profileAvatarOptions(selected) {
+    var presets = {};
+    try { presets = typeof AVATAR_PRESETS !== 'undefined' ? AVATAR_PRESETS : (window.AVATAR_PRESETS || {}); } catch (e) {}
+    var choices = ['<button type="button" class="ag-profile-avatar' + (!selected ? ' on' : '') +
+      '" data-profile-avatar="" aria-label="Use sign-in photo">Google photo</button>'];
+    Object.keys(presets).forEach(function (id) {
+      var preset = presets[id];
+      choices.push('<button type="button" class="ag-profile-avatar' +
+        (selected === 'preset:' + id ? ' on' : '') +
+        '" data-profile-avatar="' + esc('preset:' + id) + '" title="' + esc(preset.label || id) +
+        '" aria-label="' + esc(preset.label || id) + '" style="background:' + esc(preset.bg || '#222') + '">' +
+        String(preset.svg || '') + '</button>');
+    });
+    return choices.join('');
+  }
+  function openProfileSettings() {
+    askPlayerName(function () {
+      var current = player || readPlayer();
+      if (!current) return;
+      var selectedAvatar = current.avatar || '';
+      var modal = el('div', 'ag-gate ag-profile-gate');
+      modal.innerHTML =
+        '<div class="ag-gate-box ag-profile-box" role="dialog" aria-modal="true" aria-labelledby="agProfileTitle">' +
+          '<div class="ag-gate-title" id="agProfileTitle">PLAYER SETTINGS</div>' +
+          '<p class="ag-gate-note">Edit the profile shown in games and rooms.</p>' +
+          '<label class="ag-gate-label" for="agProfileName">Game ID name</label>' +
+          '<input class="ag-gate-input" id="agProfileName" maxlength="40" value="' + esc(current.name || '') + '">' +
+          '<label class="ag-gate-label ag-profile-avatar-label">Avatar / logo</label>' +
+          '<div class="ag-profile-avatars" id="agProfileAvatars">' + profileAvatarOptions(selectedAvatar) + '</div>' +
+          '<label class="ag-gate-label ag-profile-uid-label" for="agProfileUid">4-digit UID</label>' +
+          '<input class="ag-gate-input" id="agProfileUid" inputmode="numeric" maxlength="4" value="' + esc(current.uid || '') + '">' +
+          '<div class="ag-profile-error" id="agProfileError" aria-live="polite"></div>' +
+          '<div class="ag-gate-actions">' +
+            '<button type="button" class="ag-btn ag-btn--go" id="agProfileSave">Save</button>' +
+            '<button type="button" class="ag-btn ag-btn--ghost" id="agProfileCancel">Cancel</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+      var error = modal.querySelector('#agProfileError');
+      var avatarList = modal.querySelector('#agProfileAvatars');
+      avatarList.addEventListener('click', function (event) {
+        var choice = event.target.closest('[data-profile-avatar]');
+        if (!choice) return;
+        selectedAvatar = choice.getAttribute('data-profile-avatar') || '';
+        Array.prototype.forEach.call(avatarList.querySelectorAll('[data-profile-avatar]'), function (button) {
+          button.classList.toggle('on', button === choice);
+        });
+      });
+      modal.querySelector('#agProfileCancel').onclick = function () { modal.remove(); };
+      modal.querySelector('#agProfileUid').addEventListener('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 4);
+      });
+      modal.querySelector('#agProfileSave').onclick = function () {
+        var name = String(modal.querySelector('#agProfileName').value || '').trim().slice(0, 40);
+        var uid = String(modal.querySelector('#agProfileUid').value || '').trim();
+        if (!name) { error.textContent = 'Enter a player name.'; return; }
+        if (!/^\d{4}$/.test(uid)) { error.textContent = 'UID must be exactly 4 digits.'; return; }
+        error.textContent = 'Checking UID…';
+        window.GameUid.isTaken(uid, current.uid).then(function (taken) {
+          if (taken) throw new Error('That UID is already in use.');
+          error.textContent = 'Saving…';
+          return window.GameUid.updateProfile({ uid: uid, name: name, avatar: selectedAvatar });
+        }).then(function (updated) {
+          player = Object.assign({}, current, updated);
+          writePlayer(player);
+          if (typeof window.renderAccountUI === 'function') window.renderAccountUI();
+          modal.remove();
+          if (typeof toast === 'function') toast('Player profile updated.', 'ok');
+        }).catch(function (cause) {
+          error.textContent = cause.message || 'Could not save your player profile.';
+        });
+      };
+    });
+  }
 
   /* the board of one game */
   function topScores(gameKey, limit) {
@@ -426,9 +558,7 @@
     if (!rows || !rows.length) return '<div class="ag-board-empty">' + esc(emptyText || 'No scores yet - be the first!') + '</div>';
     return rows.map(function (r, i) {
       var medal = ['🥇', '🥈', '🥉'][i] || ('#' + (i + 1));
-      var av = r.avatar
-        ? '<img class="ag-board-ava" src="' + esc(r.avatar) + '" alt="">'
-        : '<span class="ag-board-ava ag-board-ava--none">' + esc((r.name || '?').charAt(0).toUpperCase()) + '</span>';
+      var av = avatarMarkup(r.avatar, 'ag-board-ava', r.name);
       var del = agAdmin
         ? '<button class="ag-board-del" data-ag-del="' + (mode === 'player' ? 'player' : 'row') +
           '" data-ag-id="' + esc(String(r.id)) + '" title="Remove this result" aria-label="Remove this result">✕</button>'
@@ -442,88 +572,75 @@
     }).join('');
   }
 
-  /* ─────────────────────────────────────────── the name gate */
-  function askPlayerName(cb) {
-    /* already known: show the 4-digit UID once if we never issued one */
-    var saved = readPlayer();
-    if (saved && saved.id) {
-      player = saved;
-      if (saved.uid || !window.GameUid) { cb(); return; }
-      window.GameUid.show(saved, function (uid) { saved.uid = uid; writePlayer(saved); cb(); });
-      return;
-    }
-    if (agAdmin) {
-      if (!adminTestPlayer) {
-        adminTestPlayer = {
-          id: 'admin-test',
-          uid: window.GameUid ? window.GameUid.random() : String(1000 + Math.floor(Math.random() * 9000)),
-          name: 'Admin Tester',
-          avatar: ''
-        };
-      }
-      player = adminTestPlayer;
-      cb();
-      return;
-    }
-    signedIn().then(function (ok) {
-      if (!ok) {
-        if (navigator.onLine === false) {
-          openGate('PLAY OFFLINE', 'You are offline. Add a name to play locally; no UID or sign-in is needed.', null, function (name) {
-            player = {
-              id: 'offline-' + Date.now().toString(36),
-              uid: '',
-              name: String(name || '').trim().slice(0, 24) || 'Player 1',
-              avatar: '',
-              offline: true
-            };
-            cb();
-          });
-          return;
-        }
-        openGate('Sign in to play', 'The games keep a leaderboard with your name, so you need to sign in first.', null, function () {
-          if (typeof toast === 'function') toast('Sign in to play the games', 'err');
-        });
-        return;
-      }
-      openGate('Confirm your player name', 'This name goes on the leaderboards. You only have to do it once.', profileName(), function (name) {
-        var p = { id: 'u-' + ((window.AUTH_USER && window.AUTH_USER.id) || 'local'), name: name, avatar: profileAvatar() };
-        try { if (window.AUTH_USER && window.AUTH_USER.id) p.id = window.AUTH_USER.id; } catch (e) {}
-        writePlayer(p);
-        player = p;
-        if (!window.GameUid) { cb(); return; }
-        window.GameUid.show(p, function (uid) { p.uid = uid; writePlayer(p); cb(); });
-      });
-    });
-  }
-  function openGate(title, note, value, onOk) {
-    var m = el('div', 'ag-gate');
+  function showLoginRequired() {
+    var m = el('div', 'ag-gate ag-login-required');
     m.innerHTML =
       '<div class="ag-gate-box">' +
-        '<div class="ag-gate-title">' + esc(title) + '</div>' +
-        '<p class="ag-gate-note">' + esc(note || '') + '</p>' +
-        '<label class="ag-gate-label">User name</label>' +
-        '<input class="ag-gate-input" id="agPlayerName" maxlength="24" placeholder="Type your name" value="' + esc(value || '') + '">' +
+        '<div class="ag-gate-title">Please Login first to play Games</div>' +
+        '<p class="ag-gate-note">Sign in to save your profile and play.</p>' +
         '<div class="ag-gate-actions">' +
-          '<button class="ag-btn ag-btn--go" id="agGateOk">Confirm</button>' +
-          '<button class="ag-btn ag-btn--ghost" id="agGateCancel">Cancel</button>' +
+          '<button class="ag-btn ag-btn--go" id="agLoginNow">Login</button>' +
+          '<button class="ag-btn ag-btn--ghost" id="agLoginCancel">Cancel</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(m);
-    var input = m.querySelector('#agPlayerName');
-    var ok = m.querySelector('#agGateOk');
-    var cancel = m.querySelector('#agGateCancel');
-    ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
-      input.addEventListener(ev, function () { setTimeout(function () { try { input.focus(); } catch (e) {} }, 0); });
-    });
-    function close() { m.remove(); }
-    ok.onclick = function () {
-      var v = String(input.value || '').trim();
-      if (!v) { input.focus(); return; }
-      close();
-      onOk(v);
+    m.querySelector('#agLoginCancel').onclick = function () { m.remove(); };
+    m.querySelector('#agLoginNow').onclick = function () {
+      m.remove();
+      if (typeof window.openLoginPage === 'function') window.openLoginPage('in');
+      else {
+        var account = document.getElementById('accountBtn');
+        if (account) account.click();
+      }
     };
-    cancel.onclick = function () { close(); };
-    input.onkeydown = function (e) { if (e.key === 'Enter') ok.click(); };
+  }
+  function askPlayerName(cb) {
+    readSession().then(function (session) {
+      var user = session && session.user;
+      if (!user || !user.id) { showLoginRequired(); return; }
+      var saved = readPlayer();
+      if (saved && saved.id === user.id) {
+        player = saved;
+      } else {
+        var meta = user.user_metadata || {};
+        var displayName = profileName() || meta.full_name || meta.name || user.email && user.email.split('@')[0] || 'Player';
+        player = {
+          id: user.id,
+          uid: '',
+          name: String(displayName).trim().slice(0, 40),
+          avatar: profileAvatar() || ''
+        };
+        writePlayer(player);
+      }
+      if (!player.uid && window.GameUid && typeof window.GameUid.unique === 'function') {
+        window.GameUid.unique().then(function (uid) {
+          return window.GameUid.register({
+            uid: uid,
+            name: player.name,
+            avatar: player.avatar,
+            contact: user.email || '',
+            auth_user_id: user.id
+          });
+        }).then(function (result) {
+          if (result && result.ok) {
+            player.uid = result.uid;
+            writePlayer(player);
+          } else if (typeof toast === 'function') {
+            toast((result && result.error) || 'Your Player UID could not be saved. Set it in Player Settings.', 'err');
+          }
+          if (typeof cb === 'function') cb();
+        }).catch(function (error) {
+          console.error('Player UID setup failed:', error);
+          if (typeof toast === 'function') toast('Your Player UID could not be set up. You can try again in Player Settings.', 'err');
+          if (typeof cb === 'function') cb();
+        });
+        return;
+      }
+      if (typeof cb === 'function') cb();
+    }).catch(function (error) {
+      console.error('Game login check failed:', error);
+      if (typeof toast === 'function') toast('Could not verify your login. Please try again.', 'err');
+    });
   }
 
   /* ─────────────────────────────────────────── the board keeper (admin)
@@ -890,6 +1007,7 @@
   }
 
   function openGamesHub() {
+    document.body.classList.remove('ag-playing');
     clearPageLocks();
     if (typeof closeMenu === 'function') closeMenu();
     if (typeof closeFloatingOverlays === 'function') { try { closeFloatingOverlays(); } catch (e) {} }
@@ -927,6 +1045,9 @@
     try { history.pushState(null, '', 'home'); } catch (e) {}
   }
   function renderHub() {
+    document.body.classList.remove('ag-playing');
+    var gamesLink = document.getElementById('gamesHubLink');
+    if (gamesLink) gamesLink.setAttribute('data-game-count', String(GAMES.length));
     var page = document.getElementById('gamesHubContainer');
     /* goHome() parks this container with an inline display:none - make sure
        coming back to the list can never land on a blank screen */
@@ -954,7 +1075,7 @@
       '<div class="ag-howto ag-howto--hub" id="agHowtoBlock" hidden>' +
         '<div class="ag-howto-title">HOW TO PLAY</div>' +
         '<ol class="ag-howto-list">' +
-          '<li>Sign in and confirm your player name once.</li>' +
+          '<li>Sign in to unlock game play.</li>' +
           '<li>Pick a game - every one of them explains itself before you start.</li>' +
           '<li>Only a score that breaks into the top three is saved to the cloud.</li>' +
         '</ol>' +
@@ -964,6 +1085,7 @@
         '<button type="button" data-room-action="make">Make a Room</button>' +
         '<button type="button" data-room-action="join">Join in a Room</button>' +
         '<button type="button" data-room-action="watch">Watch Party</button>' +
+        '<button type="button" data-room-action="lan">Play In LAN WiFi</button>' +
       '</nav>' +
       '<div class="ag-grid" id="agGameGrid"></div>' +
       '<section class="ag-overall">' +
@@ -1029,13 +1151,18 @@
   function avatarTag(p, extra) {
     var name = (p && p.name) || 'Player';
     var cls = 'ag-turn-ava ' + (extra || '');
-    if (p && p.avatar) return '<img class="' + cls + '" src="' + esc(p.avatar) + '" alt="">';
-    return '<span class="' + cls + ' ag-turn-ava--none">' + esc(name.charAt(0).toUpperCase()) + '</span>';
+    return avatarMarkup(p && p.avatar, cls, name);
   }
   function paintTurn(wrap) {
     var host = (wrap || document).querySelector('#agTurn');
     if (!host) return;
-    var p = match ? match.players[match.turn] : player;
+    if (!match || !match.players || match.players.length < 2) {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    host.hidden = false;
+    var p = match.players[match.turn];
     if (!p) { host.innerHTML = ''; return; }
     host.innerHTML = avatarTag(p, 'ag-turn-ava--sm') + '<span>' + esc(p.name) + "'s Turn</span>";
   }
@@ -1403,6 +1530,7 @@
     var host = gamesHost();
     if (!host) return;
     agGameKey = key;
+    document.body.classList.add('ag-playing');
     try { history.pushState({game:key}, '', '/my-anime-list/games/' + encodeURIComponent(key)); } catch (e) {}
     /* scroll to top so game starts at the top */
     try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
@@ -1661,6 +1789,7 @@
           '<button class="ag-btn ag-btn--friends ag-btn--big" id="agFriendsBtn">👥 PLAY WITH FRIENDS</button>' +
         '</div>' +
         '<button class="ag-btn ag-btn--online ag-btn--big" id="agOnlineBtn">PLAY ONLINE</button>' +
+          '<button class="ag-btn ag-btn--online ag-btn--big" id="agLanBtn">PLAY IN LAN WIFI</button>' +
         howToBlock(key) +
       '</div>';
     var b = api.stage.querySelector('#' + btnId);
@@ -1683,6 +1812,10 @@
     var online = api.stage.querySelector('#agOnlineBtn');
     if (online) online.onclick = function () {
       if (window.GameRooms) window.GameRooms.open();
+    };
+    var lan = api.stage.querySelector('#agLanBtn');
+    if (lan) lan.onclick = function () {
+      if (window.GameRooms && typeof window.GameRooms.lan === 'function') window.GameRooms.lan();
     };
   }
   /* the answer box: no auto focus, tap or click to open the keyboard, empty
@@ -1846,7 +1979,7 @@
     api.round++;
     var clues = window.GUESS_CLUES || {};
     var names = api.names || Object.keys(clues);
-    var title = pick(names);
+    var title = pickQuestion(names);
     var entry = clues[title] || { sets: [[]] };
     var set = pick(entry.sets && entry.sets.length ? entry.sets : [[]]);
     api.answer = title;
@@ -1967,7 +2100,7 @@
         '<p class="ag-start-note">The character art could not be loaded. Try again when you are online.</p></div>';
       return;
     }
-    var c = pick(pool);
+    var c = pickQuestion(pool, function (item) { return item.anime || item.name; });
     api.answer = c.name;
     api.alt = [c.anime];
     api.stage.innerHTML = roundHead(api, 'Who is this?') +
@@ -2012,7 +2145,7 @@
     api.round++;
     var sets = window.EMOJI_SETS || {};
     var names = api.names || Object.keys(sets);
-    var title = pick(names);
+    var title = pickQuestion(names);
     api.answer = title;
     api.alt = [];
     var genre = '';
@@ -2063,7 +2196,11 @@
     startScreen(api, 'truefalse', 'TRUE OR FALSE',
       'Ten statements - exactly five are true and five are lies. Read carefully and call it.',
       'agTfStart', function () {
-        api.facts = balancedFactRound(facts, 10);
+        var freshFacts = facts.filter(function (fact) { return !questionIsRecent(fact[0]); });
+        var trueCount = freshFacts.filter(function (fact) { return !!fact[1]; }).length;
+        var falseCount = freshFacts.length - trueCount;
+        api.facts = balancedFactRound(trueCount >= 5 && falseCount >= 5 ? freshFacts : facts, 10);
+        api.facts.forEach(function (fact) { rememberQuestion(fact[0]); });
         api.round = 0;
         api.score = 0;
         /* ten statements, not the default five: the round builder hands back
@@ -2092,9 +2229,12 @@
     function answered(said) {
       var ok = (said === api.truth);
       if (ok) api.score++;
+      var explanation = String(f[2] || (api.truth
+        ? 'The statement matches the anime canon.'
+        : 'The statement contradicts what happens in the anime.'));
       api.stage.insertAdjacentHTML('beforeend',
         '<div class="ag-verdict ' + (ok ? 'ok' : 'no') + '">' +
-          (ok ? 'Correct!' : 'False - it ' + (api.truth ? 'is' : 'is not') + ' true.') + '</div>');
+          (ok ? 'Correct!' : '<b>Correct answer: ' + (api.truth ? 'TRUE' : 'FALSE') + '.</b><br>' + esc(explanation)) + '</div>');
       if (!ok) {
         var nextRow = document.querySelector('#agNextRow');
         if (nextRow) {
@@ -2130,7 +2270,7 @@
           return t.length >= 4 && t.length <= 16 && a.title.indexOf('(') === -1 && a.title.indexOf(':') === -1;
         });
         if (pool.length < 10) pool = famousPool();
-        var picked = pick(pool);
+        var picked = pickQuestion(pool, function (item) { return item.title; });
         api.answer = picked.title;
         api.alt = [];
         /* the word is the title without any punctuation - the tiles and the
@@ -2200,7 +2340,7 @@
       return t.length >= 4 && t.length <= 16 && a.title.indexOf('(') === -1 && a.title.indexOf(':') === -1;
     });
     if (pool.length < 10) pool = famousPool();
-    var picked = pick(pool);
+    var picked = pickQuestion(pool, function (item) { return item.title; });
     api.answer = picked.title;
     api.word = picked.title.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
     api.guesses = [];
@@ -2213,7 +2353,9 @@
     startScreen(api, 'scramble', 'TITLE SCRAMBLE',
       'The anime title comes back in pieces. Put it back together - spelling is forgiving.',
       'agScrambleStart', function () {
-        var pool = famousPool().filter(function (a) { return a.title.replace(/[^a-z0-9]/gi, '').length >= 5; });
+        var pool = famousPool().filter(function (a) {
+          return (a.title.match(/[a-z0-9]{3,}/gi) || []).length >= 2;
+        });
         api.pool = pool;
         api.round = 0;
         api.score = 0;
@@ -2223,18 +2365,28 @@
   function nextScrambleRound(api) {
     if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
     api.round++;
-    var a = pick(api.pool);
+    var a = pickQuestion(api.pool, function (item) { return item.title; });
     api.answer = a.title;
     api.alt = [];
-    var letters = a.title.replace(/[^a-z0-9 ]/gi, '').split('');
-    var mixed = letters.slice();
-    for (var i = mixed.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = mixed[i]; mixed[i] = mixed[j]; mixed[j] = t;
-    }
-    if (mixed.join('') === letters.join('')) mixed.reverse();
+    var parts = a.title.match(/[a-z0-9]+|[^a-z0-9]+/gi) || [a.title];
+    var wordIndexes = [];
+    parts.forEach(function (part, index) {
+      if (/^[a-z0-9]{3,}$/i.test(part)) wordIndexes.push(index);
+    });
+    var keepIndex = wordIndexes[Math.floor(Math.random() * wordIndexes.length)];
+    var mixed = parts.map(function (part, index) {
+      if (!/^[a-z0-9]{3,}$/i.test(part) || index === keepIndex) return part;
+      var chars = part.toLowerCase().split('');
+      for (var i = chars.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = chars[i]; chars[i] = chars[j]; chars[j] = t;
+      }
+      if (chars.join('') === part.toLowerCase()) chars.push(chars.shift());
+      if (part.charAt(0) === part.charAt(0).toUpperCase()) chars[0] = chars[0].toUpperCase();
+      return chars.join('');
+    }).join('');
     api.stage.innerHTML = roundHead(api, 'Unscramble the title') +
-      '<div class="ag-scramble">' + mixed.map(function (c) { return '<span>' + esc(c === ' ' ? '·' : c) + '</span>'; }).join('') + '</div>';
+      '<div class="ag-scramble ag-scramble--words">' + esc(mixed) + '</div>';
     answerRow(api, 'agScrambleInput', 'Type the title…', function (v) {
       var ok = answerMatches(v, api.answer, api.alt);
       if (ok) {
@@ -2265,7 +2417,7 @@
   function nextInitialsRound(api) {
     if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
     api.round++;
-    var a = pick(api.pool);
+    var a = pickQuestion(api.pool, function (item) { return item.title; });
     api.answer = a.title;
     api.alt = [];
     var initials = a.title.split(/\s+/).map(function (w) { return w.charAt(0); }).join(' ').toUpperCase();
@@ -2300,7 +2452,7 @@
       'Twelve cards, six pairs of anime. Turn two at a time and find every pair in as few moves as you can.',
       'agMemoryStart', function () {
         var pool = famousPool().filter(function (a) { return a.poster; });
-        var chosen = shuffle(pool).slice(0, 6);
+        var chosen = pickQuestionSet(pool, 6, function (item) { return item.title; });
         api.cards = [];
         chosen.forEach(function (a) {
           api.cards.push({ pair: a.title, img: a.poster, face: 'back', done: false });
@@ -2386,7 +2538,7 @@
   function nextTimelineRound(api) {
     if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
     api.round++;
-    var five = shuffle(api.pool).slice(0, 5);
+    var five = pickQuestionSet(api.pool, 5, function (item) { return item.title; });
     api.order = five.slice();
     api.five = five.slice().sort(function (x, y) { return x.year - y.year; });
     api.stage.innerHTML = roundHead(api, 'Oldest to newest') +
@@ -2453,8 +2605,8 @@
   function nextFightRound(api) {
     if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
     api.round++;
-    var mine = pick(api.pool);
-    var foe = pick(api.pool.filter(function (a) { return a.title !== mine.title; }));
+    var mine = pickQuestion(api.pool, function (item) { return item.title; });
+    var foe = pickQuestion(api.pool.filter(function (a) { return a.title !== mine.title; }), function (item) { return item.title; });
     api.mine = mine;
     api.foe = foe;
     api.hit = false;
@@ -2528,7 +2680,7 @@
       return { a: a, m: api.mal && api.mal[a.title] ? api.mal[a.title] : 0 };
     }).filter(function (x) { return x.m > 0; });
     if (scored.length < 2) scored = api.pool.map(function (a) { return { a: a, m: 0 }; });
-    var pair = shuffle(scored).slice(0, 2);
+    var pair = pickQuestionSet(scored, 2, function (item) { return item.a.title; });
     if (pair.length < 2) return api.finish(api.score, api.rounds);
     var strong = (pair[0].m && pair[1].m) ? (pair[0].m >= pair[1].m ? pair[0] : pair[1]) : pick(pair);
     api.stage.innerHTML = roundHead(api, 'Who is stronger?') +
@@ -2568,7 +2720,7 @@
   function nextGenreRound(api) {
     if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
     api.round++;
-    var a = pick(api.pool);
+    var a = pickQuestion(api.pool, function (item) { return item.title; });
     var right = pick(a.genres);
     var all = [];
     famousPool().forEach(function (x) { x.genres.forEach(function (g) { if (all.indexOf(g) === -1) all.push(g); }); });
@@ -2808,7 +2960,7 @@
         showRound('Relic hunt');
         hidden = Math.floor(Math.random() * 5);
         var pool = famousPool();
-        var relic = pool.length ? pick(pool).title : 'Hidden relic';
+        var relic = pool.length ? pickQuestion(pool, function (item) { return item.title; }).title : 'Hidden relic';
         api.stage.innerHTML =
           '<div class="ag-mini-game"><div class="ag-mini-status">Find the relic · ' + api.score + ' found</div>' +
           '<div class="ag-relic-item">🔮 ' + esc(relic) + ' relic is hidden in one box</div>' +
@@ -2879,13 +3031,19 @@
     function startAnimeQuiz() {
       api.round = 0; api.rounds = api.key === 'quote' ? 7 : 5; api.score = 0;
       var pool = famousPool();
+      if (api.key === 'quote' && window.EMOJI_SETS) {
+        var emojiTitles = Object.keys(window.EMOJI_SETS);
+        var emojiPool = pool.filter(function (anime) { return emojiTitles.indexOf(anime.title) !== -1; });
+        if (emojiPool.length) pool = emojiPool;
+      }
       function next() {
         if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
         showRound(api.key === 'shadowrace' ? 'Silhouette speed race' : api.key === 'quote' ? 'Emoji clue' : 'Bounty clue');
-        var answer = pick(pool);
+        var answer = pickQuestion(pool, function (item) { return item.title; });
         var genres = answer.genres && answer.genres.length ? answer.genres.slice(0, 2).join(' / ') : 'Anime';
+        var emojis = window.EMOJI_SETS && window.EMOJI_SETS[answer.title];
         var clue = api.key === 'shadowrace' ? 'Genres: ' + genres + ' · Year: ' + (answer.seasonYear || 'unknown') :
-          api.key === 'quote' ? '🎭 ' + genres + ' · ✨ ' + String(answer.seasonYear || 'classic') :
+          api.key === 'quote' ? (emojis ? emojis.join(' ') : '🎭 ' + genres + ' · ✨ ' + String(answer.seasonYear || 'classic')) :
             '💰 Bounty clue: ' + genres + ' · ' + (answer.seasonYear || 'unknown');
         var candidates = choices(pool.map(function (anime) { return anime.title; }), answer.title, 4);
         api.stage.innerHTML = '<div class="ag-mini-game"><div class="ag-mini-status">Round ' + api.round + ' / ' + api.rounds + ' · score ' + api.score + '</div>' +
@@ -2934,7 +3092,7 @@
       next();
     }
     function startMemory() {
-      var pool = shuffle(famousPool().slice()).slice(0, 6);
+      var pool = pickQuestionSet(famousPool().slice(), 6, function (item) { return item.title; });
       if (pool.length < 6) return api.finish(0, 6);
       var deck = shuffle(pool.concat(pool)), open = [], matched = {};
       api.round = 1; api.rounds = 6; api.score = 0;
@@ -3083,7 +3241,10 @@
     roomGames: GAMES.filter(function (g) { return !!BUILDERS[g.key]; }),
     saveScore: saveScore, topScores: topScores, overallBoard: overallBoard,
     boardHtml: boardHtml, readPlayer: readPlayer, buildDb: buildDb,
-    _openGameScreen: openGameScreen, _startGame: startGame,
+    openProfileSettings: openProfileSettings,
+    _openGameScreen: function (key) {
+      askPlayerName(function () { openGameScreen(key); });
+    }, _startGame: startGame,
     _beginMatch: beginMatch, _finishGame: finishGame,
     ensurePlayer: function (done) {
       askPlayerName(function () { if (typeof done === 'function') done(player); });

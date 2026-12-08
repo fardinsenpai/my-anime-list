@@ -339,6 +339,8 @@ body.duel-mode-active .card.flipped .card-inner {
   background: rgba(255,255,255,0.02);
   transition: all 0.3s;
   max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow: visible;
 }
 .duel-fighter__power-preview {
@@ -372,6 +374,21 @@ body.duel-mode-active .card.flipped .card-inner {
   overflow: hidden;
   position: relative;
   flex-shrink: 0;
+  box-sizing: border-box;
+}
+.duel-winner-crown {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border: 1px solid rgba(255,215,0,0.75);
+  border-radius: 999px;
+  background: rgba(0,0,0,0.82);
+  box-shadow: 0 0 12px rgba(255,215,0,0.55);
+  font-size: 18px;
+  line-height: 1.1;
 }
 .duel-fighter__poster img {
   width: 100%;
@@ -554,16 +571,8 @@ body.duel-mode-active .card.flipped .card-inner {
   position: relative;
 }
 .fighter--victory::before {
-  content: '👑';
-  position: absolute;
-  top: -22px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 1.4rem;
-  animation: crown-float 1.5s ease-in-out infinite;
-  z-index: 20;
+  content: none;
 }
-@keyframes crown-float { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-5px); } }
 .fighter--victory .duel-fighter__poster {
   box-shadow: 0 0 0 3px var(--neon-yellow), 0 0 30px rgba(255,238,0,0.5);
 }

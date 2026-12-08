@@ -625,18 +625,18 @@ window.GUESS_CLUES = {
     alt: ["daily life of the immortal king", "immortal king"],
     sets: [
       [
-        'A modern salaryman is summoned to another world with his ridiculous stats',
-        'His weapon is a katana that happens to be the king of all weapons',
-        'The comedy is a modern guy trying to keep a low profile in a fantasy court',
-        'The hero has near-9999 attack and near-9999 speed and near-zero luck',
-        'Ryuu, the sword Kusanagi and a kingdom that has no idea'
+        'An overwhelmingly powerful cultivator enters high school and wants an ordinary life',
+        'Wang Ling wears a paper talisman that helps suppress his spiritual power',
+        'School, friends and supernatural threats keep disrupting his quiet routine',
+        'Sun Rong becomes one of the most important people in his school life',
+        'Wang Ling and the talisman that keeps his power in check'
       ],
       [
-        'A salaryman with no magic but insane stats is made a king',
-        'He survives everything by luck and by pure numbers',
-        'His sister and his advisor keep the kingdom running',
-        'Every fight is over before it starts',
-        'Ryuu and the Sword King'
+        'A cultivation prodigy tries to live like an ordinary student',
+        'A paper charm helps control his nearly limitless spiritual power',
+        'His classmate Sun Rong is drawn into the strange events around him',
+        'He can overcome supernatural threats with almost no effort',
+        'Wang Ling and a peaceful school life that never stays peaceful'
       ]
     ]
   },

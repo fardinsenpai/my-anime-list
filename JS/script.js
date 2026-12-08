@@ -7,6 +7,12 @@
         popover: { title: '🅢 Tier List Maker', description: 'Rank every anime into S/A/B/C/D tiers. Drag titles, rename tiers, auto-rank by rating, and export a shareable PNG.', side: 'right' }
       },
       Skipped on data-saver and slow lines. ─────────────────────────────── */
+var APP_BASE_PATH = (function () {
+  var script = document.currentScript;
+  var path = script && script.src ? new URL(script.src, document.baseURI).pathname : '';
+  return path.replace(/\/JS\/script\.js$/i, '').replace(/\/$/, '');
+})();
+
 (function preloadGuideModel() {
   try {
     var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -79,6 +85,11 @@ const sideMenu = document.getElementById('sideMenu');
 const menuOverlay = document.getElementById('menuOverlay');
 const topSearchBtn = document.getElementById('topSearchBtn');
 
+function getAppRoute(route) {
+  return APP_BASE_PATH + '/' + String(route || '').replace(/^\/+/, '');
+}
+window.getAppRoute = getAppRoute;
+
 function openMenu() {
   if(sideMenu) sideMenu.classList.add('open');
   if(menuOverlay) menuOverlay.classList.add('open');
@@ -99,16 +110,12 @@ if(topSearchBtn) {
     e.preventDefault();
     const box = document.getElementById('searchBox');
     if(box) {
-      const topOffset = 80;
-      const elementPosition = box.getBoundingClientRect().top + window.pageYOffset;
-      const offsetPosition = elementPosition - topOffset;
-      
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
+      if (!box.getClientRects().length && typeof goHome === 'function') goHome();
+      closeMenu();
+      requestAnimationFrame(function () {
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        box.focus({ preventScroll: true });
       });
-      
-      setTimeout(()=>box.focus(), 500);
     }
   };
 }
@@ -313,6 +320,8 @@ const waifus = [
 
 function openWaifus(){
   if (typeof closeMenu === 'function') closeMenu();
+  var chatBubble = document.getElementById('chatBubble');
+  if (chatBubble) chatBubble.style.display = 'none';
 
   const overlay = document.getElementById("waifuOverlay");
   const grid = document.getElementById("waifuGrid");
@@ -384,6 +393,11 @@ function closeWaifus(){
   if (ov && ov.style.display === "block") history.replaceState(null, '', '.');
   if (ov) ov.style.display = "none";
   document.body.style.overflow = '';
+  var chatBubble = document.getElementById('chatBubble');
+  var lastPathPart = location.pathname.replace(/\/+$/, '').split('/').pop();
+  if (chatBubble && (!lastPathPart || lastPathPart === 'home' || lastPathPart === 'index.html' || lastPathPart === 'my-anime-list')) {
+    chatBubble.style.display = 'flex';
+  }
 }
 
 function filterWaifus(val) {
@@ -422,6 +436,7 @@ function showToast(title, msg, type) {
 }
 
 function hideAllSections() {
+  document.body.classList.remove('ag-playing');
   var ids = ['scrollProgress', 'topFiveDropdown', 'analysisContainer', 'topSecretsContainer', 'hotTakesContainer', 'chatBubble', 'grid', 'animeQuestContainer', 'nowStrip', 'gamesHubContainer'];
   ids.forEach(function(id) {
     var el = document.getElementById(id);
@@ -530,8 +545,10 @@ function showAllAwardWinners() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function goHome() {
-  history.pushState(null, '', 'home');
+function goHome(fromHistory) {
+  const homePath = getAppRoute('home');
+  if (!fromHistory && location.pathname !== homePath) history.pushState(null, '', homePath);
+  document.body.classList.remove('ag-playing');
   closeWaifus();
   closeFloatingOverlays();
 
@@ -613,7 +630,7 @@ window.addEventListener('popstate', function () {
     else if (!tlWantOpen && tlIsOpen) window.TierList.close();
   }
   if (location.pathname.endsWith('/home')) {
-    goHome(); return;
+    goHome(true); return;
   }
   var ht = document.getElementById('hotTakesContainer');
   var ac = document.getElementById('analysisContainer');
@@ -628,7 +645,7 @@ window.addEventListener('popstate', function () {
                  location.pathname.endsWith('/analysis') ||
                  location.pathname.endsWith('/top-secrets') ||
                  location.pathname.endsWith('/aoy');
-    if (!onPath) location.reload();
+    if (!onPath) goHome();
   }
 });
 
@@ -749,12 +766,6 @@ window.addEventListener('popstate', function () {
     };
   }
 
-  // Refresh page when Top Secrets heading is clicked
-  document.addEventListener('click', function(e) {
-    const heading = e.target.closest('.body-top-secrets .analysis-heading');
-    if (heading) location.reload();
-  });
-
   // Copy site name from copy buttons
   document.addEventListener('click', function(e) {
     const btn = e.target.closest('.copy-btn');
@@ -790,11 +801,14 @@ window.addEventListener('popstate', function () {
     };
   }
 
-  // Click topbar (outside menu/search buttons) goes home
-  const topbar = document.querySelector('.topbar');
-  if (topbar) {
-    topbar.addEventListener('click', function(e) {
-      if (e.target.closest('.menu-btn') || e.target.closest('#topSearchBtn')) return;
+  const topbarHome = document.getElementById('topbarHome');
+  if (topbarHome) {
+    topbarHome.addEventListener('click', function () {
+      goHome();
+    });
+    topbarHome.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
       goHome();
     });
   }
@@ -6391,6 +6405,7 @@ document.addEventListener('click', function(e) {
 
   function startTour() {
     if (!tooltip) initTour();
+    if (location.pathname.indexOf('/home') === -1 && typeof goHome === 'function') goHome();
     var wasActive = tourActive;
     tourActive = true;
     /* the visitor's choice from last time: the guide walks by himself.
@@ -6481,7 +6496,7 @@ document.addEventListener('click', function(e) {
       {
         element: '#gamesHubLink',
         guide: 'Raphtalia',
-        popover: { title: '🎮 Anime Web Games', description: 'Eight anime games built from this very list - guess the card from clues, name the shadowed character, read the emojis, and climb the leaderboards!', side: 'right' }
+        popover: { title: '🎮 Anime Web Games', description: 'Play a collection of anime games built from this list - guess titles, read clues, challenge friends and climb the leaderboards!', side: 'right' }
       },
       {
         element: '#animeQuestBtn',
@@ -6497,11 +6512,6 @@ document.addEventListener('click', function(e) {
         element: 'nav.side-nav a[onclick*="openWaifus"]',
         guide: 'Momo Ayase',
         popover: { title: '\uD83D\uDC95 Find Your Waifus', description: 'A gallery of beloved anime characters with flip cards. Search by name or series!', side: 'right' }
-      },
-      {
-        element: '#tierNavBtn',
-        guide: 'Momo Ayase',
-        popover: { title: '🅢 Tier List Maker', description: 'Rank every anime into S/A/B/C/D tiers. Drag titles, rename tiers, auto-rank by rating, and export a shareable PNG.', side: 'right' }
       },
       {
         element: '#tierNavBtn',
@@ -7723,7 +7733,10 @@ document.addEventListener('click', function(e) {
 
     var bar = document.createElement('div');
     bar.id = 'htAvatarBar';
-    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:-2px 0 0;max-height:74px;overflow-y:auto;padding:2px;overscroll-behavior:contain;';
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:-2px 0 0;padding:2px;';
+    var visibleLimit = 12;
+    var choiceCount = 0;
+    var extraButtons = [];
 
     var lab = document.createElement('span');
     lab.textContent = 'AVATAR';
@@ -7741,6 +7754,11 @@ document.addEventListener('click', function(e) {
         'border:1px solid ' + (border || 'rgba(199,125,255,0.45)') + ';background:' + bg + ';' +
         'transition:transform .15s, box-shadow .15s;';
       b.innerHTML = html;
+      choiceCount++;
+      if (choiceCount > visibleLimit) {
+        b.hidden = true;
+        extraButtons.push(b);
+      }
       b.addEventListener('click', function() {
         htPickedAvatar = value;
         try { localStorage.setItem(HT_AVATAR_KEY, value); } catch (e) {}
@@ -7762,6 +7780,24 @@ document.addEventListener('click', function(e) {
       var p = AVATAR_PRESETS[id];
       addBtn('preset:' + id, p.label, p.bg, p.border, p.svg.replace('<svg', '<svg width="100%" height="100%"'));
     });
+
+    if (extraButtons.length) {
+      var more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'ht-avatar-more';
+      more.textContent = '\u2026';
+      more.setAttribute('aria-label', 'Show more avatars');
+      more.setAttribute('aria-expanded', 'false');
+      more.style.cssText = 'width:27px;height:27px;border-radius:50%;padding:0;cursor:pointer;border:1px solid rgba(199,125,255,.55);background:rgba(0,0,0,.4);color:#e4c4ff;font-size:17px;line-height:1;';
+      more.addEventListener('click', function () {
+        var expanded = more.getAttribute('aria-expanded') !== 'true';
+        extraButtons.forEach(function (button) { button.hidden = !expanded; });
+        more.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        more.setAttribute('aria-label', expanded ? 'Show fewer avatars' : 'Show more avatars');
+        more.textContent = expanded ? '\u2212' : '\u2026';
+      });
+      bar.appendChild(more);
+    }
 
     form.insertBefore(bar, form.children[1] || null);
     htPaintPicker();
@@ -8409,23 +8445,29 @@ document.addEventListener('click', function(e) {
   //    rAF-throttled: a raw mousemove fires dozens of times a second and each
   //    pass writes a fresh radial-gradient — the single biggest source of
   //    jank on weak devices. We now read the last position once per frame.
-  var _glowX = -1, _glowY = -1, _glowQueued = false;
-  document.addEventListener('mousemove', function(e) {
+  var _glowX = -1, _glowY = -1, _glowCard = null, _glowQueued = false;
+  function updateCardGlow(e) {
     if (document.body.classList.contains('perf-no-glow')) return;
     _glowX = e.clientX; _glowY = e.clientY;
+    var target = document.elementFromPoint(_glowX, _glowY);
+    _glowCard = target && target.closest ? target.closest('#grid .card') : null;
+    if (!_glowCard) return;
     if (_glowQueued) return;
     _glowQueued = true;
     requestAnimationFrame(function() {
       _glowQueued = false;
-      var cards = document.querySelectorAll('#grid .card:hover .card-glow');
-      cards.forEach(function(glow) {
-        var rect = glow.parentElement.getBoundingClientRect();
-        var x = ((_glowX - rect.left) / rect.width) * 100;
-        var y = ((_glowY - rect.top) / rect.height) * 100;
-        glow.style.background = 'radial-gradient(circle at ' + x.toFixed(1) + '% ' + y.toFixed(1) + '%, rgba(0,229,255,0.15), transparent 70%)';
-      });
+      if (!_glowCard || !_glowCard.isConnected) return;
+      var glow = _glowCard.querySelector('.card-glow');
+      if (!glow) return;
+      var rect = _glowCard.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var x = Math.max(0, Math.min(100, ((_glowX - rect.left) / rect.width) * 100));
+      var y = Math.max(0, Math.min(100, ((_glowY - rect.top) / rect.height) * 100));
+      glow.style.background = 'radial-gradient(circle at ' + x.toFixed(1) + '% ' + y.toFixed(1) + '%, rgba(0,229,255,0.15), transparent 70%)';
     });
-  }, { passive: true });
+  }
+  document.addEventListener('pointermove', updateCardGlow, { passive: true });
+  document.addEventListener('pointerdown', updateCardGlow, { passive: true });
 
   // 5. Random card tilt
   function randomizeCardTilt() {
@@ -10682,23 +10724,31 @@ function startQuest() {
     msgFail('Not enough ' + _questDifficulty + ' questions. Select more anime or change difficulty.');
     return;
   }
+  function chooseQuestQuestions(source, count) {
+    var pending = source.slice();
+    var chosen = [];
+    while (pending.length && chosen.length < count) {
+      var question = typeof window.pickRecentAnimeQuestion === 'function'
+        ? window.pickRecentAnimeQuestion(pending, function (item) { return item.anime + ' ' + item.question; })
+        : pending[Math.floor(Math.random() * pending.length)];
+      chosen.push(question);
+      pending.splice(pending.indexOf(question), 1);
+    }
+    return chosen;
+  }
   var numericalPool = pool.filter(function(q) { return typeof q.options === 'undefined'; });
   var regularPool = pool.filter(function(q) { return typeof q.options !== 'undefined'; });
   if (numericalPool.length > 0) {
-    shuffleArray(numericalPool);
-    shuffleArray(regularPool);
     var regCount = Math.min(9, regularPool.length);
-    _questQuestions = regularPool.slice(0, regCount);
+    _questQuestions = chooseQuestQuestions(regularPool, regCount);
     var insertAt = Math.min(5 + Math.floor(Math.random() * Math.min(4, _questQuestions.length - 5)), _questQuestions.length);
-    _questQuestions.splice(insertAt, 0, numericalPool[0]);
+    _questQuestions.splice(insertAt, 0, chooseQuestQuestions(numericalPool, 1)[0]);
     if (_questQuestions.length < 10) {
       var remainder = pool.filter(function(q) { return _questQuestions.indexOf(q) === -1; });
-      shuffleArray(remainder);
-      _questQuestions = _questQuestions.concat(remainder.slice(0, 10 - _questQuestions.length));
+      _questQuestions = _questQuestions.concat(chooseQuestQuestions(remainder, 10 - _questQuestions.length));
     }
   } else {
-    shuffleArray(pool);
-    _questQuestions = pool.slice(0, 10);
+    _questQuestions = chooseQuestQuestions(pool, 10);
   }
   shuffleArray(_questQuestions);
   _questIndex = 0;
@@ -11183,8 +11233,10 @@ function renderAccountUI() {
   var popMail = document.getElementById('accountPopMail');
   var popAv = document.getElementById('accountPopAv');
   var popUid = document.getElementById('accountPopUid');
+  var playerSettingsBtn = document.getElementById('playerSettingsBtn');
 
   if (AUTH_USER) {
+    if (playerSettingsBtn) playerSettingsBtn.hidden = false;
     btn.setAttribute('title', 'Signed in as ' + (AUTH_USER.first || AUTH_USER.email) + ' — click for options');
     paintAccountAvatar(av);            // their CURRENT avatar first…
     if (gIc) gIc.hidden = true;
@@ -11423,6 +11475,7 @@ function authTakeoverRedirect(client) {
 function initGoogleAuth() {
   var btn = document.getElementById('accountBtn');
   var popBtn = document.getElementById('accountPopBtn');
+  var playerSettingsBtn = document.getElementById('playerSettingsBtn');
 
   if (btn) btn.addEventListener('click', function(e) {
     e.preventDefault();
@@ -11434,6 +11487,11 @@ function initGoogleAuth() {
     e.preventDefault();
     toggleAccountPop(false);
     signOutOfGoogle();
+  });
+  if (playerSettingsBtn) playerSettingsBtn.addEventListener('click', function () {
+    if (window.AnimeGames && typeof window.AnimeGames.openProfileSettings === 'function') {
+      window.AnimeGames.openProfileSettings();
+    }
   });
 
   // click anywhere else closes the account menu and the Google sign-in popover

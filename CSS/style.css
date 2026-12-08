@@ -1557,6 +1557,9 @@ body.duel-mode-active .now-strip { display: none !important; }
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Top-of-back label for special cards */
@@ -1637,13 +1640,16 @@ body.perf-no-blink .back-special-label::before { display: none !important; }
 
 .back-title {
   font-family: 'Cinzel Decorative', cursive;
-  font-size: 13px;
+  font-size: clamp(11px, 2.8vw, 13px);
   font-weight: 700;
   color: #ffb300;
   text-shadow: 0 0 15px rgba(255, 179, 0, 0.6),
                0 0 30px rgba(255, 107, 157, 0.3);
   line-height: 1.4;
-  letter-spacing: 1px;
+  letter-spacing: clamp(.1px, .3vw, 1px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .back-season {
@@ -1651,7 +1657,10 @@ body.perf-no-blink .back-special-label::before { display: none !important; }
   font-size: 13px;
   font-weight: 600;
   color: #ffb7c5;
-  letter-spacing: 1.5px;
+  letter-spacing: .5px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
   text-shadow: 0 0 10px rgba(255, 183, 197, 0.4);
 }
 
@@ -1660,7 +1669,10 @@ body.perf-no-blink .back-special-label::before { display: none !important; }
   font-size: 11px;
   font-weight: 600;
   color: #a78bfa;
-  letter-spacing: 2px;
+  letter-spacing: .5px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
   padding: 5px 12px;
   border: 1px solid rgba(167, 139, 250, 0.3);
   border-radius: 20px;
@@ -3161,13 +3173,17 @@ body.hub-hidden .card.card-live { animation-play-state: paused !important; }
   font-weight:700;
   margin-bottom:12px;
   text-shadow:0 0 20px rgba(255,100,200,.2);
+  max-width:100%;
+  overflow-wrap:anywhere;
 }
 
 .waifu-back p{
   color:#a0aec0;
   font-size:.9rem;
   line-height:1.5;
-  max-width:180px;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  margin:0;
 }
 
 .waifu-back::before{
@@ -6314,8 +6330,8 @@ body.perf-no-glow .poster-wrap img { transition: none !important; }
 @media (max-width: 500px) {
   .body-anime-quest { padding: 12px; }
   #questAnimeList { grid-template-columns:repeat(auto-fill,minmax(110px,1fr)) !important; gap:6px; }
-  #questResultsPhase { overflow-x: auto; }
-  .qc-frame { width: 380px; height: 480px; }
+  #questResultsPhase { overflow: visible; }
+  .qc-frame { width: min(380px, calc(100vw - 32px)); height: auto; aspect-ratio: 380 / 480; }
   .qd-pill { padding: 5px 10px; font-size: 11px; gap: 4px; }
   .qd-pill .qd-dot { width: 6px; height: 6px; }
   .qd-pill .qd-label { font-size: 11px; }
@@ -6332,6 +6348,21 @@ body.perf-no-glow .poster-wrap img { transition: none !important; }
   margin-left: auto;
 }
 .account-area { position: relative; display: flex; align-items: center; }
+.player-settings-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(0,242,254,.35);
+  border-radius: 50%;
+  background: rgba(0,242,254,.08);
+  color: #b7f7ff;
+  cursor: pointer;
+}
+.player-settings-btn[hidden] { display: none; }
+.player-settings-btn:hover { border-color: #00f2fe; background: rgba(0,242,254,.18); }
 
 .account-btn {
   display: flex;
@@ -8663,7 +8694,7 @@ body.duel-mode-active #nowStrip { display: none !important; }
   overflow: hidden;
 }
 #gamesHubLink::after {
-  content: '14 GAMES';
+  content: attr(data-game-count) ' GAMES';
   position: absolute;
   right: 12px; bottom: 6px;
   font-size: 8px; letter-spacing: 2px;
@@ -8884,3 +8915,105 @@ body.duel-mode-active #nowStrip { display: none !important; }
 .sm-color:hover { transform: scale(1.15); }
 .sm-toggle { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255,107,157,.4); background: rgba(255,77,125,.15); color: #ffd6e8; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: .72rem; cursor: pointer; }
 .sm-toggle:hover { background: rgba(255,77,125,.3); }
+/* Compact route footer and single-scroll page layouts */
+.compact-page-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  margin: 18px auto 0;
+  padding: 10px 12px 14px;
+  box-sizing: border-box;
+  color: rgba(255,255,255,.52);
+  font: 600 11px/1.35 'Exo 2', sans-serif;
+  letter-spacing: .35px;
+  text-align: center;
+}
+.compact-page-footer a {
+  color: rgba(255,255,255,.64);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.compact-page-footer a:hover { color: #ffd7ea; }
+.compact-page-footer--grid { grid-column: 1 / -1; }
+
+/* Wish List is a normal page section, not a blocking window. */
+.wl-overlay {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  padding: 18px max(12px, calc((100vw - 1200px) / 2));
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.wl-panel {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  border-radius: 16px;
+  box-shadow: none;
+  animation: none;
+}
+.wl-chrome { cursor: default; }
+.wl-lights { display: none; }
+.wl-chrome-title { text-align: left; }
+.wl-x { width: auto; min-width: 76px; padding: 0 10px; white-space: nowrap; }
+.wl-shell { flex: initial; min-height: 0; }
+.wl-main { min-width: 0; }
+.wl-body {
+  flex: initial;
+  min-height: 0;
+  overflow: visible;
+  padding-bottom: 18px;
+}
+.wl-body::-webkit-scrollbar { display: none; }
+
+@media (max-width: 860px) {
+  .wl-panel { height: auto; max-height: none; }
+}
+@media (max-width: 600px) {
+  .wl-overlay { padding: 12px 10px; }
+  .wl-panel {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.12);
+  }
+  .wl-chrome { padding: 9px 10px; }
+  .wl-chrome-title { font-size: 8.5px; letter-spacing: 1.2px; }
+  .wl-shell { min-height: 0; }
+}
+
+@media (max-width: 767px) {
+  .waifu-overlay { padding: 14px 12px 24px; }
+  .waifu-overlay-header {
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 14px 48px 14px 10px;
+  }
+  .waifu-search { width: min(100%, 220px); min-width: 0; }
+  .waifu-grid {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .waifu-card { min-width: 0; height: clamp(230px, 68vw, 290px); }
+  .waifu-info { padding: 10px 8px; }
+  .waifu-info h3 {
+    font-size: clamp(.72rem, 3.8vw, .95rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .waifu-back { padding: 14px 10px; }
+  .waifu-back h3 { font-size: clamp(.82rem, 4vw, 1rem); line-height: 1.25; }
+  .waifu-back p { font-size: clamp(.72rem, 3.4vw, .86rem); line-height: 1.35; }
+}
+
+body.ag-playing #gamesHubContainer > .analysis-heading,
+body.ag-playing #compactPageFooter,
+body.ag-playing .site-footer { display: none !important; }

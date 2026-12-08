@@ -635,7 +635,7 @@
     }).join('');
   }
 
-  function openPanel() {
+  function openPanel(fromHistory) {
     var ov = $('wlOverlay');
     if (!ov) return;
     /* Always land on MY LIST. The session read is async, so on the very
@@ -644,18 +644,28 @@
     WL.view = 'me';
     resetDrag();
     syncTabs();
+    if (typeof window.hideAllSections === 'function') window.hideAllSections();
+    var title = document.querySelector('.header h1');
+    if (title) title.style.display = 'none';
     ov.hidden = false;
-    document.body.classList.add('wl-open');
+    document.body.classList.add('wl-page-open');
+    if (!fromHistory && !location.pathname.replace(/\/+$/, '').endsWith('/wishlist')) {
+      var wishlistPath = typeof window.getAppRoute === 'function'
+        ? window.getAppRoute('wishlist')
+        : 'wishlist';
+      history.pushState(null, '', wishlistPath);
+    }
     paintPanel();
     loadAll().then(function () { syncTabs(); paintPanel(); });
   }
 
-  function closePanel() {
+  function closePanel(fromHistory) {
     var ov = $('wlOverlay');
     if (ov) ov.hidden = true;
-    document.body.classList.remove('wl-open');
+    document.body.classList.remove('wl-page-open');
     resetDrag();
     closeChooser();
+    if (!fromHistory && typeof window.goHome === 'function') window.goHome();
   }
 
   function jumpToCard(num) {
@@ -677,6 +687,7 @@
   /* ── wire the wish list UI ──────────────────────────────────────── */
   function wireWishlist() {
     var btn = $('wishlistBtn');
+    var ov = $('wlOverlay');
     if (btn) btn.addEventListener('click', function (e) {
       e.preventDefault();
       /* the sidebar must not stay open behind the panel */
@@ -686,17 +697,7 @@
     });
 
     var close = $('wlClose');
-    if (close) close.addEventListener('click', closePanel);
-
-    var max = $('wlMax');
-    if (max) max.addEventListener('click', toggleMax);
-
-    wireChrome();
-
-    var ov = $('wlOverlay');
-    if (ov) ov.addEventListener('click', function (e) {
-      if (e.target === ov) closePanel();
-    });
+    if (close) close.addEventListener('click', function () { closePanel(); });
 
     var tabs = $('wlTabs');
     if (tabs) tabs.addEventListener('click', function (e) {
@@ -716,6 +717,7 @@
           removeRow(rm.closest('.wl-item').dataset.num);
           return;
         }
+
         if (e.target.closest('.wl-move')) return;
         var item = e.target.closest('.wl-item');
         if (item) jumpToCard(item.dataset.num);
@@ -758,6 +760,17 @@
       }).observe(grid, { childList: true, subtree: true });
     }
   }
+
+  window.addEventListener('popstate', function () {
+    var ov = $('wlOverlay');
+    if (!ov) return;
+    if (location.pathname.replace(/\/+$/, '').endsWith('/wishlist')) {
+      openPanel(true);
+    } else if (!ov.hidden) {
+      closePanel(true);
+      if (typeof window.goHome === 'function') window.goHome(true);
+    }
+  });
 
   /* ══════════════════════════════════════════════════════════════════
      📢 FIRST-WATCH NOTICE
@@ -858,6 +871,7 @@
     wireNotice();
     wireWatchNotice();
     injectHearts();
+    if (location.pathname.replace(/\/+$/, '').endsWith('/wishlist')) openPanel(true);
     // v) the cloud round-trip can wait — the local cache already painted
     // every heart. Opening the window still syncs instantly.
     setTimeout(function () { if (!WL.loadedAt) loadAll(); }, 20000);

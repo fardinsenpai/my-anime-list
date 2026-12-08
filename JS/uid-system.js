@@ -33,16 +33,19 @@
     if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
     return h;
   }
-  function isTaken(uid) {
+  function isTaken(uid, currentUid) {
     uid = String(uid || '').trim();
     if (!/^\d{4}$/.test(uid)) return Promise.resolve(true);
+    if (uid === String(currentUid || '')) return Promise.resolve(false);
     if (localTaken(uid)) return Promise.resolve(true);
     return fetch(SUPABASE_URL + '/rest/v1/' + TABLE + '?select=uid&uid=eq.' + encodeURIComponent(uid), {
       method: 'GET', headers: headers()
     }).then(function (r) {
-      if (!r.ok) return false;                 /* table not created yet - local only */
-      return r.json().then(function (rows) { return !!(rows && rows.length); }).catch(function () { return false; });
-    }).catch(function () { return false; });
+      if (!r.ok) throw new Error('Could not verify UID availability. Please try again.');
+      return r.json().then(function (rows) {
+        return !!(rows && rows.some(function (row) { return String(row.uid).trim() !== String(currentUid || ''); }));
+      });
+    });
   }
   function random4() { return String(1000 + Math.floor(Math.random() * 9000)); }
   function unique() {
@@ -70,17 +73,41 @@
         pin: uid,
         created_at: new Date().toISOString()
       };
-      return fetch(SUPABASE_URL + '/rest/v1/' + TABLE + '?on_conflict=uid', {
+      if (data.auth_user_id) row.auth_user_id = String(data.auth_user_id);
+      return fetch(SUPABASE_URL + '/rest/v1/' + TABLE, {
         method: 'POST',
-        headers: headers({ Prefer: 'resolution=ignore-duplicates,return=minimal' }),
+        headers: headers({ Prefer: 'return=minimal' }),
         body: JSON.stringify(row)
       }).then(function (r) {
+        if (!r.ok) return r.text().then(function (text) {
+          return { ok: false, error: /duplicate|unique/i.test(text) ? 'That UID is already taken. Try another.' : 'Could not save this UID.' };
+        });
         localSave(uid, row);
-        return { ok: true, uid: uid, cloud: r.ok, row: row };
-      }).catch(function () {
-        localSave(uid, row);
-        return { ok: true, uid: uid, cloud: false, row: row };
+        return { ok: true, uid: uid, cloud: true, row: row };
       });
+    });
+  }
+  function updateProfile(data) {
+    data = data || {};
+    var uid = String(data.uid || '').trim();
+    var name = String(data.name || '').trim().slice(0, 40);
+    var avatar = String(data.avatar || '').slice(0, 500);
+    if (!/^\d{4}$/.test(uid)) return Promise.reject(new Error('UID must be exactly 4 digits.'));
+    if (!name) return Promise.reject(new Error('Enter a player name.'));
+    var client = typeof window.authClient === 'function' ? window.authClient() : null;
+    if (!client) return Promise.reject(new Error('Sign in before updating your player profile.'));
+    return client.auth.getSession().then(function (result) {
+      if (result.error) throw result.error;
+      if (!result.data || !result.data.session) throw new Error('Sign in before updating your player profile.');
+      return client.rpc('update_game_uid_profile', {
+        p_uid: uid,
+        p_name: name,
+        p_avatar: avatar
+      });
+    }).then(function (result) {
+      if (result.error) throw result.error;
+      localSave(uid, { uid: uid, name: name, avatar: avatar });
+      return { uid: uid, name: name, avatar: avatar };
     });
   }
   function lookupByContact(contact) {
@@ -180,11 +207,23 @@
           if (taken) { err.textContent = 'That UID is already taken. Try another.'; return; }
           err.textContent = '';
           finish(v);
+        }).catch(function (error) {
+          err.textContent = error.message || 'Could not verify UID availability.';
         });
       };
       ov.node.querySelector('#agUidCustomInput').addEventListener('keydown', function (e) {
         if (e.key === 'Enter') ov.node.querySelector('#agUidGet').click();
       });
+    }).catch(function (error) {
+      var ov = overlay('ag-uid-first',
+        '<div class="ag-uid-title">PLAYER ID UNAVAILABLE</div>' +
+        '<p class="ag-uid-msg">' + esc(error.message || 'Could not verify UID availability.') + '</p>' +
+        '<div class="ag-uid-actions"><button type="button" class="ag-uid-btn ag-uid-btn--go" id="agUidRetry">Try again</button></div>'
+      );
+      ov.node.querySelector('#agUidRetry').onclick = function () {
+        ov.close();
+        showUid(player, done);
+      };
     });
   }
 
@@ -262,6 +301,8 @@
         ov.node.querySelector('#agFriendStart').textContent = 'Start with ' + name;
         ov.node.dataset.p2 = JSON.stringify({ uid: res.uid, name: name, avatar: chosenAvatar, contact: contact, created: true });
         ov.node.querySelector('#agFriendError').textContent = 'UID ' + res.uid + ' created and saved.';
+      }).catch(function (error) {
+        err.textContent = error.message || 'Could not save this UID.';
       });
     };
     ov.node.querySelector('#agFriendStart').onclick = function () {
@@ -287,6 +328,8 @@
           name: reg.name || ('Player ' + v),
           avatar: reg.avatar || ''
         });
+      }).catch(function (error) {
+        err.textContent = error.message || 'Could not verify this UID.';
       });
     };
     ov.node.querySelector('#agFriendCancel').onclick = ov.close;
@@ -297,6 +340,7 @@
     isTaken: isTaken,
     unique: unique,
     register: register,
+    updateProfile: updateProfile,
     lookupByContact: lookupByContact,
     show: showUid,
     friendsModal: friendsModal

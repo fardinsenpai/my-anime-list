@@ -7,6 +7,7 @@
   'use strict';
 
   var TABLE = 'game_rooms';
+  var HOST_PREFS_KEY = 'ag_room_host_settings_v1';
   var client = null, channel = null;
   var roomId = null, myUid = '', myName = '', myRole = 'spectator';
   var roomSettings = { reactions_enabled: true };
@@ -74,7 +75,7 @@
 
   /* ---------- REST (small payloads only) ---------- */
   function fetchRoom(id) {
-    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,host_wins,guest_wins,password_required,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,created_at,updated_at';
+    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,room_name,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,host_wins,guest_wins,password_required,approval_required,spectators_enabled,spectator_limit,reactions_enabled,chat_paused,inactivity_minutes,created_at,updated_at';
     return apiFetch(TABLE + '?select=' + columns + '&id=eq.' + encodeURIComponent(id), { headers: h() })
       .then(function (r) {
         if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load this room.'); });
@@ -84,7 +85,7 @@
   }
   function listRooms() {
     var cut = new Date(Date.now() - 10 * 60000).toISOString();
-    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,host_wins,guest_wins,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,updated_at';
+    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,room_name,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,host_wins,guest_wins,password_required,approval_required,spectators_enabled,spectator_limit,reactions_enabled,chat_paused,inactivity_minutes,updated_at';
     return apiFetch(TABLE + '?select=' + columns + '&privacy=eq.Public&status=neq.closed&updated_at=gte.' + encodeURIComponent(cut) + '&order=updated_at.desc&limit=30', { headers: h() })
       .then(function (r) {
         if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load public rooms.'); });
@@ -96,10 +97,12 @@
       var body = {
         id: row.id, privacy: row.privacy || 'Public', host_uid: row.host_uid || '',
         host_name: row.host_name || '', host_avatar: row.host_avatar || '',
+        room_name: row.room_name || row.host_name || 'Anime Room',
         game_key: row.game_key || '', game_keys: row.game_keys || [row.game_key],
         room_mode: row.room_mode || 'single', series_size: row.series_size || 3,
         host_auth_id: authId, password_hash: row.password_hash || null,
         password_salt: row.password_salt || null, password_required: !!row.password_hash,
+        approval_required: !!row.approval_required,
         spectators_enabled: row.spectators_enabled !== false,
         spectator_limit: row.spectator_limit == null ? 10 : Number(row.spectator_limit),
         reactions_enabled: row.reactions_enabled !== false,
@@ -138,11 +141,14 @@
       id: r.id, privacy: r.privacy, status: r.status, game_key: r.game_key,
       game_keys: r.game_keys || [r.game_key], room_mode: r.room_mode || 'single',
       series_size: r.series_size || 3, host_uid: r.host_uid, host_name: r.host_name,
-      host_avatar: r.host_avatar, guest_uid: r.guest_uid, guest_name: r.guest_name,
+      host_avatar: r.host_avatar, room_name: r.room_name || r.host_name,
+      guest_uid: r.guest_uid, guest_name: r.guest_name,
       guest_avatar: r.guest_avatar, host_ready: !!r.host_ready, guest_ready: !!r.guest_ready,
       host_wins: Number(r.host_wins) || 0, guest_wins: Number(r.guest_wins) || 0,
+      password_required: !!r.password_required, approval_required: !!r.approval_required,
       spectators_enabled: r.spectators_enabled !== false, spectator_limit: r.spectator_limit == null ? 10 : Number(r.spectator_limit),
-      reactions_enabled: r.reactions_enabled !== false, inactivity_minutes: r.inactivity_minutes || 8,
+      reactions_enabled: r.reactions_enabled !== false, chat_paused: !!r.chat_paused,
+      inactivity_minutes: r.inactivity_minutes || 8,
       updated_at: r.updated_at
     };
   }
@@ -292,6 +298,9 @@
             (state[key] || []).forEach(function (entry) {
               var person = {
                 key: key, role: entry.role || 'spectator',
+                authId: String(entry.authId || ''),
+                uid: String(entry.uid || key),
+                avatar: String(entry.avatar || ''),
                 name: String(entry.name || (entry.role === 'spectator' ? 'Watcher' : 'Player')).slice(0, 40),
                 joinedAt: Number(entry.joinedAt) || 0
               };
@@ -311,8 +320,10 @@
           banner('', false);
           nextChannel.track({
             role: options.spectator ? 'spectator' : (options.role || myRole),
-            uid: myUid || presenceKey,
+            uid: options.uid || myUid || presenceKey,
+            authId: options.authId || '',
             name: options.name || myName || 'Player',
+            avatar: options.avatar || '',
             joinedAt: Date.now()
           }).catch(function () { banner('Room presence unavailable.', true); });
           if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
@@ -353,12 +364,26 @@
   function trackLobby(id, handle, p) {
     subscribe(id, function (ev) { handle.update(ev); }, {
       role: myRole,
+      uid: p && p.uid || myUid,
+      authId: p && p.id || '',
+      avatar: p && p.avatar || '',
       name: p && p.name || myName,
       onPresence: function (count, overLimit, people) {
         if (handle.setPresence) handle.setPresence(people || []);
       }
     });
     pollRoom(function (ev) { handle.update(ev); });
+  }
+  function changePresenceRole(role, p) {
+    myRole = role;
+    if (!channel || !p) return;
+    channel.track({
+      role: role, uid: p.uid || myUid, authId: p.id || '',
+      name: p.name || myName, avatar: p.avatar || '', joinedAt: Date.now()
+    }).catch(function (error) {
+      console.error('Room role update failed:', error);
+      banner('Could not update your room role.', true);
+    });
   }
 
   /* ---------- modal shell ---------- */
@@ -396,7 +421,7 @@
           requireRoomAuth(function () { done(p); });
           return;
         }
-        ovToast('Confirm your player name and 4-digit UID first.');
+        ovToast('A 4-digit Player UID is required for online rooms. Set one in Player Settings first.');
       });
       return;
     }
@@ -405,14 +430,23 @@
     else ovToast('Player setup is unavailable. Reload the games page and try again.');
   }
   function av(p) {
-    if (p && p.avatar) return '<img class="ag-room-ava" src="' + esc(p.avatar) + '" alt="">';
+    if (p && String(p.avatar || '').indexOf('preset:') === 0) {
+      var presetList = {};
+      try { presetList = typeof AVATAR_PRESETS !== 'undefined' ? AVATAR_PRESETS : (window.AVATAR_PRESETS || {}); } catch (e) {}
+      var preset = presetList[String(p.avatar).slice(7)];
+      if (preset && preset.svg) {
+        return '<span class="ag-room-ava ag-room-ava--preset" style="background:' +
+          esc(preset.bg || '#222') + '">' + preset.svg + '</span>';
+      }
+    } else if (p && p.avatar) return '<img class="ag-room-ava" src="' + esc(p.avatar) + '" alt="">';
     return '<span class="ag-room-ava ag-room-ava--none">' + esc(((p && p.name) || '?').charAt(0).toUpperCase()) + '</span>';
   }
 
   /* ---------- online entry modal ---------- */
-  function openOnline() {
+  function openOnline(lanMode) {
     var ov = overlay('ag-room-online',
-      '<div class="ag-room-title">PLAY ONLINE</div>' +
+      '<div class="ag-room-title">' + (lanMode ? 'PLAY IN LAN WIFI' : 'PLAY ONLINE') + '</div>' +
+      (lanMode ? '<p class="ag-room-note">Use Make a Room on the host, then Join in a Room on the other device. Both devices must share Wi-Fi and have Internet access for the room service.</p>' : '') +
       '<div class="ag-room-options">' +
         '<button class="ag-room-opt" id="agRoomMake"><b>Make a Room</b><span>Host a private or public game</span></button>' +
         '<button class="ag-room-opt" id="agRoomJoin"><b>Join in a Room</b><span>Enter a 4-digit Room ID</span></button>' +
@@ -427,33 +461,98 @@
   /* ---------- host lobby ---------- */
   function makeRoom() {
     requirePlayer(function (p) {
-      var id = String(p.uid);
-      cleanupIfDue().catch(function (error) { console.error('Room cleanup failed:', error); }).then(function () {
-        return fetchRoom(id);
-      }).then(function (existing) {
-        if (existing && existing.status !== 'closed' && !isStale(existing)) {
-          ovToast('You already have an active room with this ID.');
-          return;
-        }
-        createRoom(id, p);
-      }).catch(function (error) {
-        ovToast('Could not check room availability. Please try again.');
-        console.error('Room availability check failed:', error);
-      });
+      showCreateRoom(p);
     });
   }
-  function createRoom(id, p) {
+  function lanRoom() { openOnline(true); }
+  function readHostPrefs() {
+    try { return JSON.parse(localStorage.getItem(HOST_PREFS_KEY) || '{}') || {}; }
+    catch (error) { console.error('Saved room settings could not be read:', error); return {}; }
+  }
+  function showCreateRoom(p) {
+    var remembered = readHostPrefs();
+    var defaultRoomName = String(p.name || 'Player').slice(0, 32) + "'s Room";
+    var ov = overlay('ag-room-create',
+      '<div class="ag-room-title">CREATE A ROOM</div>' +
+      '<label class="ag-room-label">Room ID<input class="ag-room-input" id="agCreateRoomId" inputmode="numeric" maxlength="4" value="' + esc(p.uid || '') + '"></label>' +
+      '<label class="ag-room-label">Room Name<input class="ag-room-input" id="agCreateRoomName" maxlength="40" value="' + esc(remembered.room_name || defaultRoomName) + '"></label>' +
+      '<label class="ag-room-label">Room Pass (optional)<input class="ag-room-input" id="agCreateRoomPass" type="password" maxlength="64" autocomplete="new-password" placeholder="Leave blank for an open room"></label>' +
+      '<label class="ag-room-check"><input type="checkbox" id="agCreateRoomSpectators"' + (remembered.spectators_enabled === false ? '' : ' checked') + '> Allow Spectators</label>' +
+      '<label class="ag-room-check"><input type="checkbox" id="agCreateRoomApproval"' + (remembered.approval_required ? ' checked' : '') + '> Require Host approval to join</label>' +
+      '<label class="ag-room-check"><input type="checkbox" id="agCreateRoomRemember"> Remember setting <small>(password is never saved)</small></label>' +
+      '<div class="ag-room-error" id="agCreateRoomError" aria-live="polite"></div>' +
+      '<div class="ag-room-actions"><button class="ag-room-go" id="agCreateRoomSubmit">Make Room</button>' +
+        '<button class="ag-room-close" id="agCreateRoomCancel">Cancel</button></div>'
+    );
+    ov.node.querySelector('#agCreateRoomId').addEventListener('input', function () {
+      this.value = this.value.replace(/\D/g, '').slice(0, 4);
+    });
+    ov.node.querySelector('#agCreateRoomCancel').onclick = ov.close;
+    ov.node.querySelector('#agCreateRoomSubmit').onclick = function () {
+      var id = String(ov.node.querySelector('#agCreateRoomId').value || '').trim();
+      var name = String(ov.node.querySelector('#agCreateRoomName').value || '').trim().slice(0, 40);
+      var password = String(ov.node.querySelector('#agCreateRoomPass').value || '');
+      var allowSpectators = ov.node.querySelector('#agCreateRoomSpectators').checked;
+      var approvalRequired = ov.node.querySelector('#agCreateRoomApproval').checked;
+      var remember = ov.node.querySelector('#agCreateRoomRemember').checked;
+      var error = ov.node.querySelector('#agCreateRoomError');
+      if (!/^\d{4}$/.test(id)) { error.textContent = 'Room ID must be exactly 4 digits.'; return; }
+      if (!name) { error.textContent = 'Enter a Room Name.'; return; }
+      error.textContent = 'Checking Room ID…';
+      fetchRoom(id).then(function (existing) {
+        if (existing && existing.status !== 'closed' && !isStale(existing)) {
+          throw new Error('That Room ID is already in use by an active room.');
+        }
+        error.textContent = 'Creating room…';
+        var passwordWork = password ? makeSalt().then(function (salt) {
+          return hashPassword(password, salt).then(function (hash) {
+            return { password_hash: hash, password_salt: salt };
+          });
+        }) : Promise.resolve({ password_hash: null, password_salt: null });
+        return passwordWork.then(function (passwordData) {
+          return createRoom(id, p, {
+            room_name: name,
+            password_hash: passwordData.password_hash,
+            password_salt: passwordData.password_salt,
+            spectators_enabled: allowSpectators,
+            approval_required: approvalRequired
+          });
+        });
+      }).then(function () {
+        if (remember) {
+          try {
+            localStorage.setItem(HOST_PREFS_KEY, JSON.stringify({
+              room_name: name,
+              spectators_enabled: allowSpectators,
+              approval_required: approvalRequired
+            }));
+          } catch (cause) {
+            console.error('Room settings could not be remembered:', cause);
+            ovToast('Room created, but settings could not be saved on this device.');
+          }
+        }
+        ov.close();
+      }).catch(function (cause) {
+        error.textContent = cause.message || 'Could not create the room.';
+      });
+    };
+  }
+  function createRoom(id, p, options) {
+    options = options || {};
     var row = {
       id: id, privacy: 'Public', status: 'waiting',
-      host_uid: id, host_name: p.name, host_avatar: p.avatar || '',
+      host_uid: String(p.uid), host_name: p.name, host_avatar: p.avatar || '',
+      room_name: options.room_name || (p.name + "'s Room"),
       guest_uid: '', guest_name: '', guest_avatar: '',
       game_key: (games()[0] || {}).key || 'card',
       room_mode: 'single', game_keys: [(games()[0] || {}).key || 'card'], series_size: 3,
-      password_hash: null, password_salt: null, spectators_enabled: true, spectator_limit: 10,
+      password_hash: options.password_hash || null, password_salt: options.password_salt || null,
+      spectators_enabled: options.spectators_enabled !== false, spectator_limit: options.spectators_enabled === false ? 0 : 10,
+      approval_required: !!options.approval_required,
       reactions_enabled: true, inactivity_minutes: 8,
       host_ready: false, guest_ready: false, _exists: false
     };
-    myUid = id; myName = p.name; myRole = 'host';
+    myUid = String(p.uid); myName = p.name; myRole = 'host';
     saveRoom(row).then(function () {
       logActivity({
         action: 'room_created', room_id: id,
@@ -462,9 +561,11 @@
       var ov = lobby(row, p);
       trackLobby(id, ov, p);
       banner('', false);
+      return true;
     }).catch(function (error) {
       ovToast('Could not create the room. Check your connection and try again.');
       console.error('Room creation failed:', error);
+      throw error;
     });
   }
 
@@ -473,7 +574,11 @@
     var ov = overlay('ag-room-lobby', '<div id="agLobbyBody"></div>');
     var counting = false;
     var presencePeople = [], lastLobbyChat = 0;
+    var pendingRequestTimer = null, seenJoinRequests = {};
     chatLog = [];
+    ov.onClose = function () {
+      if (pendingRequestTimer) clearInterval(pendingRequestTimer);
+    };
     function options(list, sel) {
       return list.map(function (g) {
         return '<option value="' + esc(g.key) + '"' + (g.key === sel ? ' selected' : '') + '>' + esc(g.title) + '</option>';
@@ -514,6 +619,52 @@
             (keys.indexOf(g.key) !== -1 ? ' checked' : '') + '> ' + esc(g.title) + '</label>';
         }).join('') + '</div>';
     }
+    function showJoinRequest(request) {
+        var notice = overlay('ag-room-join-notice',
+          '<div class="ag-room-title">ROOM JOIN REQUEST</div>' +
+          '<div class="ag-room-request-person">' + av({ name: request.requester_name, avatar: request.requester_avatar }) +
+            '<span><b>' + esc(request.requester_name || 'Player') + '</b> Wanna join in your room' +
+            ' <small>as ' + (request.requested_role === 'spectator' ? 'Spectator' : 'Gamer') + '</small></span></div>' +
+          '<div class="ag-room-error" id="agRoomRequestActionError" aria-live="polite"></div>' +
+          '<div class="ag-room-actions"><button class="ag-room-go" id="agRoomRequestAccept">Accept</button>' +
+            '<button class="ag-room-close" id="agRoomRequestDecline">Decline</button></div>'
+        );
+        function resolve(accept) {
+          var error = notice.node.querySelector('#agRoomRequestActionError');
+          error.textContent = accept ? 'Accepting…' : 'Declining…';
+          Array.prototype.forEach.call(notice.node.querySelectorAll('button'), function (button) { button.disabled = true; });
+          resolveGameRoomEntry(request.id, accept).then(function () {
+            if (!accept) { notice.close(); return null; }
+            return fetchRoom(row.id);
+          }).then(function (updated) {
+            if (!updated) return;
+            row = Object.assign(row, updated);
+            render();
+            broadcast({ type: 'state', room: publicRoom(row) });
+            notice.close();
+          }).catch(function (cause) {
+            error.textContent = cause.message || 'Could not process this request.';
+            Array.prototype.forEach.call(notice.node.querySelectorAll('button'), function (button) { button.disabled = false; });
+          });
+        }
+        notice.node.querySelector('#agRoomRequestAccept').onclick = function () { resolve(true); };
+        notice.node.querySelector('#agRoomRequestDecline').onclick = function () { resolve(false); };
+    }
+    function checkJoinRequests() {
+        if (myRole !== 'host' || !ov.node.isConnected) return;
+        apiFetch('game_room_requests?select=id,requester_name,requester_avatar,requested_role&room_id=eq.' +
+          encodeURIComponent(row.id) + '&status=eq.pending&order=created_at.asc&limit=5', { headers: h() })
+          .then(function (response) {
+            if (!response.ok) return response.text().then(function (text) { throw new Error(text || 'Could not load join requests.'); });
+            return response.json();
+          }).then(function (requests) {
+            (requests || []).forEach(function (request) {
+              if (seenJoinRequests[request.id]) return;
+              seenJoinRequests[request.id] = true;
+              showJoinRequest(request);
+            });
+          }).catch(function (error) { console.error('Room join requests could not be loaded:', error); });
+    }
     function render() {
       var isHost = myRole === 'host';
       var second = row.guest_name
@@ -522,7 +673,7 @@
       var hostReadyLabel = row.host_ready ? 'Ready' : 'Not Ready';
       var guestReadyLabel = row.guest_ready ? 'Ready' : 'Not Ready';
       ov.node.querySelector('#agLobbyBody').innerHTML =
-        '<div class="ag-room-title">ROOM LOBBY</div>' +
+        '<div class="ag-room-title">ROOM LOBBY · ' + esc(row.room_name || row.host_name || '') + '</div>' +
         (isHost ? '<button class="ag-room-settings-btn" id="agRoomSettings">Settings</button>' : '') +
         '<div class="ag-room-id-row"><span class="ag-room-id" id="agRoomId">' + esc(row.id) + '</span>' +
           '<button class="ag-room-copy" id="agRoomCopy">Copy</button></div>' +
@@ -543,8 +694,10 @@
         '<div class="ag-room-error" id="agRoomControlErr" aria-live="polite"></div>' +
         '<div class="ag-room-count" id="agRoomCount"></div>' +
         '<div class="ag-room-chat" id="agWatchChat"></div>' +
-        '<div class="ag-room-chat-compose"><input id="agRoomChatInput" maxlength="60" placeholder="Chat with players and spectators…">' +
-          '<button class="ag-room-send" id="agRoomChatSend">Send</button></div>' +
+        (row.chat_paused ? '<div class="ag-room-chat-paused">Chat is paused by the host.</div>' : '') +
+        '<div class="ag-room-chat-compose"><input id="agRoomChatInput" maxlength="60" placeholder="Chat with players and spectators…"' +
+          (row.chat_paused && !isHost ? ' disabled' : '') + '>' +
+          '<button class="ag-room-send" id="agRoomChatSend"' + (row.chat_paused && !isHost ? ' disabled' : '') + '>Send</button></div>' +
         '<div class="ag-room-win-box"><b>Room wins</b><div>' +
           '<span>' + av({ name: row.host_name, avatar: row.host_avatar }) + esc(row.host_name || 'Host') + ' - ' + (Number(row.host_wins) || 0) + '</span>' +
           '<span>' + av({ name: row.guest_name || 'Player 2', avatar: row.guest_avatar }) + esc(row.guest_name || 'Player 2') + ' - ' + (Number(row.guest_wins) || 0) + '</span>' +
@@ -552,6 +705,7 @@
         '<div class="ag-room-actions"><button class="ag-room-close" id="agRoomExit">Exit room</button></div>';
       var settingsButton = ov.node.querySelector('#agRoomSettings');
       if (settingsButton) settingsButton.onclick = function () { showRoomSettings(row, render); };
+      bindPresenceActions();
       ov.node.querySelector('#agRoomCopy').onclick = function () {
         var button = this;
         var copied = function () {
@@ -694,13 +848,88 @@
         { role: 'host', name: row.host_name || 'Host' }
       ].concat(row.guest_name ? [{ role: 'guest', name: row.guest_name }] : []);
       return people.map(function (person) {
-        return '<span class="ag-room-person-pill">' + esc(person.name) +
-          (person.role === 'spectator' ? ' <small>spectator</small>' : '') + '</span>';
+        var ownId = me && me.id || '';
+        var isModifiable = myRole === 'host' && person.authId && person.authId !== ownId;
+        var roleLabel = person.role === 'spectator' ? 'spectator' : person.role === 'guest' ? 'gamer' : 'host';
+        var tag = isModifiable ? 'button type="button" data-room-person="' + esc(person.authId) +
+          '" class="ag-room-person-pill ag-room-person-pill--action"' : 'span class="ag-room-person-pill"';
+        return '<' + tag + '>' + esc(person.name) +
+          ' <small>' + roleLabel + '</small></' + (isModifiable ? 'button' : 'span') + '>';
       }).join('');
+    }
+    function bindPresenceActions() {
+      Array.prototype.forEach.call(ov.node.querySelectorAll('[data-room-person]'), function (button) {
+        button.onclick = function () {
+          var person = presencePeople.filter(function (entry) {
+            return entry.authId === button.getAttribute('data-room-person');
+          })[0];
+          if (person) showModerationMenu(person);
+        };
+      });
+    }
+    function showModerationMenu(person) {
+      if (myRole !== 'host' || !person.authId) return;
+      var actions = ['<button type="button" data-room-moderate="ban">Ban from room</button>'];
+      if (person.role === 'spectator') {
+        actions.push('<button type="button" data-room-moderate="move_to_gamer">Move to Gamers</button>');
+      } else if (person.role === 'guest') {
+        actions.push('<button type="button" data-room-moderate="move_to_spectator">Move to Spectators</button>');
+      }
+      actions.push('<button type="button" data-room-moderate="' + (row.chat_paused ? 'resume_chat' : 'pause_chat') +
+        '">' + (row.chat_paused ? 'Resume chat' : 'Pause chat') + '</button>');
+      var menu = overlay('ag-room-moderation',
+        '<div class="ag-room-title">HOST CONTROLS</div>' +
+        '<p class="ag-room-note">Manage ' + esc(person.name) + ' in this room.</p>' +
+        '<div class="ag-room-mod-actions">' + actions.join('') + '</div>' +
+        '<div class="ag-room-error" id="agRoomModError" aria-live="polite"></div>' +
+        '<div class="ag-room-actions"><button class="ag-room-close" id="agRoomModCancel">Close</button></div>'
+      );
+      menu.node.querySelector('#agRoomModCancel').onclick = menu.close;
+      Array.prototype.forEach.call(menu.node.querySelectorAll('[data-room-moderate]'), function (button) {
+        button.onclick = function () {
+          var action = button.getAttribute('data-room-moderate');
+          var error = menu.node.querySelector('#agRoomModError');
+          error.textContent = 'Updating room…';
+          Array.prototype.forEach.call(menu.node.querySelectorAll('button'), function (item) { item.disabled = true; });
+          var broadcastBan = action === 'ban'
+            ? broadcast({ type: 'moderation', action: action, targetAuthId: person.authId })
+            : Promise.resolve();
+          broadcastBan.then(function () {
+            return apiFetch('rpc/moderate_game_room', {
+              method: 'POST', headers: h(),
+              body: JSON.stringify({
+                p_room_id: row.id,
+                p_action: action,
+                p_target_auth_id: person.authId,
+                p_target_uid: person.uid,
+                p_target_name: person.name,
+                p_target_avatar: person.avatar || ''
+              })
+            });
+          }).then(function (response) {
+            if (!response.ok) return response.text().then(function (text) { throw new Error(text || 'Could not update room moderation.'); });
+            return fetchRoom(row.id);
+          }).then(function (updated) {
+            if (!updated) throw new Error('Room state could not be loaded.');
+            row = Object.assign(row, updated);
+            render();
+            broadcast({ type: 'state', room: publicRoom(row) });
+            if (action !== 'ban') broadcast({ type: 'moderation', action: action, targetAuthId: person.authId });
+            menu.close();
+          }).catch(function (cause) {
+            error.textContent = cause.message || 'Could not update room moderation.';
+            Array.prototype.forEach.call(menu.node.querySelectorAll('button'), function (item) { item.disabled = false; });
+          });
+        };
+      });
     }
     function sendLobbyChat(text) {
       text = String(text || '').trim().slice(0, 60);
       if (!text) return;
+      if (row.chat_paused && myRole !== 'host') {
+        ov.node.querySelector('#agRoomControlErr').textContent = 'The host has paused room chat.';
+        return;
+      }
       if (Date.now() - lastLobbyChat < REACT_COOLDOWN) {
         ov.node.querySelector('#agRoomControlErr').textContent = 'Slow down — a few seconds please.';
         return;
@@ -804,16 +1033,34 @@
       }
     }
     render();
+    if (myRole === 'host') {
+      checkJoinRequests();
+      pendingRequestTimer = setInterval(checkJoinRequests, 3000);
+    }
     return {
       update: function (ev) {
         if (ev.type === 'countdown') { showCountdown(ev.value || ''); return; }
         if (ev.type === 'countdown_stop') { stopCountdown(); return; }
         if (ev.type === 'chat') { showChat(ev, ov.node); return; }
+        if (ev.type === 'moderation') {
+          var current = player();
+          if (!current || ev.targetAuthId !== current.id) return;
+          if (ev.action === 'ban') {
+            stopCountdown(); unsubscribe(); ov.close(); ovToast('You were banned from this room.');
+          } else if (ev.action === 'move_to_spectator') {
+            changePresenceRole('spectator', current);
+            ovToast('The host moved you to Spectators.');
+          } else if (ev.action === 'move_to_gamer') {
+            changePresenceRole('guest', current);
+            ovToast('The host moved you to Gamers.');
+          }
+          return;
+        }
         if (ev.type === 'reminder') { ovToast((ev.by || 'A player') + ' sent a start/ready reminder.'); return; }
         if (ev.type === 'presence') {
           presencePeople = ev.people || [];
           var presenceBox = ov.node.querySelector('#agRoomPresence');
-          if (presenceBox) presenceBox.innerHTML = presenceMarkup();
+          if (presenceBox) { presenceBox.innerHTML = presenceMarkup(); bindPresenceActions(); }
           return;
         }
         if (ev.type === 'closed') {
@@ -851,7 +1098,7 @@
       setPresence: function (people) {
         presencePeople = people;
         var presenceBox = ov.node.querySelector('#agRoomPresence');
-        if (presenceBox) presenceBox.innerHTML = presenceMarkup();
+        if (presenceBox) { presenceBox.innerHTML = presenceMarkup(); bindPresenceActions(); }
       }
     };
   }
@@ -880,8 +1127,10 @@
   function showRoomSettings(row, onSaved) {
     var ov = overlay('ag-room-settings',
       '<div class="ag-room-title">ROOM SETTINGS</div>' +
+      '<label class="ag-room-label">Room name<input type="text" id="agRoomName" maxlength="40" value="' + esc(row.room_name || row.host_name || '') + '"></label>' +
       '<label class="ag-room-label">Optional room password<input type="password" id="agRoomPassword" maxlength="64" autocomplete="new-password" placeholder="Leave blank to keep current"></label>' +
       '<label class="ag-room-check"><input type="checkbox" id="agRoomClearPassword"> Remove existing password</label>' +
+      '<label class="ag-room-check"><input type="checkbox" id="agRoomApproval"' + (row.approval_required ? ' checked' : '') + '> Require Host approval to join</label>' +
       '<label class="ag-room-label">Spectators<select id="agRoomSpectators">' +
         '<option value="off"' + (row.spectators_enabled === false ? ' selected' : '') + '>Off</option>' +
         [5, 10, 20].map(function (n) {
@@ -904,11 +1153,17 @@
       var password = ov.node.querySelector('#agRoomPassword').value;
       var spectators = ov.node.querySelector('#agRoomSpectators').value;
       var patch = {
+        room_name: String(ov.node.querySelector('#agRoomName').value || '').trim().slice(0, 40),
+        approval_required: ov.node.querySelector('#agRoomApproval').checked,
         spectators_enabled: spectators !== 'off',
         spectator_limit: spectators === 'off' ? 0 : Number(spectators),
         reactions_enabled: ov.node.querySelector('#agRoomReactions').checked,
         inactivity_minutes: Number(ov.node.querySelector('#agRoomIdle').value)
       };
+      if (!patch.room_name) {
+        error.textContent = 'Enter a Room Name.';
+        return;
+      }
       var passwordWork = Promise.resolve();
       if (ov.node.querySelector('#agRoomClearPassword').checked) {
         patch.password_hash = null;
@@ -955,7 +1210,6 @@
     ov.node.querySelector('#agRoomJoinGo').onclick = function () {
       var id = String(ov.node.querySelector('#agRoomJoinId').value || '').trim();
       if (!/^\d{4}$/.test(id)) { ov.node.querySelector('#agRoomJoinErr').textContent = 'Enter exactly 4 digits.'; return; }
-      if (id === String(p.uid)) { ov.node.querySelector('#agRoomJoinErr').textContent = 'You cannot join your own room.'; return; }
       ov.node.querySelector('#agRoomJoinErr').textContent = 'Checking room…';
       fetchRoom(id).then(function (r) {
         if (!r || r.status === 'closed' || isStale(r)) {
@@ -964,6 +1218,10 @@
         }
         if (r.status !== 'waiting') {
           ov.node.querySelector('#agRoomJoinErr').textContent = 'This match has already started.';
+          return null;
+        }
+        if (String(r.host_uid) === String(p.uid)) {
+          ov.node.querySelector('#agRoomJoinErr').textContent = 'You cannot join your own room.';
           return null;
         }
         if (r.guest_uid) {
@@ -975,11 +1233,25 @@
           passwordInput.hidden = false;
           var password = passwordInput.value;
           if (!password) {
+            ov.node.querySelector('#agRoomJoinGo').textContent = 'Request to Join';
             ov.node.querySelector('#agRoomJoinErr').textContent = 'Enter this room’s password to continue.';
+            p.requestRoomConfirm = id;
             passwordInput.focus();
             return null;
           }
           p.roomPassword = password;
+        }
+        if (r.approval_required || r.password_required) {
+          var requestButton = ov.node.querySelector('#agRoomJoinGo');
+          requestButton.textContent = 'Request to Join';
+          if (p.requestRoomConfirm !== id) {
+            p.requestRoomConfirm = id;
+            ov.node.querySelector('#agRoomJoinErr').textContent = 'This room requires host approval. Click Request to Join to continue.';
+            return null;
+          }
+          ov.close();
+          requestRoomEntry(r, p, 'gamer', password);
+          return null;
         }
         return claimRoom(id, p);
       }).then(function (r) {
@@ -1001,6 +1273,157 @@
   }
   var guestLobby = null;
 
+  function requestGameRoomEntry(room, p, role, password) {
+    return apiFetch('rpc/request_game_room_entry', {
+      method: 'POST', headers: h(),
+      body: JSON.stringify({
+        p_room_id: room.id,
+        p_player_uid: p.uid,
+        p_player_name: p.name,
+        p_player_avatar: p.avatar || '',
+        p_role: role,
+        p_password: password || null
+      })
+    }).then(function (response) {
+      if (!response.ok) return response.text().then(function (text) {
+        throw new Error(text || 'Could not request access to this room.');
+      });
+      return response.json();
+    });
+  }
+  function resolveGameRoomEntry(requestId, accept) {
+    return apiFetch('rpc/resolve_game_room_entry', {
+      method: 'POST', headers: h(),
+      body: JSON.stringify({ p_request_id: requestId, p_accept: !!accept })
+    }).then(function (response) {
+      if (!response.ok) return response.text().then(function (text) {
+        throw new Error(text || 'Could not resolve the room request.');
+      });
+      return response.json();
+    });
+  }
+  function roomEntryRequestStatus(requestId) {
+    return apiFetch('game_room_requests?select=id,status&id=eq.' + encodeURIComponent(requestId), {
+      headers: h()
+    }).then(function (response) {
+      if (!response.ok) return response.text().then(function (text) {
+        throw new Error(text || 'Could not check the room request.');
+      });
+      return response.json();
+    }).then(function (rows) { return rows && rows[0] || null; });
+  }
+  function requestRoomEntry(room, p, role, password) {
+    var ov = overlay('ag-room-request-wait',
+      '<div class="ag-room-title">REQUEST TO JOIN</div>' +
+      '<p class="ag-room-note">Sending your request to ' + esc(room.host_name || 'the host') + '…</p>' +
+      '<div class="ag-room-error" id="agRoomRequestErr" aria-live="polite"></div>' +
+      '<div class="ag-room-actions"><button class="ag-room-close" id="agRoomRequestCancel">Cancel</button></div>'
+    );
+    var timer = null, stopped = false;
+    ov.onClose = function () {
+      stopped = true;
+      if (timer) clearInterval(timer);
+    };
+    ov.node.querySelector('#agRoomRequestCancel').onclick = ov.close;
+    requestGameRoomEntry(room, p, role, password).then(function (requestId) {
+      if (!ov.node.isConnected) return;
+      if (requestId && typeof requestId === 'object') requestId = requestId.request_game_room_entry || requestId.id;
+      requestId = String(requestId || '').replace(/^"+|"+$/g, '');
+      if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('The host request could not be tracked.');
+      ov.node.querySelector('.ag-room-note').textContent =
+        'Waiting for ' + (room.host_name || 'the host') + ' to respond. Keep this window open.';
+      timer = setInterval(function () {
+        if (stopped) return;
+        roomEntryRequestStatus(requestId).then(function (status) {
+          if (!status || status.status === 'pending') return;
+          clearInterval(timer); timer = null;
+          if (status.status !== 'accepted') {
+            ov.node.querySelector('.ag-room-note').textContent = 'The host declined this request.';
+            return;
+          }
+          ov.close();
+          if (role === 'gamer') {
+            fetchRoom(room.id).then(function (updated) {
+              if (!updated) throw new Error('The room is no longer available.');
+              myUid = p.uid; myName = p.name; myRole = 'guest';
+              guestLobby = lobby(updated, p);
+              trackLobby(room.id, guestLobby, p);
+            }).catch(function (error) {
+              ovToast(error.message || 'The room accepted your request but could not be opened.');
+            });
+          } else {
+            fetchRoom(room.id).then(function (updated) { spectate(room.id, updated); })
+              .catch(function (error) { ovToast(error.message || 'Could not open the watch party.'); });
+          }
+        }).catch(function (error) {
+          if (!stopped && ov.node.isConnected) {
+            ov.node.querySelector('#agRoomRequestErr').textContent = error.message || 'Could not check the request status.';
+          }
+        });
+      }, 1800);
+    }).catch(function (error) {
+      if (ov.node.isConnected) ov.node.querySelector('#agRoomRequestErr').textContent =
+        error.message || 'Could not request access to this room.';
+    });
+  }
+  function askToJoinListedRoom(room, p, role) {
+    if (role === 'spectator' && room.spectators_enabled === false) {
+      ovToast('Spectating is disabled for this room.');
+      return;
+    }
+    if (role === 'gamer' && (room.status !== 'waiting' || room.guest_uid)) {
+      ovToast('This room already has a player or has started.');
+      return;
+    }
+    if (room.password_required || room.approval_required) {
+      var ov = overlay('ag-room-join-request',
+        '<div class="ag-room-title">REQUEST TO JOIN</div>' +
+        '<p class="ag-room-note">Join ' + esc(room.room_name || room.host_name || 'this room') +
+          ' as a ' + (role === 'spectator' ? 'Spectator' : 'Gamer') + '.</p>' +
+        (room.password_required ? '<label class="ag-room-label">Room Pass<input class="ag-room-input" type="password" id="agJoinRequestPass" maxlength="64" autocomplete="current-password"></label>' : '') +
+        '<div class="ag-room-error" id="agJoinRequestError" aria-live="polite"></div>' +
+        '<div class="ag-room-actions"><button class="ag-room-go" id="agJoinRequestSend">Request to Join</button>' +
+          '<button class="ag-room-close" id="agJoinRequestCancel">Cancel</button></div>'
+      );
+      ov.node.querySelector('#agJoinRequestCancel').onclick = ov.close;
+      ov.node.querySelector('#agJoinRequestSend').onclick = function () {
+        var passwordInput = ov.node.querySelector('#agJoinRequestPass');
+        var password = passwordInput ? passwordInput.value : '';
+        if (room.password_required && !password) {
+          ov.node.querySelector('#agJoinRequestError').textContent = 'Enter this room’s password first.';
+          return;
+        }
+        ov.close();
+        requestRoomEntry(room, p, role, password);
+      };
+      return;
+    }
+    if (role === 'gamer') {
+      claimRoom(room.id, p).then(function (updated) {
+        myUid = p.uid; myName = p.name; myRole = 'guest';
+        guestLobby = lobby(updated, p);
+        trackLobby(room.id, guestLobby, p);
+        broadcast({ type: 'join', uid: myUid, name: p.name, avatar: p.avatar || '' });
+      }).catch(function (error) { ovToast(error.message || 'Could not join this room.'); });
+    } else spectate(room.id, room);
+  }
+  function quickJoinRoom(p, rooms) {
+    function joinFirst(available) {
+      var open = (available || []).filter(function (room) {
+        return room.status === 'waiting' && !room.guest_uid &&
+          !room.password_required && !room.approval_required &&
+          String(room.host_uid) !== String(p.uid) && !isStale(room);
+      })[0];
+      if (!open) { ovToast('No room found'); return; }
+      askToJoinListedRoom(open, p, 'gamer');
+    }
+    if (rooms && rooms.length) { joinFirst(rooms); return; }
+    listRooms().then(joinFirst).catch(function (error) {
+      ovToast('Could not search for an open room.');
+      console.error('Quick Join search failed:', error);
+    });
+  }
+
   /* ---------- watch party ---------- */
   function watchParty() {
     requireRoomAuth(watchPartyAuthenticated);
@@ -1008,37 +1431,57 @@
   function watchPartyAuthenticated() {
     var ov = overlay('ag-room-watch',
       '<div class="ag-room-title">WATCH PARTY</div>' +
-      '<p class="ag-room-note">Open public rooms appear here. Spectate either player\'s view.</p>' +
+      '<p class="ag-room-note">Choose 👁 to spectate or + to join as a Gamer. Rooms that need approval or a password will ask you to request access.</p>' +
+      '<button class="ag-room-refresh" id="agWatchQuickJoin">Quick Join</button>' +
       '<button class="ag-room-refresh" id="agWatchRefresh">Refresh rooms</button>' +
       '<div id="agWatchList">Loading rooms…</div>'
     );
     var hostNode = ov.node.querySelector('#agWatchList');
+    var listedRooms = [];
+    ov.node.querySelector('#agWatchQuickJoin').onclick = function () {
+      requirePlayer(function (p) { quickJoinRoom(p, listedRooms); });
+    };
     function loadRooms() {
       hostNode.textContent = 'Loading rooms…';
       cleanupIfDue().catch(function (error) { console.error('Room cleanup failed:', error); });
       listRooms().then(function (rows) {
-      if (!ov.node.isConnected) return;
-      if (!rows.length) { hostNode.innerHTML = '<div class="ag-room-empty">No open public rooms right now.</div>'; return; }
-      var publicRooms = rows.filter(function (r) {
-        return r.privacy === 'Public' && r.status !== 'closed' &&
-          r.spectators_enabled !== false && !isStale(r);
-      });
-      if (!publicRooms.length) { hostNode.innerHTML = '<div class="ag-room-empty">No open public rooms right now.</div>'; return; }
-      hostNode.innerHTML = publicRooms.map(function (r) {
-        return '<button class="ag-room-row" data-room="' + esc(r.id) + '"><b>ROOM ' + esc(r.id) + '</b>' +
-          '<span>' + esc(r.host_name) + ' vs ' + esc(r.guest_name || 'waiting') + '</span>' +
-          '<span class="ag-room-status">' + esc(r.status) + '</span></button>';
-      }).join('');
-      Array.prototype.forEach.call(hostNode.querySelectorAll('[data-room]'), function (b) {
-        b.onclick = function () {
-          var room = publicRooms.filter(function (entry) { return entry.id === b.getAttribute('data-room'); })[0];
-          ov.close(); spectate(b.getAttribute('data-room'), room);
-        };
-      });
+        if (!ov.node.isConnected) return;
+        listedRooms = (rows || []).filter(function (room) {
+          return room.privacy === 'Public' && room.status !== 'closed' && !isStale(room);
+        });
+        if (!listedRooms.length) {
+          hostNode.innerHTML = '<div class="ag-room-empty">No open public rooms right now.</div>';
+          return;
+        }
+        hostNode.innerHTML = listedRooms.map(function (room) {
+          var canGamer = room.status === 'waiting' && !room.guest_uid;
+          var locked = room.password_required || room.approval_required;
+          return '<article class="ag-room-row">' +
+            '<div class="ag-room-row-copy"><b>' + esc(room.room_name || (room.host_name + "'s Room")) + '</b>' +
+              '<span>' + av({ name: room.host_name, avatar: room.host_avatar }) +
+                esc(room.host_name) + ' vs ' + esc(room.guest_name || 'waiting') + '</span>' +
+              '<small>' + esc(room.status) + (locked ? ' · approval/password' : '') + '</small></div>' +
+            '<div class="ag-room-row-actions">' +
+              '<button type="button" data-entry="' + esc(room.id) + '" data-role="spectator"' +
+                (room.spectators_enabled === false ? ' disabled title="Spectating disabled"' : '') + ' aria-label="Join as Spectator">👁</button>' +
+              '<button type="button" data-entry="' + esc(room.id) + '" data-role="gamer"' +
+                (!canGamer ? ' disabled title="Room is full or already started"' : '') + ' aria-label="Join as Gamer">+</button>' +
+            '</div></article>';
+        }).join('');
+        Array.prototype.forEach.call(hostNode.querySelectorAll('[data-entry]'), function (button) {
+          button.onclick = function () {
+            var room = listedRooms.filter(function (entry) { return entry.id === button.getAttribute('data-entry'); })[0];
+            var role = button.getAttribute('data-role');
+            requirePlayer(function (p) {
+              ov.close();
+              askToJoinListedRoom(room, p, role);
+            });
+          };
+        });
       }).catch(function (error) {
-      if (ov.node.isConnected) hostNode.innerHTML =
-        '<div class="ag-room-empty">Could not load rooms. Check your connection and refresh.</div>';
-      console.error('Public room listing failed:', error);
+        if (ov.node.isConnected) hostNode.innerHTML =
+          '<div class="ag-room-empty">Could not load rooms. Check your connection and refresh.</div>';
+        console.error('Public room listing failed:', error);
       });
     }
     ov.node.querySelector('#agWatchRefresh').onclick = loadRooms;
@@ -1106,6 +1549,20 @@
           esc(String(state.totalGames || 1)) + '</div>';
     }
     subscribe(id, function (ev) {
+      if (ev.type === 'moderation' && ev.targetAuthId === (watcher && watcher.id)) {
+        if (ev.action === 'ban') {
+          unsubscribe(); ov.close(); ovToast('You were banned from this room.');
+        } else if (ev.action === 'move_to_gamer') {
+          unsubscribe(); ov.close();
+          fetchRoom(id).then(function (updated) {
+            if (!updated) throw new Error('The room is no longer available.');
+            myUid = watcher.uid; myName = watcher.name; myRole = 'guest';
+            var guestView = lobby(updated, watcher);
+            trackLobby(id, guestView, watcher);
+          }).catch(function (error) { ovToast(error.message || 'Could not join as a Gamer.'); });
+        }
+        return;
+      }
       if (ev.type === 'closed') {
         state = { status: 'closed' };
         paint();
@@ -1134,6 +1591,10 @@
           };
           roomSettings = r;
           reactionsAllowed = r.reactions_enabled !== false;
+          var chatInput = ov.node.querySelector('#agWatchInput');
+          var chatSend = ov.node.querySelector('#agWatchSend');
+          if (chatInput) chatInput.disabled = !!r.chat_paused;
+          if (chatSend) chatSend.disabled = !!r.chat_paused;
           paint();
         }
       }
@@ -1160,6 +1621,10 @@
       if (ev.type === 'chat') showChat(ev, ov.node);
     }, {
       spectator: true,
+      uid: watcher && watcher.uid || '',
+      authId: watcher && watcher.id || '',
+      name: myName,
+      avatar: watcher && watcher.avatar || '',
       spectatorLimit: spectatorLimit,
       onPresence: function (count, overLimit) {
         var status = ov.node.querySelector('#agWatchPresence');
@@ -1176,6 +1641,10 @@
     });
     pollRoom(function (ev) { if (onEventCb) onEventCb(ev); });
     function send(text, isReact) {
+      if (!isReact && roomSettings.chat_paused) {
+        ov.node.querySelector('#agWatchErr').textContent = 'The host has paused room chat.';
+        return;
+      }
       if (isReact && !reactionsAllowed) {
         ov.node.querySelector('#agWatchErr').textContent = 'The host muted spectator reactions.';
         return;
@@ -1361,6 +1830,7 @@
 
   window.GameRooms = {
     open: openOnline,
+    lan: lanRoom,
     make: makeRoom,
     join: joinRoom,
     watch: watchParty,

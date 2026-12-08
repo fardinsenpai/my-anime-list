@@ -1,0 +1,26 @@
+{
+  "name": "group8-postgresql",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "build": "vite build",
+    "test": "node --test",
+    "server": "node --env-file-if-exists=.env server/server.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "mysql2": "^3.26.1",
+    "nodemailer": "^7.0.0",
+    "pg": "^8.13.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

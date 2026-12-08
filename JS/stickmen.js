@@ -97,7 +97,7 @@
     if (!stickmen.length) return;
     var pair = pickChangingColors();
     stickmen.forEach(function (s, i) {
-      if (!s.permanent && i < 2) s.color = pair[i];
+      if (!s.permanent && i < 2) s.color = i === 0 ? DEFAULT_COLORS[0] : pair[i];
     });
   }
   var pendingRecolor = false;
@@ -148,7 +148,7 @@
   /* sit above the bottom controls so the scroll dock and chat button
      never sit on top of a stickman */
   function groundLine() {
-    return window.innerHeight - (window.innerWidth < 640 ? 118 : 88);
+    return window.innerHeight - (window.innerWidth < 640 ? 56 : 48);
   }
 
   function cardTargets() {
@@ -728,9 +728,13 @@
 
       s.stateTimer--;
       if (s.stateTimer <= 0) {
-        var ns = IDLE_STATES[Math.floor(Math.random() * IDLE_STATES.length)];
-        /* the bottom red guy scratches his head now and then, slowly */
-        if ((String(s.color).toLowerCase() === '#ff4d4d' || s._index === 0) && Math.random() < 0.32) ns = 'scratchhead';
+        var ns;
+        if (s._index === 0) {
+          var redIdle = IDLE_STATES.filter(function (state) { return state !== 'jump' && state !== 'scratchhead'; });
+          ns = Math.random() < 0.35
+            ? 'scratchhead'
+            : redIdle[Math.floor(Math.random() * redIdle.length)];
+        } else ns = IDLE_STATES[Math.floor(Math.random() * IDLE_STATES.length)];
         setState(s, ns);
       }
       if (s.bubbleTimer > 0) s.bubbleTimer--;
@@ -914,9 +918,9 @@
       ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(11, -6); ctx.stroke();
     } else if (s.state === 'scratchhead') {
       /* one hand rests while the other slowly scratches the head */
-      var sc = Math.sin(s.armPhase * 0.18);
+      var sc = Math.sin(s.armPhase * 0.28);
       ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-12, -16 + armSwing * 8); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(3 + sc * 3, -42 + Math.abs(sc) * 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(3 + sc * 3, -42 + Math.abs(sc) * 1.5); ctx.stroke();
     } else {
       ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-12, -16 + armSwing * 8); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(12, -16 - armSwing * 8); ctx.stroke();

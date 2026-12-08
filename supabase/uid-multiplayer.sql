@@ -10,9 +10,13 @@ create table if not exists public.game_uids (
   avatar     text default '',
   contact    text default '',
   pin        char(4),
+  auth_user_id uuid,
   created_at timestamptz not null default now()
 );
 
+alter table public.game_uids add column if not exists auth_user_id uuid;
+create unique index if not exists game_uids_auth_user_id_idx
+  on public.game_uids (auth_user_id) where auth_user_id is not null;
 create index if not exists game_uids_created_idx on public.game_uids (created_at desc);
 
 alter table public.game_uids enable row level security;
@@ -28,7 +32,55 @@ create policy "game_uids public read"
 drop policy if exists "game_uids public insert" on public.game_uids;
 create policy "game_uids public insert"
   on public.game_uids for insert
-  with check (true);
+  with check (
+    auth_user_id is null or auth_user_id = auth.uid()
+  );
+grant insert (uid, name, avatar, contact, pin, created_at, auth_user_id)
+  on public.game_uids to anon, authenticated;
+
+create or replace function public.update_game_uid_profile(p_uid char(4), p_name text, p_avatar text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+  v_old_uid char(4);
+begin
+  if auth.uid() is null then raise exception 'Sign in to update your player profile.'; end if;
+  if p_uid !~ '^[0-9]{4}$' or char_length(trim(coalesce(p_name, ''))) = 0 then
+    raise exception 'Enter a player name and a 4-digit UID.';
+  end if;
+  v_email := lower(coalesce(auth.jwt()->>'email', ''));
+  select uid into v_old_uid
+    from public.game_uids
+    where auth_user_id = auth.uid()
+       or (auth_user_id is null and v_email <> '' and lower(contact) = v_email)
+    order by (auth_user_id = auth.uid()) desc
+    limit 1
+    for update;
+
+  if exists (
+    select 1 from public.game_uids
+    where uid = p_uid and (v_old_uid is null or uid <> v_old_uid)
+  ) then raise exception 'That UID is already in use.'; end if;
+
+  if v_old_uid is null then
+    insert into public.game_uids (uid, name, avatar, contact, pin, auth_user_id)
+    values (p_uid, left(trim(p_name), 40), left(coalesce(p_avatar, ''), 500), v_email, p_uid, auth.uid());
+  else
+    update public.game_uids
+      set uid = p_uid, name = left(trim(p_name), 40), avatar = left(coalesce(p_avatar, ''), 500),
+          contact = v_email, pin = p_uid, auth_user_id = auth.uid()
+      where uid = v_old_uid;
+  end if;
+  return jsonb_build_object('uid', p_uid, 'name', left(trim(p_name), 40), 'avatar', left(coalesce(p_avatar, ''), 500));
+end;
+$$;
+
+revoke all on function public.update_game_uid_profile(char(4), text, text) from public, anon, authenticated;
+grant execute on function public.update_game_uid_profile(char(4), text, text) to authenticated;
 
 comment on table public.game_uids is
   'Unique 4-digit player IDs for pass-and-play / play-with-friends matches.';

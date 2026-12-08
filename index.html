@@ -28,7 +28,7 @@
   </script>
   <link rel="icon" type="image/png" href="Assets/logo-2.png">
   <link rel="manifest" href="Data/manifest.json">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content, maximum-scale=1, user-scalable=no"/>
   <title>Fardin's Anime Hub</title>
   <script type="importmap">
   {
@@ -38,14 +38,14 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="CSS/style.css?v=202612062000">
-  <link rel="stylesheet" href="CSS/features.css?v=202612060020">
+  <link rel="stylesheet" href="CSS/style.css?v=202612091000">
+  <link rel="stylesheet" href="CSS/features.css?v=202612091002">
   <link rel="stylesheet" href="CSS/chat-styles.css?v=202612060020">
 <link rel="stylesheet" href="CSS/login-otp.css?v=202612060020">
-  <link rel="stylesheet" href="CSS/duel-system.css?v=202612060020">
+  <link rel="stylesheet" href="CSS/duel-system.css?v=202612091000">
   <link rel="stylesheet" href="CSS/tournament.css?v=202612060020">
 <link rel="stylesheet" href="CSS/search-suggest.css?v=202612060020">
-<link rel="stylesheet" href="CSS/anime-games.css?v=202612062000">
+<link rel="stylesheet" href="CSS/anime-games.css?v=202612091000">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Exo+2:wght@400;600;700&family=Yuji+Syuku&family=Bangers&family=Poppins:wght@400;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet">
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5K9SC6DG"></script>
   <script>
@@ -68,7 +68,7 @@
     <span></span>
   </button>
   
-  <div class="topbar-logo" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+  <div class="topbar-logo" id="topbarHome" role="button" tabindex="0" aria-label="Go to Home">
     <img src="Assets/logo.png" alt="Logo" style="width:55px;height:55px;object-fit:contain;filter:drop-shadow(0 0 5px rgba(245,197,24,0.5));">
     <span>FARDIN'S ANIME HUB</span>
   </div>
@@ -107,6 +107,12 @@
         <button class="gsi-basic" id="gsiBasicBtn" type="button">Trouble? Use basic sign-in</button>
       </div>
     </div>
+    <button class="player-settings-btn" id="playerSettingsBtn" type="button" aria-label="Player settings" title="Player settings" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.79.78l-.04.07h-3.4l-.03-.07a1.7 1.7 0 0 0-1.8-.78l-.07.02-1.7-2.94.05-.06A1.7 1.7 0 0 0 9.6 15l-.07-.04v-3.4l.07-.03a1.7 1.7 0 0 0 .78-1.8l-.02-.07 2.94-1.7.06.05a1.7 1.7 0 0 0 1.88.34l.04-.07h3.4l.04.07a1.7 1.7 0 0 0 1.79.78l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 15z" transform="translate(-3 -2)"></path>
+      </svg>
+    </button>
   </div>
 </header>
 
@@ -329,7 +335,7 @@
 <div class="menu-overlay" id="menuOverlay"></div>
 
  <div class="header">
-  <h1 onclick="window.location.reload()" style="cursor:pointer;" title="Click to refresh" class="heading-glitch" data-text="Let's See What Anime I Have Watched:-">Let's See What Anime I Have Watched:-</h1>
+  <h1 class="heading-glitch" data-text="Let's See What Anime I Have Watched:-">Let's See What Anime I Have Watched:-</h1>
 </div>
   <div class="search-wrap">
     <svg class="search-magnifier" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -1461,6 +1467,10 @@
   </div>
 
   <div class="waifu-grid" id="waifuGrid"></div>
+  <div class="compact-page-footer">
+    <div>@ All rights reserved</div>
+    <a href="HTML/privacy.html">Privacy Policy</a>
+  </div>
 
 
 </div>
@@ -1713,14 +1723,14 @@
     </div>
   </div>
 
-  <script src="JS/duel-system.js?v=202612060020"></script>
+  <script src="JS/duel-system.js?v=202612091000"></script>
   <script src="JS/tournament.js?v=202612060020"></script>
-  <script src="JS/game-data.js?v=202612060020"></script>
+  <script src="JS/game-data.js?v=202612091000"></script>
   <script src="JS/game-data-extra.js?v=202612060020"></script>
-  <script src="JS/game-data-facts.js?v=202612060020"></script>
+  <script src="JS/game-data-facts.js?v=202612091001"></script>
   <script src="JS/anime-search.js?v=202612060020"></script>
-  <script src="JS/uid-system.js?v=202612062000"></script>
-  <script src="JS/anime-games.js?v=202612062000"></script>
+  <script src="JS/uid-system.js?v=202612081600"></script>
+  <script src="JS/anime-games.js?v=202612091001"></script>
   <script src="JS/quest-data.js?v=202612060020"></script>
     <!-- === 🔐 LOGIN / CREATE ACCOUNT — email or phone + password, or Google === -->
     <div class="lg-overlay" id="loginPage" hidden>
@@ -1874,25 +1884,24 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="JS/rooms-system.js?v=202612062000"></script>
+<script src="JS/rooms-system.js?v=202612081600"></script>
   <script src="JS/anime-fetch.js?v=202612060020"></script>
 <script src="JS/site-knowledge.js?v=202612060020"></script>
 <script src="JS/anime-data.js?v=202612060020"></script>
 <script src="JS/watch-links.js?v=202612060020"></script>
-<script src="JS/script.js?v=202612062000"></script>
+<script src="JS/script.js?v=202612091002"></script>
 <script src="JS/login-otp.js?v=202612060020"></script>
-<script src="JS/wishlist.js?v=202612060020"></script>
+<script src="JS/wishlist.js?v=202612091001"></script>
 <script src="JS/chat-cloud.js?v=202612060020"></script>
 
 <!-- === 💖 WISH LIST === -->
 <div class="wl-overlay" id="wlOverlay" hidden>
-  <div class="wl-panel" role="dialog" aria-modal="true" aria-labelledby="wlTitle">
+  <div class="wl-panel" aria-labelledby="wlTitle">
     <div class="wl-chrome" id="wlChrome">
       <div class="wl-lights" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="wl-chrome-title">WISH LIST — RAPAYEL ARCHIVE</div>
       <div class="wl-chrome-controls">
-        <button class="wl-max" id="wlMax" type="button" aria-label="Maximize wish list" title="Maximize / restore">⤢</button>
-        <button class="wl-x" id="wlClose" type="button" aria-label="Close wish list">✕</button>
+        <button class="wl-x" id="wlClose" type="button" aria-label="Return Home from wish list">← Home</button>
       </div>
     </div>
     <div class="wl-shell">
@@ -2267,13 +2276,14 @@
   } catch (e) {}
 })();
 </script>
-  <footer class="site-footer">
-    <p>&copy; All rights reserved - Fardin's Anime Hub</p>
-  </footer>
+  <div class="compact-page-footer" id="compactPageFooter">
+    <div>@ All rights reserved</div>
+    <a href="HTML/privacy.html">Privacy Policy</a>
+  </div>
 
   <script src="JS/tierlist.js?v=202612062000"></script>
   <script src="JS/shortcuts.js"></script>
   <script src="JS/perf-guard.js"></script>
-  <script src="JS/stickmen.js?v=202612060020"></script>
+  <script src="JS/stickmen.js?v=202612091001"></script>
 </body>
 </html>
