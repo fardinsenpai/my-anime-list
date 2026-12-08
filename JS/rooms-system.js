@@ -10,6 +10,7 @@
   var client = null, channel = null;
   var roomId = null, myUid = '', myName = '', myRole = 'spectator';
   var roomSettings = { reactions_enabled: true };
+  var matchEventHandlers = [], roomLobbyFactory = null;
   var pollTimer = null, reconnectTimer = null, reconnectUntil = 0, onEventCb = null;
   var lastCleanup = 0, cleanupPromise = null;
   var reactionLast = {}, floats = [], chatLog = [];
@@ -18,6 +19,15 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function finishGameRoom(id, winnerSide) {
+    return apiFetch('rpc/finish_game_room', {
+      method: 'POST', headers: h(),
+      body: JSON.stringify({ p_room_id: id, p_winner_side: winnerSide })
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not save the match result.'); });
+      return fetchRoom(id);
+    });
   }
   function h(extra) {
     var o = { 'Content-Type': 'application/json' };
@@ -64,7 +74,7 @@
 
   /* ---------- REST (small payloads only) ---------- */
   function fetchRoom(id) {
-    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,password_required,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,created_at,updated_at';
+    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,host_wins,guest_wins,password_required,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,created_at,updated_at';
     return apiFetch(TABLE + '?select=' + columns + '&id=eq.' + encodeURIComponent(id), { headers: h() })
       .then(function (r) {
         if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load this room.'); });
@@ -74,7 +84,7 @@
   }
   function listRooms() {
     var cut = new Date(Date.now() - 10 * 60000).toISOString();
-    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,updated_at';
+    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,host_wins,guest_wins,spectators_enabled,spectator_limit,reactions_enabled,inactivity_minutes,updated_at';
     return apiFetch(TABLE + '?select=' + columns + '&privacy=eq.Public&status=neq.closed&updated_at=gte.' + encodeURIComponent(cut) + '&order=updated_at.desc&limit=30', { headers: h() })
       .then(function (r) {
         if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load public rooms.'); });
@@ -130,6 +140,7 @@
       series_size: r.series_size || 3, host_uid: r.host_uid, host_name: r.host_name,
       host_avatar: r.host_avatar, guest_uid: r.guest_uid, guest_name: r.guest_name,
       guest_avatar: r.guest_avatar, host_ready: !!r.host_ready, guest_ready: !!r.guest_ready,
+      host_wins: Number(r.host_wins) || 0, guest_wins: Number(r.guest_wins) || 0,
       spectators_enabled: r.spectators_enabled !== false, spectator_limit: r.spectator_limit == null ? 10 : Number(r.spectator_limit),
       reactions_enabled: r.reactions_enabled !== false, inactivity_minutes: r.inactivity_minutes || 8,
       updated_at: r.updated_at
@@ -230,11 +241,20 @@
 
   /* ---------- realtime broadcast ---------- */
   function broadcast(payload) {
-    if (!channel) return;
+    if (!channel) return Promise.resolve(false);
     try {
       var sent = channel.send({ type: 'broadcast', event: 'room', payload: payload });
-      if (sent && typeof sent.catch === 'function') sent.catch(function () { banner('Realtime send failed — reconnecting…', true); });
-    } catch (e) { banner('Realtime send failed — reconnecting…', true); }
+      if (sent && typeof sent.catch === 'function') {
+        return sent.catch(function () {
+          banner('Realtime send failed — reconnecting…', true);
+          return false;
+        });
+      }
+      return Promise.resolve(sent);
+    } catch (e) {
+      banner('Realtime send failed — reconnecting…', true);
+      return Promise.resolve(false);
+    }
   }
   function banner(text, on) {
     var b = document.getElementById('agNetBanner');
@@ -254,7 +274,9 @@
         try { c.removeChannel(channel); } catch (e) {}
         channel = null;
       }
-      var presenceKey = options.spectator ? 'watcher-' + Math.random().toString(36).slice(2) : myUid;
+      var presenceKey = options.spectator
+        ? 'watcher-' + Math.random().toString(36).slice(2)
+        : (myUid || 'player-' + Math.random().toString(36).slice(2));
       var nextChannel = c.channel('room:' + id, {
         config: { private: true, broadcast: { self: false }, presence: { key: presenceKey } }
       });
@@ -262,30 +284,37 @@
       nextChannel.on('broadcast', { event: 'room' }, function (p) {
         if (onEventCb) onEventCb(p.payload || {});
       });
-      if (options.spectator && typeof options.onPresence === 'function') {
+      if (typeof options.onPresence === 'function') {
         nextChannel.on('presence', { event: 'sync' }, function () {
           var state = nextChannel.presenceState();
-          var spectators = [];
+          var spectators = [], people = [];
           Object.keys(state).forEach(function (key) {
             (state[key] || []).forEach(function (entry) {
-              if (entry.role === 'spectator') {
-                spectators.push({ key: key, joinedAt: Number(entry.joinedAt) || 0 });
-              }
+              var person = {
+                key: key, role: entry.role || 'spectator',
+                name: String(entry.name || (entry.role === 'spectator' ? 'Watcher' : 'Player')).slice(0, 40),
+                joinedAt: Number(entry.joinedAt) || 0
+              };
+              people.push(person);
+              if (person.role === 'spectator') spectators.push(person);
             });
           });
           spectators.sort(function (a, b) { return a.joinedAt - b.joinedAt || a.key.localeCompare(b.key); });
+          people.sort(function (a, b) { return a.joinedAt - b.joinedAt || a.key.localeCompare(b.key); });
           var ownIndex = spectators.findIndex(function (entry) { return entry.key === presenceKey; });
           var limit = options.spectatorLimit == null ? 10 : Number(options.spectatorLimit);
-          options.onPresence(spectators.length, ownIndex >= limit);
+          options.onPresence(spectators.length, options.spectator && ownIndex >= limit, people);
         });
       }
       nextChannel.subscribe(function (status) {
         if (status === 'SUBSCRIBED') {
           banner('', false);
-          if (options.spectator) {
-            nextChannel.track({ role: 'spectator', uid: myUid || presenceKey, joinedAt: Date.now() })
-              .catch(function () { banner('Spectator presence unavailable.', true); });
-          }
+          nextChannel.track({
+            role: options.spectator ? 'spectator' : (options.role || myRole),
+            uid: myUid || presenceKey,
+            name: options.name || myName || 'Player',
+            joinedAt: Date.now()
+          }).catch(function () { banner('Room presence unavailable.', true); });
           if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
           return;
         }
@@ -320,6 +349,16 @@
         if (handler) handler(r ? { type: 'snapshot', room: r } : { type: 'closed' });
       }).catch(function () { banner('Reconnecting…', true); });
     }, 5000);
+  }
+  function trackLobby(id, handle, p) {
+    subscribe(id, function (ev) { handle.update(ev); }, {
+      role: myRole,
+      name: p && p.name || myName,
+      onPresence: function (count, overLimit, people) {
+        if (handle.setPresence) handle.setPresence(people || []);
+      }
+    });
+    pollRoom(function (ev) { handle.update(ev); });
   }
 
   /* ---------- modal shell ---------- */
@@ -421,8 +460,7 @@
         host_uid: id, host_name: p.name, game_key: row.game_key
       });
       var ov = lobby(row, p);
-      subscribe(id, function (ev) { ov.update(ev); });
-      pollRoom(ov.update);
+      trackLobby(id, ov, p);
       banner('', false);
     }).catch(function (error) {
       ovToast('Could not create the room. Check your connection and try again.');
@@ -434,6 +472,8 @@
     var row = Object.assign({}, initial);
     var ov = overlay('ag-room-lobby', '<div id="agLobbyBody"></div>');
     var counting = false;
+    var presencePeople = [], lastLobbyChat = 0;
+    chatLog = [];
     function options(list, sel) {
       return list.map(function (g) {
         return '<option value="' + esc(g.key) + '"' + (g.key === sel ? ' selected' : '') + '>' + esc(g.title) + '</option>';
@@ -479,6 +519,8 @@
       var second = row.guest_name
         ? av({ name: row.guest_name, avatar: row.guest_avatar }) + '<span>' + esc(row.guest_name) + '</span>'
         : '<span class="ag-room-wait">Waiting for second player…</span>';
+      var hostReadyLabel = row.host_ready ? 'Ready' : 'Not Ready';
+      var guestReadyLabel = row.guest_ready ? 'Ready' : 'Not Ready';
       ov.node.querySelector('#agLobbyBody').innerHTML =
         '<div class="ag-room-title">ROOM LOBBY</div>' +
         (isHost ? '<button class="ag-room-settings-btn" id="agRoomSettings">Settings</button>' : '') +
@@ -492,12 +534,21 @@
         '<div class="ag-room-player"><b>Admin / Host</b>' + av({ name: row.host_name, avatar: row.host_avatar }) + '<span>' + esc(row.host_name) + '</span></div>' +
         '<div class="ag-room-player"><b>Second Player</b>' + second + '</div>' +
         gameModeMarkup(isHost) +
+        '<div class="ag-room-presence-list"><b>In this room</b><div id="agRoomPresence">' + presenceMarkup() + '</div></div>' +
         '<div class="ag-room-ready">' +
-          '<button class="ag-room-ready-btn' + (row.host_ready ? ' on' : '') + '" id="agRoomHostReady"' + (myUid === row.host_uid ? '' : ' disabled') + '>Host Ready: ' + (row.host_ready ? 'YES' : 'NO') + '</button>' +
-          '<button class="ag-room-ready-btn' + (row.guest_ready ? ' on' : '') + '" id="agRoomGuestReady"' + (myUid === row.guest_uid ? '' : ' disabled') + '>Player 2 Ready: ' + (row.guest_ready ? 'YES' : 'NO') + '</button>' +
+          '<button class="ag-room-ready-btn' + (row.host_ready ? ' on' : '') + '" id="agRoomHostReady"' + (myUid === row.host_uid ? '' : ' disabled') + ' aria-pressed="' + row.host_ready + '">' + esc(row.host_name || 'Host') + ': ' + hostReadyLabel + '</button>' +
+          '<button class="ag-room-ready-btn' + (row.guest_ready ? ' on' : '') + '" id="agRoomGuestReady"' + (myUid === row.guest_uid ? '' : ' disabled') + ' aria-pressed="' + row.guest_ready + '">' + esc(row.guest_name || 'Player 2') + ': ' + guestReadyLabel + '</button>' +
         '</div>' +
+        '<button class="ag-room-reminder" id="agRoomReminder">Start/Ready Reminder</button>' +
         '<div class="ag-room-error" id="agRoomControlErr" aria-live="polite"></div>' +
         '<div class="ag-room-count" id="agRoomCount"></div>' +
+        '<div class="ag-room-chat" id="agWatchChat"></div>' +
+        '<div class="ag-room-chat-compose"><input id="agRoomChatInput" maxlength="60" placeholder="Chat with players and spectators…">' +
+          '<button class="ag-room-send" id="agRoomChatSend">Send</button></div>' +
+        '<div class="ag-room-win-box"><b>Room wins</b><div>' +
+          '<span>' + av({ name: row.host_name, avatar: row.host_avatar }) + esc(row.host_name || 'Host') + ' - ' + (Number(row.host_wins) || 0) + '</span>' +
+          '<span>' + av({ name: row.guest_name || 'Player 2', avatar: row.guest_avatar }) + esc(row.guest_name || 'Player 2') + ' - ' + (Number(row.guest_wins) || 0) + '</span>' +
+        '</div></div>' +
         '<div class="ag-room-actions"><button class="ag-room-close" id="agRoomExit">Exit room</button></div>';
       var settingsButton = ov.node.querySelector('#agRoomSettings');
       if (settingsButton) settingsButton.onclick = function () { showRoomSettings(row, render); };
@@ -602,23 +653,64 @@
         }
         row[which] = !row[which];
         updateRoom(row.id, (function () { var patch = {}; patch[which] = row[which]; return patch; })())
-          .catch(function (error) {
+          .then(function () {
+            broadcast({ type: 'state', room: slim(row) });
+            render();
+            if (row.host_ready && row.guest_ready && myRole === 'host') countdown();
+            else if (!row.host_ready || !row.guest_ready) {
+              stopCountdown();
+              broadcast({ type: 'countdown_stop' });
+            }
+          }).catch(function (error) {
             row[which] = !row[which];
             render();
+            stopCountdown();
+            broadcast({ type: 'countdown_stop' });
             ovToast('Could not update ready status.');
             console.error('Room ready update failed:', error);
           });
-        broadcast({ type: 'state', room: slim(row) }); render();
-        if (row.host_ready && row.guest_ready && myRole === 'host') countdown();
-        else stopCountdown();
+        render();
       }
       ov.node.querySelector('#agRoomHostReady').onclick = function () { if (myUid === row.host_uid) ready('host_ready'); };
       ov.node.querySelector('#agRoomGuestReady').onclick = function () { if (myUid === row.guest_uid) ready('guest_ready'); };
+      ov.node.querySelector('#agRoomReminder').onclick = function () {
+        broadcast({ type: 'reminder', by: myName || me.name || 'Player' });
+        ovToast('Start/ready reminder sent to the room.');
+      };
+      ov.node.querySelector('#agRoomChatSend').onclick = function () {
+        sendLobbyChat(ov.node.querySelector('#agRoomChatInput').value);
+      };
+      ov.node.querySelector('#agRoomChatInput').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); sendLobbyChat(this.value); }
+      });
       ov.node.querySelector('#agRoomExit').onclick = function () {
         broadcast({ type: 'leave', uid: myUid });
         closeRoom(row.id);
-        unsubscribe(); ov.close();
+        stopCountdown(); unsubscribe(); ov.close();
       };
+    }
+    function presenceMarkup() {
+      var people = presencePeople.length ? presencePeople : [
+        { role: 'host', name: row.host_name || 'Host' }
+      ].concat(row.guest_name ? [{ role: 'guest', name: row.guest_name }] : []);
+      return people.map(function (person) {
+        return '<span class="ag-room-person-pill">' + esc(person.name) +
+          (person.role === 'spectator' ? ' <small>spectator</small>' : '') + '</span>';
+      }).join('');
+    }
+    function sendLobbyChat(text) {
+      text = String(text || '').trim().slice(0, 60);
+      if (!text) return;
+      if (Date.now() - lastLobbyChat < REACT_COOLDOWN) {
+        ov.node.querySelector('#agRoomControlErr').textContent = 'Slow down — a few seconds please.';
+        return;
+      }
+      lastLobbyChat = Date.now();
+      ov.node.querySelector('#agRoomControlErr').textContent = '';
+      var message = { type: 'chat', by: myName || me.name || 'Player', text: text };
+      broadcast(message);
+      showChat(message, ov.node);
+      ov.node.querySelector('#agRoomChatInput').value = '';
     }
     function slim(r) {
       return publicRoom(r);
@@ -629,6 +721,23 @@
       counting = false;
       var out = ov.node.querySelector('#agRoomCount');
       if (out) out.textContent = '';
+      var full = document.getElementById('agRoomCountdown');
+      if (full) full.remove();
+    }
+    function showCountdown(value) {
+      var full = document.getElementById('agRoomCountdown');
+      if (!full) {
+        full = document.createElement('div');
+        full.id = 'agRoomCountdown';
+        full.className = 'ag-room-countdown-overlay';
+        full.setAttribute('role', 'status');
+        full.setAttribute('aria-live', 'assertive');
+        document.body.appendChild(full);
+      }
+      full.textContent = value;
+      full.classList.remove('ag-room-countdown-pop');
+      void full.offsetWidth;
+      full.classList.add('ag-room-countdown-pop');
     }
     function countdown() {
       if (counting) return;
@@ -638,7 +747,9 @@
         if (!out || !ov.node.isConnected) { stopCountdown(); return; }
         if (!row.host_ready || !row.guest_ready) { stopCountdown(); return; }
         out.textContent = n > 0 ? String(n) + '...' : 'GO!';
-        if (n < 0) {
+        showCountdown(n > 0 ? String(n) : 'GO!');
+        broadcast({ type: 'countdown', value: n > 0 ? String(n) : 'GO!' });
+        if (n === 0) {
           row.status = 'playing';
           startGameRoom(row.id).then(function () {
             logActivity({
@@ -647,10 +758,12 @@
               guest_name: row.guest_name, game_key: row.game_key
             });
             broadcast({ type: 'start', game: row.game_key, room: slim(row) });
+            stopCountdown();
             unsubscribe(); ov.close(); startMatch(row);
           }).catch(function (error) {
             row.status = 'waiting';
             stopCountdown();
+            broadcast({ type: 'countdown_stop' });
             ovToast('Could not start the match. Check your connection.');
             console.error('Room start failed:', error);
           });
@@ -660,14 +773,26 @@
       })();
     }
     function startMatch(r) {
+      finalizingRoom = false;
       var host = { id: 'uid-' + r.host_uid, uid: r.host_uid, name: r.host_name, avatar: r.host_avatar };
       var guest = { id: 'uid-' + r.guest_uid, uid: r.guest_uid, name: r.guest_name, avatar: r.guest_avatar };
       roomId = r.id; myUid = (typeof player() === 'object' && player().uid) || myUid;
       roomSettings = r;
+      roomLobbyFactory = function (updated) {
+        unsubscribe();
+        roomSettings = updated;
+        var lobbyPlayer = player() || me;
+        var nextLobby = lobby(updated, lobbyPlayer);
+        trackLobby(updated.id, nextLobby, lobbyPlayer);
+      };
       subscribe(r.id, function (ev) {
         if (ev.type === 'state' && ev.room) roomSettings = Object.assign(roomSettings, ev.room);
         if (ev.type === 'reaction' && roomSettings.reactions_enabled !== false) showReaction(ev.emoji);
         if (ev.type === 'chat') showPlayerChat(ev);
+        if (ev.type === 'reminder') ovToast((ev.by || 'A player') + ' sent a start/ready reminder.');
+        if (ev.type === 'return_lobby' && ev.room && roomLobbyFactory) roomLobbyFactory(ev.room);
+        if (ev.type === 'return_lobby_request' && myRole === 'host') finishMatchAndReturn(ev.winnerSide);
+        dispatchMatchEvent(ev);
       });
       if (window.AnimeGames && typeof window.AnimeGames.startRoomMatch === 'function') {
         window.AnimeGames.startRoomMatch(r.game_key, host, guest, myRole, {
@@ -681,6 +806,16 @@
     render();
     return {
       update: function (ev) {
+        if (ev.type === 'countdown') { showCountdown(ev.value || ''); return; }
+        if (ev.type === 'countdown_stop') { stopCountdown(); return; }
+        if (ev.type === 'chat') { showChat(ev, ov.node); return; }
+        if (ev.type === 'reminder') { ovToast((ev.by || 'A player') + ' sent a start/ready reminder.'); return; }
+        if (ev.type === 'presence') {
+          presencePeople = ev.people || [];
+          var presenceBox = ov.node.querySelector('#agRoomPresence');
+          if (presenceBox) presenceBox.innerHTML = presenceMarkup();
+          return;
+        }
         if (ev.type === 'closed') {
           stopCountdown();
           ov.node.querySelector('#agLobbyBody').innerHTML =
@@ -694,10 +829,12 @@
         if ((ev.type === 'snapshot' || ev.type === 'state') && ev.room) {
           row = Object.assign(row, ev.room); render();
           if (row.status === 'playing' && myRole === 'guest') {
+            stopCountdown();
             unsubscribe(); ov.close(); startMatch(row); return;
           }
-          if (row.host_ready && row.guest_ready && myRole === 'host') countdown();
-          else stopCountdown();
+          if (row.host_ready && row.guest_ready) {
+            if (myRole === 'host') countdown();
+          } else stopCountdown();
           return;
         }
         if (ev.type === 'join') {
@@ -708,8 +845,13 @@
           render(); return;
         }
         if (ev.type === 'start' && myRole === 'guest') {
-          row = Object.assign(row, ev.room || {}); unsubscribe(); ov.close(); startMatch(row); return;
+          row = Object.assign(row, ev.room || {}); stopCountdown(); unsubscribe(); ov.close(); startMatch(row); return;
         }
+      },
+      setPresence: function (people) {
+        presencePeople = people;
+        var presenceBox = ov.node.querySelector('#agRoomPresence');
+        if (presenceBox) presenceBox.innerHTML = presenceMarkup();
       }
     };
   }
@@ -844,8 +986,7 @@
         if (!r) return;
         myUid = p.uid; myName = p.name; myRole = 'guest';
         guestLobby = lobby(r, p);
-        subscribe(id, function (ev) { if (guestLobby) guestLobby.update(ev); });
-        pollRoom(function (ev) { if (guestLobby) guestLobby.update(ev); });
+        trackLobby(id, guestLobby, p);
         broadcast({ type: 'join', uid: myUid, name: p.name, avatar: p.avatar || '' });
         if (ov.node.isConnected) {
           ov.close();
@@ -928,6 +1069,7 @@
     var reactionsAllowed = !initial || initial.reactions_enabled !== false;
     var spectatorLimit = initial && initial.spectator_limit != null ? Number(initial.spectator_limit) : 10;
     var watcher = player();
+    chatLog = [];
     myRole = 'spectator';
     myName = (watcher && watcher.name) || 'Watcher';
     roomSettings = initial || { reactions_enabled: true };
@@ -1127,6 +1269,44 @@
     setTimeout(o.close, 2600);
   }
 
+  var finalizingRoom = false;
+  function finishMatchAndReturn(winnerSide) {
+    if (myRole !== 'host' || !roomId || finalizingRoom) return;
+    finalizingRoom = true;
+    finishGameRoom(roomId, winnerSide || 'tie').then(function (row) {
+      if (!row) throw new Error('Room result could not be loaded after saving.');
+      roomSettings = row;
+      return broadcast({ type: 'return_lobby', room: row }).then(function () {
+        if (roomLobbyFactory) roomLobbyFactory(row);
+      });
+    }).catch(function (error) {
+      finalizingRoom = false;
+      ovToast('Could not return the room to the lobby. Please try again.');
+      console.error('Room rematch reset failed:', error);
+    });
+  }
+  function returnToLobby(winnerSide) {
+    if (!roomId) return;
+    if (myRole === 'host') finishMatchAndReturn(winnerSide);
+    else broadcast({ type: 'return_lobby_request', winnerSide: winnerSide || 'tie' });
+  }
+  function sendGameAction(action) {
+    if (!roomId || (myRole !== 'host' && myRole !== 'guest')) return Promise.resolve(false);
+    return broadcast(Object.assign({ type: 'game_action', side: myRole }, action || {}));
+  }
+  function dispatchMatchEvent(ev) {
+    matchEventHandlers.slice().forEach(function (handler) {
+      try { handler(ev); } catch (error) { console.error('Room match event handler failed:', error); }
+    });
+  }
+  function onMatchEvent(handler) {
+    if (typeof handler !== 'function') return function () {};
+    matchEventHandlers.push(handler);
+    return function () {
+      matchEventHandlers = matchEventHandlers.filter(function (candidate) { return candidate !== handler; });
+    };
+  }
+
   /* ---------- hooks used by anime-games.js ---------- */
   var lastRoomTouch = 0;
   function pushState(key, p, score, round, rounds, prompt, seriesIndex) {
@@ -1144,13 +1324,14 @@
       });
     }
   }
-  function pushResult(key, p, score, max, seriesIndex, totalGames, mode) {
+  function pushResult(key, p, score, max, seriesIndex, totalGames, mode, elapsed, finishedSeries) {
     if (!roomId) return;
     if (myRole !== 'host' && myRole !== 'guest') return;
     broadcast({
       type: 'result', side: myRole, game: key, name: p && p.name,
       score: score, max: max, seriesIndex: seriesIndex || 0,
-      totalGames: totalGames || 1, mode: mode || 'single'
+      totalGames: totalGames || 1, mode: mode || 'single',
+      elapsed: Number(elapsed) || 0, finishedSeries: !!finishedSeries
     });
     logActivity({
       action: 'match_result', room_id: roomId, player_uid: myUid,
@@ -1186,6 +1367,10 @@
     pushState: pushState,
     pushResult: pushResult,
     pushSeriesTotal: pushSeriesTotal,
+    onMatchEvent: onMatchEvent,
+    returnToLobby: returnToLobby,
+    sendGameAction: sendGameAction,
+    role: function () { return myRole; },
     adminDashboard: adminDashboard,
     bindPlayers: bindPlayers,
     currentRoom: function () { return roomId; }

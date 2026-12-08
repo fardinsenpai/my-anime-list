@@ -83,6 +83,19 @@
       });
     });
   }
+  function lookupByContact(contact) {
+    contact = String(contact || '').trim();
+    if (!contact) return Promise.resolve(null);
+    return fetch(SUPABASE_URL + '/rest/v1/' + TABLE + '?select=uid&contact=eq.' +
+      encodeURIComponent(contact) + '&limit=1', {
+        method: 'GET', headers: headers()
+      }).then(function (r) {
+        if (!r.ok) throw new Error('Could not look up the player UID.');
+        return r.json();
+      }).then(function (rows) {
+        return rows && rows[0] ? String(rows[0].uid).trim() : null;
+      });
+  }
 
   /* ---------- shared overlay shell ---------- */
   function overlay(cls, html) {
@@ -130,10 +143,27 @@
         '<div class="ag-uid-actions"><button type="button" class="ag-uid-btn ag-uid-btn--go" id="agUidOk">OK</button></div>'
       );
       function finish(chosen) {
-        player.uid = chosen;
-        localSave(chosen, { uid: chosen, name: player.name || 'Player', avatar: player.avatar || '' });
-        ov.close();
-        done(chosen);
+        var contact = player.contact || (window.AUTH_USER && window.AUTH_USER.email) || '';
+        register({
+          uid: chosen, name: player.name || 'Player',
+          avatar: player.avatar || '', contact: contact
+        }).then(function (result) {
+          if (!result.ok) {
+            ov.node.querySelector('#agUidError').textContent = result.error || 'Could not save this UID.';
+            ov.node.querySelector('#agUidCustomBox').hidden = false;
+            return;
+          }
+          player.uid = chosen;
+          localSave(chosen, {
+            uid: chosen, name: player.name || 'Player',
+            avatar: player.avatar || '', contact: contact
+          });
+          ov.close();
+          done(chosen);
+        }).catch(function (error) {
+          ov.node.querySelector('#agUidError').textContent = error.message || 'Could not save this UID.';
+          ov.node.querySelector('#agUidCustomBox').hidden = false;
+        });
       }
       ov.node.querySelector('#agUidOk').onclick = function () { finish(uid); };
       ov.node.querySelector('#agUidCustom').onclick = function () {
@@ -166,6 +196,13 @@
       '<p class="ag-uid-msg">Enter Second Player UID</p>' +
       '<input class="ag-uid-input" id="agFriendUid" inputmode="numeric" maxlength="4" placeholder="4-digit UID">' +
       '<div class="ag-uid-error" id="agFriendError"></div>' +
+      '<button type="button" class="ag-uid-btn ag-uid-btn--offline" id="agPlayOffline">Play Offline</button>' +
+      '<div class="ag-uid-create ag-uid-offline" id="agOfflineBox" hidden>' +
+        '<label>Player 1 name <input id="agOfflineP1" maxlength="24" placeholder="First player name"></label>' +
+        '<label>Player 2 name <input id="agOfflineP2" maxlength="24" placeholder="Second player name"></label>' +
+        '<button type="button" class="ag-uid-btn ag-uid-btn--go" id="agOfflineStart">Start Offline Match</button>' +
+        '<div class="ag-uid-error" id="agOfflineError" aria-live="polite"></div>' +
+      '</div>' +
       '<div class="ag-uid-create-wrap"><button type="button" class="ag-uid-link" id="agFriendCreate">Create One</button></div>' +
       '<div class="ag-uid-create" id="agFriendCreateBox" hidden>' +
         '<label>Name <input id="agNewName" maxlength="24" placeholder="Second player name"></label>' +
@@ -180,6 +217,24 @@
         '<button type="button" class="ag-uid-btn ag-uid-btn--ghost" id="agFriendCancel">Cancel</button>' +
       '</div>'
     );
+    ov.node.querySelector('#agPlayOffline').onclick = function () {
+      var box = ov.node.querySelector('#agOfflineBox');
+      box.hidden = !box.hidden;
+      if (!box.hidden) ov.node.querySelector('#agOfflineP1').focus();
+    };
+    ov.node.querySelector('#agOfflineStart').onclick = function () {
+      var name1 = String(ov.node.querySelector('#agOfflineP1').value || '').trim().slice(0, 24);
+      var name2 = String(ov.node.querySelector('#agOfflineP2').value || '').trim().slice(0, 24);
+      var err = ov.node.querySelector('#agOfflineError');
+      if (!name1 || !name2) { err.textContent = 'Enter names for both players.'; return; }
+      var stamp = Date.now().toString(36);
+      ov.close();
+      onReady({
+        id: 'offline-p2-' + stamp, uid: '', name: name2, avatar: '', offline: true
+      }, {
+        id: 'offline-p1-' + stamp, uid: '', name: name1, avatar: '', offline: true
+      });
+    };
     var avBox = ov.node.querySelector('#agNewAvatars');
     avBox.addEventListener('click', function (e) {
       var b = e.target.closest('[data-av]'); if (!b) return;
@@ -242,6 +297,7 @@
     isTaken: isTaken,
     unique: unique,
     register: register,
+    lookupByContact: lookupByContact,
     show: showUid,
     friendsModal: friendsModal
   };

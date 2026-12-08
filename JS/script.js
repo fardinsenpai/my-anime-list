@@ -11019,6 +11019,7 @@ var AUTH_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsIn
 // would throw a temporal-dead-zone error and break the rest of the file.
 var AUTH_USER = null;        // { id, email, name, first, avatar } or null
 var authClientRef = null;
+var ACCOUNT_UID_LOOKUPS = {};
 // A phone number used as a login name is stored internally as "<digits>@phone.fardinanimehub.com"
 // so it can work exactly like an email address with a password — no SMS provider needed.
 // NB: this domain must NOT be a reserved one (example.com, .local, .invalid …) — Supabase
@@ -11181,6 +11182,7 @@ function renderAccountUI() {
   var popName = document.getElementById('accountPopName');
   var popMail = document.getElementById('accountPopMail');
   var popAv = document.getElementById('accountPopAv');
+  var popUid = document.getElementById('accountPopUid');
 
   if (AUTH_USER) {
     btn.setAttribute('title', 'Signed in as ' + (AUTH_USER.first || AUTH_USER.email) + ' — click for options');
@@ -11194,12 +11196,42 @@ function renderAccountUI() {
       popMail.textContent = mailTxt;
     }
     paintAccountAvatar(popAv);
+    if (popUid) {
+      popUid.hidden = false;
+      var cachedPlayer = null;
+      try { cachedPlayer = JSON.parse(localStorage.getItem('game_player_v1') || 'null'); } catch (e) {}
+      if (cachedPlayer && cachedPlayer.id === AUTH_USER.id && /^\d{4}$/.test(String(cachedPlayer.uid || ''))) {
+        popUid.textContent = 'Player UID: ' + cachedPlayer.uid;
+      } else {
+        popUid.textContent = 'Player UID: checking…';
+        var uidEmail = String(AUTH_USER.email || '').trim();
+        if (uidEmail && window.GameUid && typeof window.GameUid.lookupByContact === 'function') {
+          if (!ACCOUNT_UID_LOOKUPS[uidEmail]) {
+            ACCOUNT_UID_LOOKUPS[uidEmail] = window.GameUid.lookupByContact(uidEmail);
+          }
+          var lookupEmail = uidEmail;
+          ACCOUNT_UID_LOOKUPS[uidEmail].then(function (uid) {
+            if (AUTH_USER && AUTH_USER.email === lookupEmail && popUid.isConnected) {
+              popUid.textContent = uid ? 'Player UID: ' + uid : 'Player UID: not set yet';
+            }
+          }).catch(function (error) {
+            console.error('Account UID lookup failed:', error);
+            if (AUTH_USER && AUTH_USER.email === lookupEmail && popUid.isConnected) {
+              popUid.textContent = 'Player UID: unavailable';
+            }
+          });
+        } else {
+          popUid.textContent = 'Player UID: not set yet';
+        }
+      }
+    }
   } else {
     btn.setAttribute('title', 'Sign in with Google');
     paintAccountAvatar(av);
     paintAccountAvatar(popAv);
     if (gIc) gIc.hidden = false;
     if (txt) txt.textContent = 'Sign in';
+    if (popUid) { popUid.hidden = true; popUid.textContent = ''; }
     if (pop) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
   }
 }

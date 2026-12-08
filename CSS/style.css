@@ -6651,6 +6651,8 @@ body.perf-no-glow .poster-wrap img { transition: none !important; }
 .account-pop-av svg { width: 25px; height: 25px; }
 .account-pop-name { font-family: 'Orbitron', monospace; font-size: 0.8rem; font-weight: 700; color: #f5c518; }
 .account-pop-mail { font-size: 0.78rem; color: #b9b9d0; word-break: break-all; }
+.account-pop-uid { margin-top: 3px; color: #00d9e8; font: 700 0.72rem 'Rajdhani', sans-serif; letter-spacing: .5px; }
+.account-pop-uid[hidden] { display: none; }
 
 .account-pop-btn {
   width: 100%;

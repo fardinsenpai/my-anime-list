@@ -2919,3 +2919,64 @@
 @media (max-width: 640px) {
   .body-games { padding-top: 64px; }
 }
+.ag-room-ready { justify-content: flex-end; }
+.ag-room-ready-btn { border-color: rgba(255, 91, 91, .7); background: rgba(255, 55, 75, .2); color: #ffdfe3; }
+.ag-room-ready-btn.on { border-color: rgba(62, 220, 133, .8); background: rgba(36, 190, 105, .2); color: #c9ffdf; }
+.ag-room-ready-btn:disabled { opacity: .56; }
+.ag-room-reminder {
+  display: block; margin: -4px 0 10px auto; border: 0; background: transparent;
+  color: #8feaff; font: 600 11px 'Rajdhani', sans-serif; text-decoration: underline; cursor: pointer;
+}
+.ag-room-presence-list { margin: 12px 0; color: rgba(232,250,255,.62); font-size: 11px; }
+.ag-room-presence-list > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.ag-room-person-pill { max-width: 100%; padding: 4px 9px; border: 1px solid rgba(0,242,254,.18); border-radius: 999px; background: rgba(0,242,254,.05); color: #e8faff; overflow-wrap: anywhere; }
+.ag-room-person-pill small { color: #f0a8ff; }
+.ag-room-chat-compose { display: flex; gap: 7px; min-width: 0; }
+.ag-room-chat-compose input { flex: 1 1 0; min-width: 0; min-height: 38px; box-sizing: border-box; padding: 7px 10px; border: 1px solid rgba(0,242,254,.24); border-radius: 9px; background: #05070b; color: #e8faff; font: 14px 'Rajdhani', sans-serif; }
+.ag-room-win-box { margin-top: 14px; padding: 10px; border: 1px solid rgba(255,215,0,.2); border-radius: 11px; background: rgba(255,215,0,.035); color: #ffd700; font-size: 12px; }
+.ag-room-win-box > div { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; color: #e8faff; }
+.ag-room-win-box > div > span { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.ag-room-countdown-overlay { position: fixed; inset: 0; z-index: 100300; display: grid; place-items: center; overflow: hidden; background: rgba(0,0,0,.97); color: #fff; font: 900 clamp(6rem, 28vw, 22rem) 'Orbitron', sans-serif; letter-spacing: .04em; text-shadow: 0 0 24px #00f2fe, 0 0 70px rgba(255,45,120,.72); }
+.ag-room-countdown-pop { animation: agRoomCountPop .92s cubic-bezier(.16,.72,.26,1) both; }
+@keyframes agRoomCountPop { from { opacity: 0; transform: scale(2.2); } 30% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
+.ag-opponent-finished { position: fixed; z-index: 100320; top: 16px; left: 50%; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; transform: translate(-50%,-12px); padding: 12px 16px; border: 1px solid rgba(255,91,91,.65); border-radius: 12px; background: #080808; color: #fff; text-align: center; font: 800 14px 'Rajdhani', sans-serif; opacity: 0; pointer-events: none; transition: .2s ease; overflow-wrap: anywhere; }
+.ag-opponent-finished.on { transform: translate(-50%,0); opacity: 1; }
+.ag-room-final-scores { display: grid; gap: 8px; width: min(100%, 520px); margin: 14px auto; }
+.ag-room-final-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: rgba(255,255,255,.035); text-align: left; }
+.ag-room-final-row.is-winner { border-color: rgba(255,215,0,.62); background: rgba(255,215,0,.07); }
+.ag-room-final-avatar { position: relative; flex: 0 0 36px; width: 36px; height: 36px; }
+.ag-room-final-avatar .ag-turn-ava { width: 36px; height: 36px; }
+.ag-room-crown { position: absolute; top: -12px; left: 10px; color: #ffd700; font-size: 22px; text-shadow: 0 2px 6px #000; }
+.ag-room-final-copy { display: grid; min-width: 0; gap: 2px; color: #fff; }
+.ag-room-final-copy b, .ag-room-final-copy span { overflow-wrap: anywhere; }
+.ag-room-final-copy span, .ag-room-still-playing, .ag-room-result-wait { color: rgba(255,255,255,.6); font-size: 12px; }
+.ag-room-winner-badge { margin-left: auto; color: #ffd700; font-size: 10px; letter-spacing: .08em; }
+.ag-room-final-actions { display: grid; justify-items: center; gap: 10px; }
+.ag-room-return-count { color: rgba(255,255,255,.62); font-size: 12px; }
+.ag-mini-game { display: grid; justify-items: center; gap: 12px; min-width: 0; width: 100%; }
+.ag-mini-status, .ag-mini-feedback { color: rgba(232,250,255,.72); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+.ag-mini-clue, .ag-relic-item { max-width: 100%; padding: 12px; border: 1px solid rgba(0,242,254,.22); border-radius: 12px; background: rgba(0,242,254,.06); color: #e8faff; text-align: center; overflow-wrap: anywhere; }
+.ag-mini-orb { font-size: clamp(42px, 12vw, 72px); filter: drop-shadow(0 0 16px rgba(0,242,254,.5)); }
+.ag-mini-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.ag-relic-boxes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; width: 100%; }
+.ag-relic-box { display: grid; place-items: center; min-width: 0; min-height: 72px; padding: 8px 4px; font-size: 23px; }
+.ag-relic-box small { font-size: 9px; }
+.ag-ttt-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 300px); }
+.ag-ttt-cell { aspect-ratio: 1; min-width: 0; border: 1px solid rgba(0,242,254,.3); border-radius: 12px; background: rgba(0,242,254,.06); color: #fff; font: 900 clamp(28px, 10vw, 52px) 'Orbitron', sans-serif; cursor: pointer; }
+.ag-ttt-cell.mark-x { color: #00f2fe; }
+.ag-ttt-cell.mark-o { color: #ff6b9b; }
+.ag-ttt-cell:disabled { cursor: default; opacity: .8; }
+.ag-memory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: min(100%, 440px); }
+.ag-memory-card { min-width: 0; min-height: 68px; padding: 6px; border: 1px solid rgba(0,242,254,.3); border-radius: 10px; background: rgba(0,242,254,.07); color: #fff; font: 700 11px 'Rajdhani', sans-serif; overflow-wrap: anywhere; cursor: pointer; }
+.ag-memory-card.face-up { border-color: rgba(255,215,0,.52); background: rgba(255,215,0,.1); }
+.ag-memory-card:disabled { cursor: default; }
+.ag-reflex-button, .ag-tap-target { min-width: min(100%, 220px); min-height: 58px; font-size: 16px; }
+@media (max-width: 640px) {
+  .ag-room-ready { justify-content: stretch; }
+  .ag-room-ready > button { flex: 1 1 100%; }
+  .ag-room-win-box > div { display: grid; }
+  .ag-room-countdown-overlay { font-size: clamp(5rem, 36vw, 14rem); }
+  .ag-room-final-row { padding: 8px; }
+  .ag-relic-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ag-memory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

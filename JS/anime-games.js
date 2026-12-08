@@ -33,7 +33,31 @@
   /* pass-and-play / play-with-friends state */
   var match = null;
   var primaryPlayer = null;
+  var preserveMatchOnStart = false;
   var roomSeries = null;
+  var roomEventOff = null, roomFinalTimer = null, roomFinishNoticeTimer = null;
+  var roomGameAction = null;
+  var miniGameTimeouts = [], miniGameIntervals = [];
+
+  function scheduleMiniTimeout(callback, delay) {
+    var timer = setTimeout(function () {
+      miniGameTimeouts = miniGameTimeouts.filter(function (id) { return id !== timer; });
+      callback();
+    }, delay);
+    miniGameTimeouts.push(timer);
+    return timer;
+  }
+  function scheduleMiniInterval(callback, delay) {
+    var timer = setInterval(callback, delay);
+    miniGameIntervals.push(timer);
+    return timer;
+  }
+  function clearMiniGameTimers() {
+    miniGameTimeouts.forEach(function (timer) { clearTimeout(timer); });
+    miniGameIntervals.forEach(function (timer) { clearInterval(timer); });
+    miniGameTimeouts = [];
+    miniGameIntervals = [];
+  }
 
   /* ─────────────────────────────────────────── helpers */
   function el(tag, cls, html) {
@@ -350,7 +374,7 @@
   }
   /* only a score that breaks into the top three is sent to the cloud */
   function saveScore(gameKey, score, maxScore) {
-    if (!player) return Promise.resolve(false);
+    if (!player || player.offline) return Promise.resolve(false);
     return readSession().then(function (sess) {
       var uid = (sess && sess.user && sess.user.id) || player.id;
       if (!uid || String(uid).indexOf('u-') === 0) return false;
@@ -443,6 +467,19 @@
     }
     signedIn().then(function (ok) {
       if (!ok) {
+        if (navigator.onLine === false) {
+          openGate('PLAY OFFLINE', 'You are offline. Add a name to play locally; no UID or sign-in is needed.', null, function (name) {
+            player = {
+              id: 'offline-' + Date.now().toString(36),
+              uid: '',
+              name: String(name || '').trim().slice(0, 24) || 'Player 1',
+              avatar: '',
+              offline: true
+            };
+            cb();
+          });
+          return;
+        }
         openGate('Sign in to play', 'The games keep a leaderboard with your name, so you need to sign in first.', null, function () {
           if (typeof toast === 'function') toast('Sign in to play the games', 'err');
         });
@@ -1002,22 +1039,24 @@
     if (!p) { host.innerHTML = ''; return; }
     host.innerHTML = avatarTag(p, 'ag-turn-ava--sm') + '<span>' + esc(p.name) + "'s Turn</span>";
   }
-  function clickFreshStart() {
-    var start = document.querySelector('#agStage .ag-start .ag-btn--go');
-    if (start) start.click();
-    else requestAnimationFrame(function () {
-      var s = document.querySelector('#agStage .ag-start .ag-btn--go');
-      if (s) s.click();
-    });
+  function clickFreshStart(keepMatch) {
+    function click() {
+      var start = document.querySelector('#agStage .ag-start .ag-btn--go');
+      if (!start) return;
+      preserveMatchOnStart = !!keepMatch;
+      start.click();
+    }
+    if (document.querySelector('#agStage .ag-start .ag-btn--go')) click();
+    else requestAnimationFrame(click);
   }
-  function beginMatch(key, p2, onStart) {
+  function beginMatch(key, p2) {
     primaryPlayer = player;
     match = { key: key, players: [player, p2], turn: 0, results: [] };
     /* the first player is randomised, so Player 1 is not always first */
     if (Math.random() < 0.5) match.players.reverse();
     player = match.players[0];
     openGameScreen(key);
-    requestAnimationFrame(function () { paintTurn(); onStart(); });
+    requestAnimationFrame(function () { paintTurn(); clickFreshStart(true); });
   }
   function restartMatch() {
     if (!match) { clickFreshStart(); return; }
@@ -1027,7 +1066,7 @@
     match.turn = 0; match.results = [];
     player = match.players[0];
     openGameScreen(key);
-    requestAnimationFrame(function () { paintTurn(); clickFreshStart(); });
+    requestAnimationFrame(function () { paintTurn(); clickFreshStart(true); });
   }
   function showMatchResult(key, wrap, max) {
     var a = match.results[0], b = match.results[1];
@@ -1091,10 +1130,15 @@
     });
   }
   function finishRoomSeries(key, score, wrap, max) {
+    var runMs = elapsedMs();
     stopTimer();
-    roomSeries.results.push({ key: key, score: score, max: max });
+    roomSeries.results.push({ key: key, score: score, max: max, ms: runMs });
+    var isLast = roomSeries.index + 1 >= roomSeries.games.length;
     if (window.GameRooms && typeof window.GameRooms.pushResult === 'function') {
-      window.GameRooms.pushResult(key, player, score, max, roomSeries.index, roomSeries.games.length, roomSeries.mode);
+      window.GameRooms.pushResult(
+        key, player, score, max, roomSeries.index, roomSeries.games.length,
+        roomSeries.mode, runMs, isLast
+      );
     }
     saveScore(key, score, max).catch(function (error) {
       console.error('Room score save failed:', error);
@@ -1121,39 +1165,119 @@
       };
       return;
     }
-    var totalScore = roomSeries.results.reduce(function (sum, result) { return sum + result.score; }, 0);
-    var totalMax = roomSeries.results.reduce(function (sum, result) { return sum + result.max; }, 0);
     var points = roomSeries.results.reduce(function (sum, result) {
       return sum + (result.max ? result.score / result.max : 0);
     }, 0);
     if (window.GameRooms && typeof window.GameRooms.pushSeriesTotal === 'function') {
       window.GameRooms.pushSeriesTotal(roomSeries.mode, points, roomSeries.games.length);
     }
-    wrap.querySelector('#agStage').innerHTML =
-      '<div class="ag-result ag-room-series-result">' +
-        '<div class="ag-result-bubble">' + (roomSeries.mode === 'tournament' ? 'TOURNAMENT COMPLETE' : 'SERIES COMPLETE') + '</div>' +
-        '<div class="ag-result-score">' + totalScore + ' / ' + totalMax + '</div>' +
-        '<div class="ag-result-time">COMBINED POINTS <b>' + points.toFixed(2) + ' / ' + roomSeries.games.length + '</b></div>' +
-        '<div class="ag-match-scores">' + roomSeries.results.map(function (result) {
-          var game = GAME_BY_KEY[result.key];
-          return '<div class="ag-match-row"><span class="ag-match-name">' + esc(game ? game.title : result.key) +
-            '</span><span class="ag-match-score">' + result.score + ' / ' + result.max + '</span></div>';
-        }).join('') + '</div>' +
-        '<div class="ag-result-actions">' +
-          '<button class="ag-btn ag-btn--go" id="agRoomSeriesAgain">PLAY AGAIN</button>' +
-          '<button class="ag-btn ag-btn--ghost" id="agRoomSeriesHub">ALL GAMES</button>' +
+    roomSeries.localFinished = true;
+    roomSeries.wrap = wrap;
+    roomSeries.localPoints = points;
+    renderRoomSeriesFinal();
+  }
+  function showRoomFinishNotice(name) {
+    var notice = document.getElementById('agOpponentFinished');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.id = 'agOpponentFinished';
+      notice.className = 'ag-opponent-finished';
+      notice.setAttribute('role', 'status');
+      document.body.appendChild(notice);
+    }
+    notice.textContent = String(name || 'Opponent') + ' Already finished the game hurry up!';
+    notice.classList.add('on');
+    if (roomFinishNoticeTimer) clearTimeout(roomFinishNoticeTimer);
+    roomFinishNoticeTimer = setTimeout(function () { notice.classList.remove('on'); }, 6000);
+  }
+  function totalRoomResult(results) {
+    var total = { score: 0, max: 0, ms: 0, count: 0 };
+    Object.keys(results || {}).forEach(function (index) {
+      var result = results[index];
+      if (!result) return;
+      total.score += Number(result.score) || 0;
+      total.max += Number(result.max) || 0;
+      total.ms += Number(result.ms != null ? result.ms : result.elapsed) || 0;
+      total.count++;
+    });
+    return total;
+  }
+  function renderRoomSeriesFinal() {
+    if (!roomSeries || !roomSeries.localFinished || !roomSeries.wrap) return;
+    var local = totalRoomResult(roomSeries.results);
+    var remote = totalRoomResult(roomSeries.remoteResults);
+    var completedBoth = remote.count >= roomSeries.games.length;
+    var winnerSide = null;
+    if (completedBoth) {
+      if (local.score > remote.score) winnerSide = roomSeries.side;
+      else if (remote.score > local.score) winnerSide = roomSeries.side === 'host' ? 'guest' : 'host';
+      else if (local.ms < remote.ms) winnerSide = roomSeries.side;
+      else if (remote.ms < local.ms) winnerSide = roomSeries.side === 'host' ? 'guest' : 'host';
+      else winnerSide = 'tie';
+    }
+    var localPlayer = roomSeries.side === 'host' ? roomSeries.host : roomSeries.guest;
+    var otherPlayer = roomSeries.side === 'host' ? roomSeries.guest : roomSeries.host;
+    var otherSide = roomSeries.side === 'host' ? 'guest' : 'host';
+    function resultRow(p, total, isWinner) {
+      return '<div class="ag-room-final-row' + (isWinner ? ' is-winner' : '') + '">' +
+        '<div class="ag-room-final-avatar">' + avatarTag(p, 'ag-turn-ava--sm') +
+          (isWinner ? '<span class="ag-room-crown" aria-label="Winner">♛</span>' : '') + '</div>' +
+        '<div class="ag-room-final-copy"><b>' + esc(p.name) + '</b>' +
+          '<span>' + total.score + ' points · ' + fmtTime(total.ms) + '</span></div>' +
+        (isWinner ? '<strong class="ag-room-winner-badge">WINNER</strong>' : '') +
+        '</div>';
+    }
+    var headline = completedBoth
+      ? winnerSide === 'tie' ? 'MATCH TIED' : (winnerSide === roomSeries.side ? 'YOU WIN!' : esc(otherPlayer.name) + ' WINS!')
+      : 'YOUR RESULT';
+    var details = completedBoth
+      ? 'Higher score wins; ties go to the faster finish.'
+      : esc(otherPlayer.name) + ' is still playing';
+    var stage = roomSeries.wrap.querySelector('#agStage');
+    if (!stage) return;
+    stage.innerHTML =
+      '<div class="ag-result ag-room-series-result ag-room-final-result">' +
+        '<div class="ag-result-bubble">' + headline + '</div>' +
+        '<div class="ag-room-final-scores">' +
+          resultRow(localPlayer, local, completedBoth && winnerSide === roomSeries.side) +
+          (completedBoth
+            ? resultRow(otherPlayer, remote, winnerSide === otherSide)
+            : '<div class="ag-room-still-playing">' + details + '</div>') +
+        '</div>' +
+        (completedBoth ? '<div class="ag-result-time">' + details + '</div>' : '') +
+        '<div class="ag-room-final-actions">' +
+          (completedBoth
+            ? '<button class="ag-btn ag-btn--go" id="agRoomSeriesAgain">PLAY AGAIN</button>' +
+              '<div class="ag-room-return-count" id="agRoomReturnCount"></div>'
+            : '<div class="ag-room-result-wait">Waiting for the other player to finish…</div>') +
         '</div>' +
       '</div>';
-    wrap.querySelector('#agRoomSeriesAgain').onclick = function () {
-      roomSeries.index = 0;
-      roomSeries.results = [];
-      launchRoomSeriesGame();
+    if (!completedBoth) return;
+    if (!roomSeries.returnAt) roomSeries.returnAt = Date.now() + 10000;
+    var returnButton = roomSeries.wrap.querySelector('#agRoomSeriesAgain');
+    returnButton.onclick = function () {
+      if (roomFinalTimer) { clearInterval(roomFinalTimer); roomFinalTimer = null; }
+      if (window.GameRooms && window.GameRooms.returnToLobby) window.GameRooms.returnToLobby(winnerSide);
     };
-    wrap.querySelector('#agRoomSeriesHub').onclick = function () {
-      roomSeries = null; match = null; player = primaryPlayer || player; renderHub();
-    };
+    function updateReturnCount() {
+      if (!roomSeries || !roomSeries.wrap) return;
+      var seconds = Math.max(0, Math.ceil((roomSeries.returnAt - Date.now()) / 1000));
+      var count = roomSeries.wrap.querySelector('#agRoomReturnCount');
+      if (count) count.textContent = 'Back to the lobby (' + seconds + 's)';
+      if (!seconds) {
+        if (roomFinalTimer) { clearInterval(roomFinalTimer); roomFinalTimer = null; }
+        if (window.GameRooms && window.GameRooms.returnToLobby) window.GameRooms.returnToLobby(winnerSide);
+      }
+    }
+    updateReturnCount();
+    if (!roomFinalTimer) roomFinalTimer = setInterval(updateReturnCount, 1000);
   }
   function startRoomMatch(key, host, guest, side, options) {
+    roomGameAction = null;
+    if (roomFinalTimer) { clearInterval(roomFinalTimer); roomFinalTimer = null; }
+    if (roomFinishNoticeTimer) { clearTimeout(roomFinishNoticeTimer); roomFinishNoticeTimer = null; }
+    var oldNotice = document.getElementById('agOpponentFinished');
+    if (oldNotice) oldNotice.classList.remove('on');
     var local = readPlayer() || {};
     var roomPlayer = side === 'guest' ? guest : host;
     match = null;
@@ -1169,8 +1293,35 @@
       mode: options.mode || 'single',
       games: Array.isArray(options.gameKeys) && options.gameKeys.length ? options.gameKeys.slice() : [key],
       index: 0,
-      results: []
+      results: [],
+      remoteResults: {},
+      side: side,
+      host: host,
+      guest: guest,
+      localFinished: false,
+      wrap: null
     };
+    if (roomEventOff) roomEventOff();
+    if (window.GameRooms && window.GameRooms.onMatchEvent) {
+      roomEventOff = window.GameRooms.onMatchEvent(function (event) {
+        if (!event) return;
+        if (event.type === 'game_action') {
+          if (roomGameAction) roomGameAction(event);
+          return;
+        }
+        if (!roomSeries || event.type !== 'result' || event.side === roomSeries.side) return;
+        roomSeries.remoteResults[event.seriesIndex || 0] = {
+          score: Number(event.score) || 0,
+          max: Number(event.max) || 0,
+          elapsed: Number(event.elapsed) || 0
+        };
+        if (event.finishedSeries) {
+          roomSeries.remoteFinished = true;
+          showRoomFinishNotice(event.name || (side === 'host' ? guest.name : host.name));
+        }
+        renderRoomSeriesFinal();
+      });
+    }
     launchRoomSeriesGame();
   }
 
@@ -1247,6 +1398,7 @@
 
   function openGameScreen(key) {
     clearPageLocks();
+    clearMiniGameTimers();
     var g = GAME_BY_KEY[key];
     var host = gamesHost();
     if (!host) return;
@@ -1306,6 +1458,11 @@
     host.appendChild(wrap);
     wrap.querySelector('#agGameClose').onclick = function () {
       stopTimer();
+      clearMiniGameTimers();
+      if (roomFinalTimer) { clearInterval(roomFinalTimer); roomFinalTimer = null; }
+      if (roomFinishNoticeTimer) { clearTimeout(roomFinishNoticeTimer); roomFinishNoticeTimer = null; }
+      if (roomEventOff) { roomEventOff(); roomEventOff = null; }
+      roomGameAction = null;
       roomSeries = null;
       if (match) { match = null; player = primaryPlayer || player; }
       renderHub();
@@ -1377,7 +1534,10 @@
       if (n) n.hidden = false;
     });
     /* games that have no designed skip path get no skip strip at all */
-    if (api.key === 'memory' || api.key === 'arcade') {
+    if ([
+      'memory', 'arcade', 'relic', 'airhockey', 'tug', 'kunai', 'ttt',
+      'memory2', 'pong', 'jutsu', 'shadowrace', 'bounty', 'quote'
+    ].indexOf(api.key) !== -1) {
       var skip = play.querySelector('#agSkipRow');
       if (skip) skip.hidden = true;
     }
@@ -1504,12 +1664,20 @@
         howToBlock(key) +
       '</div>';
     var b = api.stage.querySelector('#' + btnId);
-    if (b) b.onclick = function () { if (match) { match = null; player = primaryPlayer || player; } onStart(); };
+    if (b) b.onclick = function () {
+      var keepMatch = preserveMatchOnStart;
+      preserveMatchOnStart = false;
+      if (match && !keepMatch) { match = null; player = primaryPlayer || player; }
+      onStart();
+    };
     var f = api.stage.querySelector('#agFriendsBtn');
     if (f) {
       f.onclick = function () {
         if (!window.GameUid) return;
-        window.GameUid.friendsModal(function (p2) { beginMatch(key, p2, onStart); });
+        window.GameUid.friendsModal(function (p2, localP1) {
+          if (localP1) player = localP1;
+          beginMatch(key, p2);
+        });
       };
     }
     var online = api.stage.querySelector('#agOnlineBtn');
@@ -2423,6 +2591,7 @@
   /* ─────────────────────────────────────────── the end of a game */
   function finishGame(key, score, wrap, max) {
     clearPageLocks();
+    clearMiniGameTimers();
     var g = GAME_BY_KEY[key];
     max = max || 5;
     if (roomSeries && roomSeries.currentKey === key) {
@@ -2442,7 +2611,7 @@
         match.turn = 1;
         player = match.players[1];
         openGameScreen(key);
-        requestAnimationFrame(function () { paintTurn(); clickFreshStart(); });
+        requestAnimationFrame(function () { paintTurn(); clickFreshStart(true); });
         return;
       }
       showMatchResult(key, wrap, max);
@@ -2526,6 +2695,308 @@
     if (pct > 0) return 'One more run and you have it 😅';
     return 'Zero this time - the list wins today 😤';
   }
+  function buildTicTacToe(api) {
+    startScreen(api, 'ttt', GAME_BY_KEY.ttt.title,
+      'Play the live room match as X or O, or challenge the CPU offline. Three in a row wins.',
+      'agTttStart', function () {
+        var board = ['', '', '', '', '', '', '', '', ''];
+        var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        var room = !!(window.GameRooms && window.GameRooms.currentRoom && window.GameRooms.currentRoom());
+        var localMark = room && window.GameRooms.role
+          ? (window.GameRooms.role() === 'host' ? 'X' : 'O')
+          : 'X';
+        var turnMark = 'X', moveCount = 0, finished = false, cpuTimer = null;
+        api.round = 1; api.rounds = 1; api.score = 0;
+        function outcome() {
+          for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            if (board[line[0]] && board[line[0]] === board[line[1]] && board[line[1]] === board[line[2]]) return board[line[0]];
+          }
+          return moveCount === 9 ? 'draw' : '';
+        }
+        function endGame(result) {
+          if (finished) return;
+          finished = true;
+          roomGameAction = null;
+          if (cpuTimer) clearTimeout(cpuTimer);
+          api.score = result === 'draw' ? 0 : (result === localMark ? 1 : 0);
+          roundHead(api, 'Match complete');
+          api.stage.innerHTML =
+            '<div class="ag-result-bubble">' + esc(result === 'draw' ? 'DRAW!' : result + ' WINS!') + '</div>' +
+            '<p class="ag-start-note">' + esc(result === 'draw' ? 'The board is even.' : (result === localMark ? 'Great match!' : 'Try another strategy!')) + '</p>';
+          scheduleMiniTimeout(function () { api.finish(api.score, 1); }, 800);
+        }
+        function drawBoard() {
+          if (finished) return;
+          roundHead(api, room ? 'Live Tic-Tac-Toe' : 'Tic-Tac-Toe vs CPU');
+          var canMove = room ? turnMark === localMark : turnMark === 'X';
+          api.stage.innerHTML =
+            '<div class="ag-mini-game ag-ttt-game">' +
+              '<div class="ag-mini-status">' + (room
+                ? (canMove ? 'Your turn (' + localMark + ')' : 'Waiting for opponent (' + turnMark + ')')
+                : (turnMark === 'X' ? 'Your turn' : 'CPU thinking…')) + '</div>' +
+              '<div class="ag-ttt-board">' + board.map(function (mark, index) {
+                return '<button type="button" class="ag-ttt-cell' + (mark ? ' has-mark mark-' + mark.toLowerCase() : '') +
+                  '" data-ttt-cell="' + index + '"' + (mark || !canMove ? ' disabled' : '') + '>' + esc(mark) + '</button>';
+              }).join('') + '</div></div>';
+          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-ttt-cell]'), function (button) {
+            button.onclick = function () { applyMove(Number(button.getAttribute('data-ttt-cell')), localMark, true); };
+          });
+        }
+        function applyMove(index, mark, localMove) {
+          if (finished || index < 0 || index > 8 || board[index] || mark !== turnMark) return;
+          board[index] = mark;
+          moveCount++;
+          if (room && localMove && window.GameRooms.sendGameAction) {
+            window.GameRooms.sendGameAction({ gameKey: 'ttt', moveIndex: index, sequence: moveCount - 1 });
+          }
+          var result = outcome();
+          if (result) { endGame(result); return; }
+          turnMark = mark === 'X' ? 'O' : 'X';
+          drawBoard();
+          if (!room && turnMark === 'O') {
+            cpuTimer = scheduleMiniTimeout(function () {
+              var free = [];
+              board.forEach(function (cell, cellIndex) { if (!cell) free.push(cellIndex); });
+              applyMove(pick(free), 'O', false);
+            }, 360);
+          }
+        }
+        if (room) {
+          roomGameAction = function (event) {
+            if (finished || event.gameKey !== 'ttt' || event.sequence !== moveCount) return;
+            var mark = event.side === 'host' ? 'X' : 'O';
+            applyMove(Number(event.moveIndex), mark, false);
+          };
+        } else roomGameAction = null;
+        drawBoard();
+      });
+  }
+  function buildRecentMiniGame(api) {
+    var title = GAME_BY_KEY[api.key].title;
+    var notes = {
+      relic: 'Search five sealed boxes for anime relics. Find the hidden relic to score a point.',
+      airhockey: 'Read the puck and choose the correct lane before the rival blocks it.',
+      tug: 'Tap fast to pull the chakra rope to your side before time runs out.',
+      kunai: 'Wait for the strike signal, then react quickly. Early taps cost a round.',
+      memory2: 'Flip cards and match every anime pair in as few moves as you can.',
+      pong: 'Predict the incoming energy orb and return it to the correct side.',
+      jutsu: 'Choose a hand sign and outsmart the rival in a best-of-five showdown.',
+      shadowrace: 'Use the clues to identify the hidden anime before the timer runs out.',
+      bounty: 'Tap bounty targets for points and avoid the bombs.',
+      quote: 'Decode the emoji clue and choose the anime it points to.'
+    };
+    startScreen(api, api.key, title, notes[api.key], 'agRecentStart', function () {
+      if (api.key === 'relic') return startRelic();
+      if (api.key === 'tug' || api.key === 'bounty') return startTapGame();
+      if (api.key === 'kunai') return startReflex();
+      if (api.key === 'memory2') return startMemory();
+      if (api.key === 'jutsu') return startJutsu();
+      if (api.key === 'airhockey' || api.key === 'pong') return startLaneDuel();
+      startAnimeQuiz();
+    });
+    function showRound(label) {
+      api.round++;
+      roundHead(api, label);
+      api.stage.innerHTML = '';
+    }
+    function startRelic() {
+      api.round = 0; api.rounds = 5; api.score = 0;
+      var hidden = 0;
+      function next() {
+        if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
+        showRound('Relic hunt');
+        hidden = Math.floor(Math.random() * 5);
+        var pool = famousPool();
+        var relic = pool.length ? pick(pool).title : 'Hidden relic';
+        api.stage.innerHTML =
+          '<div class="ag-mini-game"><div class="ag-mini-status">Find the relic · ' + api.score + ' found</div>' +
+          '<div class="ag-relic-item">🔮 ' + esc(relic) + ' relic is hidden in one box</div>' +
+          '<div class="ag-relic-boxes">' + [0,1,2,3,4].map(function (n) {
+            return '<button type="button" class="ag-btn ag-relic-box" data-box="' + n + '">📦<small>BOX ' + (n + 1) + '</small></button>';
+          }).join('') + '</div></div>';
+        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-box]'), function (button) {
+          button.onclick = function () {
+            var found = Number(button.getAttribute('data-box')) === hidden;
+            if (found) api.score++;
+            Array.prototype.forEach.call(api.stage.querySelectorAll('[data-box]'), function (box) { box.disabled = true; });
+            button.textContent = found ? '✨ FOUND!' : 'EMPTY';
+            scheduleMiniTimeout(next, 550);
+          };
+        });
+      }
+      next();
+    }
+    function startLaneDuel() {
+      api.round = 0; api.rounds = 5; api.score = 0;
+      function next() {
+        if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
+        showRound(api.key === 'pong' ? 'Pong return' : 'Air hockey');
+        var target = Math.random() < .5 ? 'LEFT' : 'RIGHT';
+        api.stage.innerHTML =
+          '<div class="ag-mini-game"><div class="ag-mini-status">Round ' + api.round + ' · score ' + api.score + '</div>' +
+          '<div class="ag-mini-orb">' + (api.key === 'pong' ? '🏓' : '🔴') + '</div>' +
+          '<p class="ag-start-note">Predict the incoming lane!</p><div class="ag-mini-controls">' +
+            ['LEFT','RIGHT'].map(function (lane) { return '<button class="ag-btn ag-btn--go" data-lane="' + lane + '">' + lane + '</button>'; }).join('') +
+          '</div></div>';
+        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-lane]'), function (button) {
+          button.onclick = function () {
+            Array.prototype.forEach.call(api.stage.querySelectorAll('[data-lane]'), function (laneButton) { laneButton.disabled = true; });
+            var correct = button.getAttribute('data-lane') === target;
+            if (correct) api.score++;
+            api.stage.insertAdjacentHTML('beforeend', '<p class="ag-mini-feedback">' + (correct ? 'Clean return!' : 'Missed the lane — it came from ' + target) + '</p>');
+            scheduleMiniTimeout(next, 650);
+          };
+        });
+      }
+      next();
+    }
+    function startJutsu() {
+      api.round = 0; api.rounds = 5; api.score = 0;
+      var signs = ['🪨 Rock', '📄 Paper', '✂️ Scissors'];
+      var beats = { '🪨 Rock': '✂️ Scissors', '📄 Paper': '🪨 Rock', '✂️ Scissors': '📄 Paper' };
+      function next() {
+        if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
+        showRound('Hand-sign showdown');
+        api.stage.innerHTML = '<div class="ag-mini-game"><div class="ag-mini-status">Round ' + api.round + ' / 5 · wins ' + api.score + '</div>' +
+          '<div class="ag-mini-controls">' + signs.map(function (sign) {
+            return '<button class="ag-btn" data-sign="' + esc(sign) + '">' + esc(sign) + '</button>';
+          }).join('') + '</div></div>';
+        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-sign]'), function (button) {
+          button.onclick = function () {
+            Array.prototype.forEach.call(api.stage.querySelectorAll('[data-sign]'), function (signButton) { signButton.disabled = true; });
+            var user = button.getAttribute('data-sign'), cpu = pick(signs);
+            var won = beats[user] === cpu, draw = user === cpu;
+            if (won) api.score++;
+            api.stage.insertAdjacentHTML('beforeend', '<p class="ag-mini-feedback">' +
+              (draw ? 'Draw!' : won ? 'Your jutsu wins!' : 'Rival wins this round!') + ' Rival chose ' + esc(cpu) + '</p>');
+            scheduleMiniTimeout(next, 650);
+          };
+        });
+      }
+      next();
+    }
+    function startAnimeQuiz() {
+      api.round = 0; api.rounds = api.key === 'quote' ? 7 : 5; api.score = 0;
+      var pool = famousPool();
+      function next() {
+        if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
+        showRound(api.key === 'shadowrace' ? 'Silhouette speed race' : api.key === 'quote' ? 'Emoji clue' : 'Bounty clue');
+        var answer = pick(pool);
+        var genres = answer.genres && answer.genres.length ? answer.genres.slice(0, 2).join(' / ') : 'Anime';
+        var clue = api.key === 'shadowrace' ? 'Genres: ' + genres + ' · Year: ' + (answer.seasonYear || 'unknown') :
+          api.key === 'quote' ? '🎭 ' + genres + ' · ✨ ' + String(answer.seasonYear || 'classic') :
+            '💰 Bounty clue: ' + genres + ' · ' + (answer.seasonYear || 'unknown');
+        var candidates = choices(pool.map(function (anime) { return anime.title; }), answer.title, 4);
+        api.stage.innerHTML = '<div class="ag-mini-game"><div class="ag-mini-status">Round ' + api.round + ' / ' + api.rounds + ' · score ' + api.score + '</div>' +
+          '<div class="ag-mini-clue">' + esc(clue) + '</div></div>';
+        var buttons = optionsHtml(candidates, answer.title, function (correct) {
+          if (correct) api.score++;
+          api.stage.insertAdjacentHTML('beforeend', '<p class="ag-mini-feedback">' +
+            (correct ? 'Correct!' : 'Answer: ' + esc(answer.title)) + '</p>');
+          scheduleMiniTimeout(next, 600);
+        });
+        api.stage.querySelector('.ag-mini-game').appendChild(buttons);
+      }
+      if (!pool.length) return api.finish(0, api.rounds);
+      next();
+    }
+    function startReflex() {
+      api.round = 0; api.rounds = 3; api.score = 0;
+      var delay = null, startedAt = 0, active = false;
+      function next() {
+        if (api.round >= api.rounds) return api.finish(api.score, 9);
+        showRound('Kunai reflex');
+        active = false;
+        api.stage.innerHTML = '<div class="ag-mini-game"><div class="ag-mini-status">Round ' + api.round + ' / 3 · points ' + api.score + '</div>' +
+          '<button class="ag-btn ag-btn--go ag-reflex-button">WAIT…</button><div class="ag-mini-feedback">Strike only when the button turns gold.</div></div>';
+        var button = api.stage.querySelector('.ag-reflex-button');
+        button.onclick = function () {
+          if (!active) {
+            clearTimeout(delay);
+            button.textContent = 'EARLY!';
+            button.disabled = true;
+            scheduleMiniTimeout(next, 500);
+            return;
+          }
+          active = false;
+          var reaction = Date.now() - startedAt;
+          api.score += reaction < 450 ? 3 : reaction < 800 ? 2 : 1;
+          button.textContent = reaction + ' ms';
+          button.disabled = true;
+          scheduleMiniTimeout(next, 550);
+        };
+        delay = scheduleMiniTimeout(function () {
+          if (!button.isConnected) return;
+          active = true; startedAt = Date.now(); button.textContent = '⚡ STRIKE!';
+        }, 1100 + Math.random() * 1800);
+      }
+      next();
+    }
+    function startMemory() {
+      var pool = shuffle(famousPool().slice()).slice(0, 6);
+      if (pool.length < 6) return api.finish(0, 6);
+      var deck = shuffle(pool.concat(pool)), open = [], matched = {};
+      api.round = 1; api.rounds = 6; api.score = 0;
+      function draw() {
+        roundHead(api, 'Memory card clash');
+        api.stage.innerHTML = '<div class="ag-mini-game"><div class="ag-mini-status">Pairs ' + api.score + ' / 6 · moves ' + api.round + '</div>' +
+          '<div class="ag-memory-grid">' + deck.map(function (item, index) {
+            var faceUp = matched[index] || open.indexOf(index) !== -1;
+            return '<button class="ag-memory-card' + (faceUp ? ' face-up' : '') + '" data-memory="' + index + '"' +
+              (matched[index] || open.length >= 2 ? ' disabled' : '') + '>' +
+              (faceUp ? esc(item.title) : '?') + '</button>';
+          }).join('') + '</div></div>';
+        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-memory]'), function (button) {
+          button.onclick = function () {
+            var index = Number(button.getAttribute('data-memory'));
+            if (open.indexOf(index) !== -1 || matched[index]) return;
+            open.push(index); draw();
+            if (open.length === 2) {
+              api.round++;
+              var first = open[0], second = open[1];
+              if (deck[first].title === deck[second].title) {
+                matched[first] = matched[second] = true; open = []; api.score++; draw();
+                if (api.score === 6) scheduleMiniTimeout(function () { api.finish(api.score, 6); }, 450);
+              } else scheduleMiniTimeout(function () { open = []; draw(); }, 650);
+            }
+          };
+        });
+      }
+      draw();
+    }
+    function startTapGame() {
+      api.round = 1; api.rounds = 1; api.score = 0;
+      roundHead(api, api.key === 'tug' ? 'Chakra tug' : 'Bounty tap');
+      var clicks = 0, endAt = Date.now() + (api.key === 'tug' ? 8000 : 10000), cpu = 0;
+      var cpuTimer = scheduleMiniInterval(function () { cpu += 1; }, api.key === 'tug' ? 720 : 1000);
+      api.stage.innerHTML = '<div class="ag-mini-game"><div class="ag-mini-status" data-tap-time></div>' +
+        '<div class="ag-mini-status" data-tap-score></div><button class="ag-btn ag-btn--go ag-tap-target">' +
+        (api.key === 'tug' ? 'PULL!' : '💰 TAP TARGET') + '</button></div>';
+      var target = api.stage.querySelector('.ag-tap-target');
+      var timeNode = api.stage.querySelector('[data-tap-time]');
+      var scoreNode = api.stage.querySelector('[data-tap-score]');
+      target.onclick = function () {
+        clicks++;
+        var bomb = api.key === 'bounty' && Math.random() < .22;
+        if (bomb) clicks -= 2;
+        scoreNode.textContent = (bomb ? '💣 Bomb! ' : '✨ Nice! ') + 'Your power ' + Math.max(0, clicks) + ' · rival ' + cpu;
+      };
+      var tick = scheduleMiniInterval(function () {
+        var remain = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+        timeNode.textContent = remain + ' seconds left';
+        if (!remain) {
+          clearInterval(tick); clearInterval(cpuTimer);
+          api.score = api.key === 'tug'
+            ? Math.max(0, Math.min(12, clicks - cpu + 6))
+            : Math.max(0, Math.min(15, clicks));
+          api.finish(api.score, api.key === 'tug' ? 12 : 15);
+        }
+      }, 200);
+      timeNode.textContent = 'Ready…';
+      scoreNode.textContent = 'Your power 0 · rival 0';
+    }
+  }
 
   /* ─────────────────────────────────────────── public API */
   var BUILDERS = {
@@ -2541,7 +3012,18 @@
     fight: buildFightGame,
     power: buildPowerGame,
     genre: buildGenreGame,
-    arcade: buildArcadeGame
+    arcade: buildArcadeGame,
+    relic: buildRecentMiniGame,
+    airhockey: buildRecentMiniGame,
+    tug: buildRecentMiniGame,
+    kunai: buildRecentMiniGame,
+    ttt: buildTicTacToe,
+    memory2: buildRecentMiniGame,
+    pong: buildRecentMiniGame,
+    jutsu: buildRecentMiniGame,
+    shadowrace: buildRecentMiniGame,
+    bounty: buildRecentMiniGame,
+    quote: buildRecentMiniGame
   };
 
   /* the itch.io arcade - the games are fetched into Data/itch-games.json */

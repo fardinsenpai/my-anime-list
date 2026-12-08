@@ -158,8 +158,11 @@
     var id = 'c' + Date.now().toString(36);
     state.custom[id] = { title: title, poster: String(poster || '').trim() };
     cards[id] = state.custom[id];
+    var topTier = state.tiers.S ? 'S' : state.order[0];
+    if (topTier && state.tiers[topTier]) state.tiers[topTier].push(id);
     save(); render();
-    toast(title + ' added');
+    toast(title + ' added to ' + (state.names[topTier] || topTier || 'the top tier'));
+    return true;
   }
 
   /* Search Online - ask AniList for a poster URL to fill the custom-anime form */
@@ -513,9 +516,10 @@
     $('#tl2Search', el).addEventListener('input', renderPool);
     $('#tl2SearchOnline', el).addEventListener('click', searchAniListPoster);
     $('#tl2AddGo', el).addEventListener('click', function () {
-      addCustom($('#tl2NewTitle', el).value, $('#tl2NewPoster', el).value);
-      $('#tl2NewTitle', el).value = ''; $('#tl2NewPoster', el).value = '';
-      $('.tl2-addform', el).hidden = true;
+      if (addCustom($('#tl2NewTitle', el).value, $('#tl2NewPoster', el).value)) {
+        $('#tl2NewTitle', el).value = ''; $('#tl2NewPoster', el).value = '';
+        $('.tl2-addform', el).hidden = true;
+      }
     });
 
     el.addEventListener('click', function (e) {
