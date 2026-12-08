@@ -8936,6 +8936,16 @@ body.duel-mode-active #nowStrip { display: none !important; }
   text-underline-offset: 2px;
 }
 .compact-page-footer a:hover { color: #ffd7ea; }
+.compact-page-footer .cpf-top { line-height: 1.45; }
+.compact-page-footer .cpf-top b { color: rgba(255,215,234,.82); font-weight: 700; }
+.compact-page-footer .cpf-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  max-width: 100%;
+}
 .compact-page-footer--grid { grid-column: 1 / -1; }
 
 /* Wish List is a normal page section, not a blocking window. */
@@ -9017,3 +9027,97 @@ body.duel-mode-active #nowStrip { display: none !important; }
 body.ag-playing #gamesHubContainer > .analysis-heading,
 body.ag-playing #compactPageFooter,
 body.ag-playing .site-footer { display: none !important; }
+
+/* ═══ 2026-12-08 fixes: special-card names + waifu mobile ═══ */
+.back-content { overflow: hidden; }
+.back-special-label {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: center;
+  line-height: 1.15;
+  font-size: clamp(8px, 2.4vw, 11px);
+  letter-spacing: clamp(.4px, .6vw, 2px);
+  padding: 5px clamp(6px, 2.5vw, 16px);
+  border-bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--sc-soft, rgba(255,215,0,.2)), transparent), rgba(0,0,0,.28);
+  box-shadow: 0 0 10px var(--sc-soft, rgba(255,215,0,.2)), 0 0 22px var(--sc-soft, rgba(255,215,0,.2)), inset 0 0 10px var(--sc-soft, rgba(255,215,0,.2));
+}
+.back-special-label b {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(9px, 2.8vw, 12px);
+  letter-spacing: clamp(.4px, .7vw, 2px);
+  line-height: 1.1;
+}
+.back-special-label i {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(6px, 1.9vw, 7px);
+  letter-spacing: clamp(.3px, .5vw, 2px);
+  line-height: 1.1;
+}
+.back-title {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  box-sizing: border-box;
+}
+@media (max-width: 767px) {
+  .waifu-back::before { font-size: clamp(1rem, 6vw, 1.5rem) !important; letter-spacing: clamp(2px, 1.5vw, 6px) !important; }
+  .waifu-card::before { inset: 0; filter: blur(4px); }
+  .waifu-card:hover::before { filter: blur(6px) saturate(1.2); }
+  .waifu-overlay-header { padding-right: 56px; }
+  .waifu-close-btn { right: 8px; width: 36px; height: 36px; }
+  .waifu-overlay { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .back-special-label { padding-top: 4px; padding-bottom: 4px; margin-bottom: 5px; }
+}
+@media (max-width: 420px) {
+  .waifu-grid { gap: 8px !important; }
+  .waifu-back::before { font-size: 1rem !important; letter-spacing: 2px !important; }
+}
+/* stickman beside the tour guide */
+.tour-stickman {
+  width: 30px;
+  height: 42px;
+  flex: 0 0 30px;
+  margin-right: 4px;
+  filter: drop-shadow(0 0 6px rgba(0,229,255,.45));
+  animation: tourStickWave 2.6s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+@keyframes tourStickWave {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(4deg); }
+}
+@media (max-width: 640px) {
+  .tour-stickman { width: 24px; height: 34px; flex-basis: 24px; }
+}
+/* game page settings button + cleaner game logo */
+.ag-head-actions .player-settings-btn { flex: 0 0 34px; margin: 0; }
+.ag-wrap--game .ag-head-actions {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; gap: 9px;
+}
+.ag-wrap--game .ag-head-actions .ag-close { position: static; right: auto; top: auto; transform: none; }
+.body-games .analysis-heading .ag-head-icon {
+  width: 30px; height: 30px; flex: 0 0 30px;
+  color: #00E5FF;
+  filter: drop-shadow(0 0 6px rgba(0,229,255,.55));
+  transition: transform .2s ease, filter .2s ease;
+}
+.body-games .analysis-heading:hover .ag-head-icon {
+  transform: rotate(-6deg) scale(1.06);
+  filter: drop-shadow(0 0 10px rgba(0,229,255,.85));
+}

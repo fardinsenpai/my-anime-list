@@ -6052,6 +6052,12 @@ document.addEventListener('click', function(e) {
         '<button class="tour-close-btn">&times;</button>' +
         '<div class="tour-guide">' +
           DOLL_HTML +
+          '<svg class="tour-stickman" viewBox="0 0 40 56" aria-hidden="true">' +
+            '<circle cx="20" cy="11" r="7" fill="none" stroke="#00E5FF" stroke-width="2.4"/>' +
+            '<path d="M13 9.5h14M16 11h3M21 11h3" stroke="#00E5FF" stroke-width="1.6"/>' +
+            '<path d="M13 6.5q7-6 14 0l2 1H11z" fill="#ff2d78"/>' +
+            '<path d="M20 18v20M20 23l-9 8M20 23l9 8M20 38l-7 13M20 38l7 13" fill="none" stroke="#00E5FF" stroke-width="2.4" stroke-linecap="round"/>' +
+          '</svg>' +
           '<div class="tour-guide-meta">' +
             '<span class="tour-guide-name">RAPAYEL</span>' +
             '<span class="tour-guide-form">ALISA MIKHAILOVNA KUJOU</span>' +
@@ -6504,6 +6510,16 @@ document.addEventListener('click', function(e) {
         popover: { title: '\uD83C\uDFAE Anime Quest', description: 'Test your anime knowledge! Pick your favorite series, choose a difficulty, and answer 10 trivia questions. Earn ranks from F to SSS and download your certificate!', side: 'right' }
       },
       {
+        element: '#tierNavBtn',
+        guide: 'Momo Ayase',
+        popover: { title: '🅢 Tier List Maker', description: 'Rank every anime into S/A/B/C/D tiers. Drag titles, rename tiers, auto-rank by rating, and export a shareable PNG.', side: 'right' }
+      },
+      {
+        element: '#aiChatMenuBtn',
+        guide: 'Alya',
+        popover: { title: '\uD83E\uDD16 AI Anime Discussion', description: 'Open the AI chat from the sidebar to discuss any anime, get recommendations and ask questions about the hub.', side: 'right' }
+      },
+      {
         element: 'nav.side-nav a[onclick*="showAllAwardWinners"]',
         guide: 'Maomao',
         popover: { title: '\uD83C\uDFC5 Anime of the Year', description: 'See Crunchyroll\'s Anime of the Year winners from 2017 to 2026, filtered from Fardin\'s list.', side: 'right' }
@@ -6512,11 +6528,6 @@ document.addEventListener('click', function(e) {
         element: 'nav.side-nav a[onclick*="openWaifus"]',
         guide: 'Momo Ayase',
         popover: { title: '\uD83D\uDC95 Find Your Waifus', description: 'A gallery of beloved anime characters with flip cards. Search by name or series!', side: 'right' }
-      },
-      {
-        element: '#tierNavBtn',
-        guide: 'Momo Ayase',
-        popover: { title: '🅢 Tier List Maker', description: 'Rank every anime into S/A/B/C/D tiers. Drag titles, rename tiers, auto-rank by rating, and export a shareable PNG.', side: 'right' }
       },
       {
         element: '#wishlistBtn',
@@ -6558,6 +6569,11 @@ document.addEventListener('click', function(e) {
         element: '#installAppBtn',
         guide: 'Noelle Silva',
         popover: { title: '\u2B07 Install App', description: 'Install Fardin\'s Anime Hub as a standalone app on your device for quick access anytime! Works like a native app.', side: 'right' }
+      },
+      {
+        element: 'nav.side-nav a[onclick*="openOwnerInfo"]',
+        guide: 'Rapayel',
+        popover: { title: '\uD83D\uDC64 Owner Info', description: 'Meet the owner — Fardin Ahmed Tasfin — with links to socials and contact.', side: 'right' }
       },
       {
         element: '#chatBubble',
@@ -7757,6 +7773,8 @@ document.addEventListener('click', function(e) {
       choiceCount++;
       if (choiceCount > visibleLimit) {
         b.hidden = true;
+        /* inline display beats the UA [hidden] rule, so hide explicitly too */
+        b.style.display = 'none';
         extraButtons.push(b);
       }
       b.addEventListener('click', function() {
@@ -7791,7 +7809,10 @@ document.addEventListener('click', function(e) {
       more.style.cssText = 'width:27px;height:27px;border-radius:50%;padding:0;cursor:pointer;border:1px solid rgba(199,125,255,.55);background:rgba(0,0,0,.4);color:#e4c4ff;font-size:17px;line-height:1;';
       more.addEventListener('click', function () {
         var expanded = more.getAttribute('aria-expanded') !== 'true';
-        extraButtons.forEach(function (button) { button.hidden = !expanded; });
+        extraButtons.forEach(function (button) {
+          button.hidden = !expanded;
+          button.style.display = expanded ? 'inline-flex' : 'none';
+        });
         more.setAttribute('aria-expanded', expanded ? 'true' : 'false');
         more.setAttribute('aria-label', expanded ? 'Show fewer avatars' : 'Show more avatars');
         more.textContent = expanded ? '\u2212' : '\u2026';
@@ -11234,6 +11255,9 @@ function renderAccountUI() {
   var popAv = document.getElementById('accountPopAv');
   var popUid = document.getElementById('accountPopUid');
   var playerSettingsBtn = document.getElementById('playerSettingsBtn');
+  /* The settings button lives on the game page now, not the site topbar.
+     Remember visibility so the game header can render it when opened. */
+  window.playerSettingsVisible = !!AUTH_USER;
 
   if (AUTH_USER) {
     if (playerSettingsBtn) playerSettingsBtn.hidden = false;
@@ -11488,7 +11512,10 @@ function initGoogleAuth() {
     toggleAccountPop(false);
     signOutOfGoogle();
   });
-  if (playerSettingsBtn) playerSettingsBtn.addEventListener('click', function () {
+  /* delegated: the button is rendered inside the game page, after this init */
+  document.addEventListener('click', function (e) {
+    if (!e.target || !e.target.closest) return;
+    if (!e.target.closest('#playerSettingsBtn')) return;
     if (window.AnimeGames && typeof window.AnimeGames.openProfileSettings === 'function') {
       window.AnimeGames.openProfileSettings();
     }

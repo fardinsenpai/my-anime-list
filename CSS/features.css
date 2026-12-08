@@ -1067,6 +1067,30 @@
   .tl2-overlay, .tl2-toast { transition: none !important; }
 }
 
+/* ═══ 2026-12-08 tier list fixes ═══ */
+/* dragged chips can never escape a tier box */
+.tl2-drop { overflow: hidden; max-width: 100%; box-sizing: border-box; }
+.tl2-chip { max-width: 100%; box-sizing: border-box; }
+.tl2-row { max-width: 100%; box-sizing: border-box; overflow: hidden; }
+/* a rank with many names keeps its own scrollbar */
+.tl2-drop.tl2-drop--many {
+  max-height: 168px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0,240,255,.45) transparent;
+}
+.tl2-drop.tl2-drop--many::-webkit-scrollbar { width: 5px; }
+.tl2-drop.tl2-drop--many::-webkit-scrollbar-thumb { background: rgba(0,240,255,.4); border-radius: 4px; }
+/* the main pool field sits in a fixed/sticky position without its own scrollbar */
+.tl2-pool-wrap { position: sticky; bottom: 0; z-index: 6; max-width: 100%; box-sizing: border-box; }
+.tl2-pool { max-height: none !important; overflow: visible !important; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .tl2-pool { flex-direction: row; flex-wrap: wrap; overflow: visible !important; padding-bottom: 0; }
+  .tl2-chip { max-width: min(200px, 66vw); }
+  .tl2-drop.tl2-drop--many { max-height: 132px; }
+}
+
 /* swing anchored inside the top bar: the bar edge masks the chain anchor */
 .top-swing { top: 0; height: 240px; z-index: 9999; }
 .top-swing .ts-bubble { top: 92px; }

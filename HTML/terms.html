@@ -45,6 +45,10 @@
     footer a{color:var(--gold);text-decoration:none;font-weight:700}
     .nav{margin-top:8px}
     .nav a{margin-right:16px}
+    .compact-page-footer{display:flex;flex-direction:column;align-items:center;gap:5px;margin:18px auto 0;padding:10px 12px 14px;box-sizing:border-box;color:var(--dim);font:600 11px/1.4 'Rajdhani',sans-serif;letter-spacing:.35px;text-align:center}
+    .compact-page-footer .cpf-top b{color:var(--gold);font-weight:700}
+    .compact-page-footer .cpf-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;max-width:100%}
+    .compact-page-footer a{color:var(--gold);text-decoration:underline;text-underline-offset:2px}
   </style>
 </head>
 <body>
@@ -136,11 +140,19 @@
   <footer>
     <div class="nav">
       <a href="../HTML/privacy.html">Privacy Policy</a>
-      <a href="terms.html">Terms of Service</a>
+      <a href="terms.html">Terms and Condition</a>
       <a href="../HTML/index.html">Home</a>
     </div>
     <p style="margin-top:14px">© 2026 Fardin's Anime Hub · A fan project, made for the love of anime.</p>
   </footer>
+
+  <div class="compact-page-footer">
+    <div class="cpf-top">@ All rights reserved <b>Fardin Anime Hub</b></div>
+    <div class="cpf-links">
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms and Condition</a>
+    </div>
+  </div>
 
 </div>
 </body>

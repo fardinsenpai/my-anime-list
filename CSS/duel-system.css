@@ -1109,3 +1109,69 @@ body.duel-mode-active .card.flipped .card-inner {
   .duel-arena::after, .duel-arena > .duel-fighters::before, .duel-vs__ring::after,
   .duel-vs__text, .duel-header__text { animation: none !important; }
 }
+
+/* ═══ 2026-12-08 battlefield overhaul ═══ */
+/* clean game-theme background, no popup gradient/particles */
+.duel-overlay {
+  background: rgba(8, 8, 16, .94) !important;
+  backdrop-filter: blur(3px);
+}
+.duel-bg-effect, .duel-particles { display: none !important; }
+
+/* large posters for both anime */
+.duel-fighter__poster {
+  width: min(180px, 42vw) !important;
+  height: min(250px, 58vw) !important;
+  max-width: 100%;
+  overflow: hidden;
+}
+.duel-fighter__poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.duel-fighter__poster-fallback {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%; font-size: 2.4rem;
+  background: rgba(255,255,255,.04);
+}
+
+/* fighter panels stay open so the crown and stamp are never clipped */
+.duel-fighter { overflow: visible !important; }
+.duel-fighter::after { z-index: 1; }
+
+/* the defeated stamp must beat the later holo scanline ::after rule */
+.duel-fighter.fighter--defeat::after {
+  content: 'DEFEATED' !important;
+  inset: auto !important;
+  top: 50%; left: 50%;
+  width: max-content;
+  height: auto;
+  border-radius: 6px;
+  background: rgba(0,0,0,.82) !important;
+  border: 2px solid var(--neon-red) !important;
+  color: var(--neon-red) !important;
+  font-size: .85rem;
+  font-weight: 900;
+  letter-spacing: 3px;
+  text-shadow: 0 0 10px var(--neon-red);
+  box-shadow: 0 0 20px rgba(255,34,85,.45);
+  opacity: 1;
+  z-index: 20;
+  pointer-events: none;
+  animation: defeat-stamp .6s var(--spring) .3s both;
+}
+
+/* crown above the winner's poster, fully visible */
+.duel-winner-crown {
+  position: absolute !important;
+  top: -18px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 30 !important;
+  font-size: clamp(22px, 6vw, 30px) !important;
+  line-height: 1;
+  filter: drop-shadow(0 0 8px rgba(255,215,0,.9));
+}
+.fighter--victory { margin-top: 18px; }
+@media (max-width: 640px) {
+  .duel-fighter__poster { width: min(140px, 38vw) !important; height: min(195px, 52vw) !important; }
+  .duel-winner-crown { top: -14px !important; font-size: 22px !important; }
+  .fighter--victory { margin-top: 14px; }
+}

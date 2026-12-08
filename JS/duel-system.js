@@ -919,13 +919,14 @@ if (pp2) pp2.textContent = result.scores.anime2.toFixed(3);
       p1?.classList.add('fighter--defeat');
     }
     const winnerFighter = isP1Winner ? p1 : p2;
-    const winnerPoster = winnerFighter?.querySelector('.duel-fighter__poster');
-    if (winnerPoster && !winnerPoster.querySelector('.duel-winner-crown')) {
+    /* the crown sits on the fighter, above the poster, so it can never be
+       clipped by the poster's overflow:hidden */
+    if (winnerFighter && !winnerFighter.querySelector('.duel-winner-crown')) {
       const crown = document.createElement('span');
       crown.className = 'duel-winner-crown';
       crown.setAttribute('aria-label', 'Winner');
       crown.textContent = '👑';
-      winnerPoster.appendChild(crown);
+      winnerFighter.appendChild(crown);
     }
 
     // নিচে শুধু Winner ঘোষণা করবো

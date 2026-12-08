@@ -500,7 +500,16 @@
       .catch(function () { return []; })
       .then(function (rows) {
         return readRemoved().then(function (rm) {
-          return (rows || []).filter(function (r) { return !isRemoved(r, rm); }).slice(0, n);
+          var seen = {};
+          var unique = (rows || []).filter(function (r) {
+            if (isRemoved(r, rm)) return false;
+            /* one player (same id) can only hold one row on a game board */
+            var key = String(r.user_id || r.id || r.user_name || '').toLowerCase();
+            if (seen[key]) return false;
+            seen[key] = true;
+            return true;
+          });
+          return unique.slice(0, n);
         });
       });
   }
@@ -556,6 +565,14 @@
      removes a single score of one game */
   function boardHtml(rows, emptyText, mode) {
     if (!rows || !rows.length) return '<div class="ag-board-empty">' + esc(emptyText || 'No scores yet - be the first!') + '</div>';
+    /* defensive guard: never render the same player id twice */
+    var seen = {};
+    rows = rows.filter(function (r) {
+      var key = String(r.user_id || r.id || r.user_name || '').toLowerCase();
+      if (!key || seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
     return rows.map(function (r, i) {
       var medal = ['🥇', '🥈', '🥉'][i] || ('#' + (i + 1));
       var av = avatarMarkup(r.avatar, 'ag-board-ava', r.name);
@@ -612,26 +629,12 @@
         };
         writePlayer(player);
       }
-      if (!player.uid && window.GameUid && typeof window.GameUid.unique === 'function') {
-        window.GameUid.unique().then(function (uid) {
-          return window.GameUid.register({
-            uid: uid,
-            name: player.name,
-            avatar: player.avatar,
-            contact: user.email || '',
-            auth_user_id: user.id
-          });
-        }).then(function (result) {
-          if (result && result.ok) {
-            player.uid = result.uid;
-            writePlayer(player);
-          } else if (typeof toast === 'function') {
-            toast((result && result.error) || 'Your Player UID could not be saved. Set it in Player Settings.', 'err');
-          }
-          if (typeof cb === 'function') cb();
-        }).catch(function (error) {
-          console.error('Player UID setup failed:', error);
-          if (typeof toast === 'function') toast('Your Player UID could not be set up. You can try again in Player Settings.', 'err');
+      /* roll back to the proven popup flow: show the generated UID once, let
+         the player keep it or create their own, then register it */
+      if (!player.uid && window.GameUid && typeof window.GameUid.show === 'function') {
+        window.GameUid.show(player, function (uid) {
+          player.uid = uid;
+          writePlayer(player);
           if (typeof cb === 'function') cb();
         });
         return;
@@ -1006,6 +1009,15 @@
     if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
   }
 
+  function gameSettingsBtn() {
+    if (!window.playerSettingsVisible) return '';
+    return '<button class="player-settings-btn" id="playerSettingsBtn" type="button" aria-label="Player settings" title="Player settings">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="3"></circle>' +
+      '<path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.79.78l-.04.07h-3.4l-.03-.07a1.7 1.7 0 0 0-1.8-.78l-.07.02-1.7-2.94.05-.06A1.7 1.7 0 0 0 9.6 15l-.07-.04v-3.4l.07-.03a1.7 1.7 0 0 0 .78-1.8l-.02-.07 2.94-1.7.06.05a1.7 1.7 0 0 0 1.88.34l.04-.07h3.4l.04.07a1.7 1.7 0 0 0 1.79.78l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 15z" transform="translate(-3 -2)"></path>' +
+      '</svg></button>';
+  }
+
   function openGamesHub() {
     document.body.classList.remove('ag-playing');
     clearPageLocks();
@@ -1068,6 +1080,7 @@
           '<div class="ag-head-sub">' + GAMES.length + ' games built from Fardin\'s own list - play, score, climb the board.</div>' +
         '</div>' +
         '<div class="ag-head-actions">' +
+          gameSettingsBtn() +
           '<button class="ag-howto-btn" id="agHowtoBtn" title="How to Play" aria-label="How to Play">How to play</button>' +
           '<button class="ag-close" id="agHubClose" aria-label="Close">✕</button>' +
         '</div>' +
@@ -1207,10 +1220,16 @@
         '<span class="ag-match-score">' + r.score + ' / ' + (r.max || max) + '</span>' +
         '<span class="ag-match-time">' + fmtTime(r.ms) + '</span></div>';
     };
-    /* both qualifying scores go to the cloud leaderboard */
+    /* Only the signed-in player owns the cloud id. Saving both rows wrote the
+       same user_id twice and the second result overwrote the first, which made
+       one id appear more than once on the board. Save the owner's best result. */
     var queue = Promise.resolve();
-    match.results.forEach(function (r) {
-      queue = queue.then(function () { player = r.player; return saveScore(key, r.score, r.max || max); });
+    var ownerResult = match.results.filter(function (r) {
+      return primaryPlayer && r.player && r.player.id === primaryPlayer.id;
+    }).sort(function (x, y) { return y.score - x.score; })[0] || winner;
+    queue = queue.then(function () {
+      player = ownerResult.player;
+      return saveScore(key, ownerResult.score, ownerResult.max || max);
     });
     queue.then(function () {
       player = primaryPlayer || player;
@@ -1546,7 +1565,9 @@
       '<header class="ag-head ag-head--game' + (g.key === 'initials' ? '' : ' ag-head--no-ap') + '">' +
         (g.key === 'initials' ? '<span class="ag-head-badge" id="agHeadBadge">AP</span>' : '') +
         '<div class="ag-head-title">' + (GAME_ICONS[g.key] || g.icon) + ' <span>' + esc(g.title) + '</span></div>' +
-        '<button class="ag-close" id="agGameClose" aria-label="Back">✕</button>' +
+        '<div class="ag-head-actions">' + gameSettingsBtn() +
+          '<button class="ag-close" id="agGameClose" aria-label="Back">✕</button>' +
+        '</div>' +
       '</header>' +
       '<div class="ag-play" id="agPlay">' +
         '<div class="ag-hud" id="agHud" hidden>' +

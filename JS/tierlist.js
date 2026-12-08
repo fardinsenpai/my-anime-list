@@ -233,7 +233,7 @@
           (!readOnly && state.order.length > 1 && !items.length
             ? '<i class="tl2-tag-x" data-remove="' + esc(t) + '" title="Remove tier">×</i>' : '') +
         '</button>' +
-        '<div class="tl2-drop" data-tier="' + esc(t) + '">' +
+        '<div class="tl2-drop' + (items.length > 8 ? ' tl2-drop--many' : '') + '" data-tier="' + esc(t) + '">' +
           (items.length ? items.map(function (id) { return chip(id, t); }).join('')
             : '<span class="tl2-hint">drop a title here</span>') +
         '</div>' +
