@@ -31,9 +31,64 @@
     'inactivity_minutes', 'created_at', 'updated_at'
   ];
   var missingColumns = {};
+  function friendlyError(text) {
+    if (!text) return 'Request failed.';
+    try {
+      var obj = typeof text === 'object' ? text : JSON.parse(text);
+      if (obj) {
+        if (obj.message) return obj.message;
+        if (obj.error_description) return obj.error_description;
+        if (obj.error) return typeof obj.error === 'string' ? obj.error : JSON.stringify(obj.error);
+      }
+    } catch (e) {}
+    var str = String(text || '');
+    if (str.length > 200 && str.charAt(0) === '{') {
+      return 'Request failed. Check database connection and schema.';
+    }
+    return str;
+  }
+
   function missingColumn(text) {
-    var m = /column\s+(?:[a-z_]+\.)?([a-z0-9_]+)\s+does not exist/i.exec(String(text || ''));
-    return m ? m[1] : null;
+    var raw = String(text || '');
+    var parts = [raw];
+    try {
+      var obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') {
+        if (obj.message) parts.unshift(String(obj.message));
+        if (obj.details) parts.unshift(String(obj.details));
+        if (obj.hint) parts.push(String(obj.hint));
+      }
+    } catch (e) {}
+
+    var str = parts.join(' ');
+
+    // 1. Match Postgres 42703 error messages:
+    // column game_rooms.room_name does not exist
+    // column "game_rooms.room_name" does not exist
+    // column "room_name" does not exist
+    // column \"game_rooms.room_name\" does not exist
+    var m = /column\s+["'\\]*(?:[a-z0-9_]+\.)?([a-z0-9_]+)["'\\]*\s+does not exist/i.exec(str);
+    if (m && m[1]) return m[1];
+
+    // 2. PostgREST schema cache errors:
+    m = /Could not find the\s+['"]?([a-z0-9_]+)['"]?\s+column/i.exec(str);
+    if (m && m[1]) return m[1];
+
+    // 3. General field/column does not exist:
+    m = /(?:column|field)\s+['"]?([a-z0-9_]+)['"]?\s+does not exist/i.exec(str);
+    if (m && m[1]) return m[1];
+
+    // 4. Search for known ROOM_COLUMNS mentioned in error text when error mentions missing column / 42703
+    if (/42703|does not exist|schema cache|unknown column/i.test(str)) {
+      for (var i = 0; i < ROOM_COLUMNS.length; i++) {
+        var col = ROOM_COLUMNS[i];
+        if (col && new RegExp('\\b' + col + '\\b', 'i').test(str)) {
+          return col;
+        }
+      }
+    }
+
+    return null;
   }
   function forgetColumn(col) { if (col) missingColumns[col] = true; }
   function roomColumns() {
@@ -56,7 +111,7 @@
           forgetColumn(col);
           return resilient(build, attempt + 1);
         }
-        throw new Error(text || 'Request failed.');
+        throw new Error(friendlyError(text) || 'Request failed.');
       });
     });
   }
@@ -591,7 +646,7 @@
         }
         ov.close();
       }).catch(function (cause) {
-        error.textContent = cause.message || 'Could not create the room.';
+        error.textContent = friendlyError(cause && cause.message || cause) || 'Could not create the room.';
       });
     };
   }
@@ -701,7 +756,7 @@
             broadcast({ type: 'state', room: publicRoom(row) });
             notice.close();
           }).catch(function (cause) {
-            error.textContent = cause.message || 'Could not process this request.';
+            error.textContent = friendlyError(cause && cause.message || cause) || 'Could not process this request.';
             Array.prototype.forEach.call(notice.node.querySelectorAll('button'), function (button) { button.disabled = false; });
           });
         }
@@ -975,7 +1030,7 @@
             if (action !== 'ban') broadcast({ type: 'moderation', action: action, targetAuthId: person.authId });
             menu.close();
           }).catch(function (cause) {
-            error.textContent = cause.message || 'Could not update room moderation.';
+            error.textContent = friendlyError(cause && cause.message || cause) || 'Could not update room moderation.';
             Array.prototype.forEach.call(menu.node.querySelectorAll('button'), function (item) { item.disabled = false; });
           });
         };
@@ -1246,7 +1301,7 @@
         ov.close();
         if (typeof onSaved === 'function') onSaved();
       }).catch(function (cause) {
-        error.textContent = cause.message || 'Could not save room settings.';
+        error.textContent = friendlyError(cause && cause.message || cause) || 'Could not save room settings.';
         console.error('Room settings save failed:', cause);
       });
     };
