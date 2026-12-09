@@ -797,6 +797,13 @@
     }
     function render() {
       var isHost = myRole === 'host';
+      /* polling re-renders the lobby often - keep the chat draft, focus and
+         the visible messages so typing is never wiped and chat stays put */
+      var oldInput = ov.node.querySelector('#agRoomChatInput');
+      var typed = oldInput ? oldInput.value : '';
+      var wasFocused = !!oldInput && document.activeElement === oldInput;
+      var oldChat = ov.node.querySelector('#agWatchChat');
+      var chatHtml = oldChat ? oldChat.innerHTML : '';
       var second = row.guest_name
         ? av({ name: row.guest_name, avatar: row.guest_avatar }) + '<span>' + esc(row.guest_name) + '</span>'
         : '<span class="ag-room-wait">Waiting for second player…</span>';
@@ -833,6 +840,15 @@
           '<span>' + av({ name: row.guest_name || 'Player 2', avatar: row.guest_avatar }) + esc(row.guest_name || 'Player 2') + ' - ' + (Number(row.guest_wins) || 0) + '</span>' +
         '</div></div>' +
         '<div class="ag-room-actions"><button class="ag-room-close" id="agRoomExit">Exit room</button></div>';
+      var chatBox = ov.node.querySelector('#agWatchChat');
+      if (chatBox && chatHtml) chatBox.innerHTML = chatHtml;
+      var chatInput = ov.node.querySelector('#agRoomChatInput');
+      if (chatInput) {
+        chatInput.value = typed;
+        if (wasFocused) {
+          try { chatInput.focus(); chatInput.setSelectionRange(typed.length, typed.length); } catch (e) {}
+        }
+      }
       var settingsButton = ov.node.querySelector('#agRoomSettings');
       if (settingsButton) settingsButton.onclick = function () { showRoomSettings(row, render); };
       bindPresenceActions();
