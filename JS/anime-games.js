@@ -38,6 +38,28 @@
   var roomGameAction = null;
   var miniGameTimeouts = [], miniGameIntervals = [];
   var agHubScrollY = 0;
+  var soundEnabled = true;
+  try { soundEnabled = localStorage.getItem('ag_sfx_v1') !== '0'; } catch (e) {}
+  function agBeep(ok) {
+    if (!soundEnabled) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = agBeep.ctx || (agBeep.ctx = new AC());
+      var osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = ok ? 740 : 240;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.12);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.13);
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target || !e.target.closest) return;
+    if (e.target.closest('.ag-playground button, .ag-start button, .ag-btn')) agBeep(true);
+  }, true);
 
   function scheduleMiniTimeout(callback, delay) {
     var timer = setTimeout(function () {
@@ -93,36 +115,89 @@
       if (animeAssetCache.characters && animeAssetCache.characters.length) {
         return Promise.resolve(animeAssetCache.characters.slice(0, limit));
       }
-      return fetch('https://api.jikan.moe/v4/top/characters?limit=' + limit)
-        .then(function (res) { return res.ok ? res.json() : null; })
-        .then(function (data) {
-          var urls = data && data.data ? data.data.map(function (item) {
-            return item.images && item.images.webp ? item.images.webp.image_url : '';
-          }).filter(Boolean) : [];
-          if (!urls.length) return [];
-          animeAssetCache.characters = urls;
-          animeAssetService.save();
-          return urls;
-        }).catch(function () { return []; });
+      var sources = [
+        animeAssetService.aniListCharacters(limit),
+        animeAssetService.fetchNeko(Math.min(10, limit)),
+        fetch('https://api.jikan.moe/v4/top/characters?limit=' + limit)
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            return data && data.data ? data.data.map(function (item) {
+              return item.images && item.images.webp ? item.images.webp.image_url : '';
+            }).filter(Boolean) : [];
+          }).catch(function () { return []; })
+      ];
+      return Promise.all(sources).then(function (groups) {
+        var urls = [];
+        groups.forEach(function (group) {
+          (group || []).forEach(function (url) { if (url && urls.indexOf(url) === -1) urls.push(url); });
+        });
+        if (!urls.length) return [];
+        animeAssetCache.characters = urls;
+        animeAssetService.save();
+        return urls.slice(0, limit);
+      });
     },
     fetchScenes: function (limit) {
       limit = limit || 25;
       if (animeAssetCache.scenes && animeAssetCache.scenes.length) {
         return Promise.resolve(animeAssetCache.scenes.slice(0, limit));
       }
-      return fetch('https://api.jikan.moe/v4/top/anime?limit=' + limit)
-        .then(function (res) { return res.ok ? res.json() : null; })
-        .then(function (data) {
-          var urls = data && data.data ? data.data.map(function (item) {
-            var trailer = item.trailer && item.trailer.images;
-            return trailer && trailer.maximum_image_url ? trailer.maximum_image_url :
-              (item.images && item.images.webp ? item.images.webp.large_image_url : '');
-          }).filter(Boolean) : [];
-          if (!urls.length) return [];
-          animeAssetCache.scenes = urls;
-          animeAssetService.save();
-          return urls;
-        }).catch(function () { return []; });
+      var sources = [
+        animeAssetService.aniListBanners(limit),
+        fetch('https://api.jikan.moe/v4/top/anime?limit=' + limit)
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            return data && data.data ? data.data.map(function (item) {
+              var trailer = item.trailer && item.trailer.images;
+              return trailer && trailer.maximum_image_url ? trailer.maximum_image_url :
+                (item.images && item.images.webp ? item.images.webp.large_image_url : '');
+            }).filter(Boolean) : [];
+          }).catch(function () { return []; })
+      ];
+      return Promise.all(sources).then(function (groups) {
+        var urls = [];
+        groups.forEach(function (group) {
+          (group || []).forEach(function (url) { if (url && urls.indexOf(url) === -1) urls.push(url); });
+        });
+        if (!urls.length) return [];
+        animeAssetCache.scenes = urls;
+        animeAssetService.save();
+        return urls.slice(0, limit);
+      });
+    },
+    aniListCharacters: function (limit) {
+      limit = limit || 25;
+      if (animeAssetCache.anilistCharacters && animeAssetCache.anilistCharacters.length) {
+        return Promise.resolve(animeAssetCache.anilistCharacters.slice(0, limit));
+      }
+      var query = 'query ($n: Int) { Page(page: 1, perPage: $n) { characters(sort: POPULARITY_DESC) { nodes { image { large } } } } }';
+      return fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: query, variables: { n: limit } })
+      }).then(function (res) { return res.ok ? res.json() : null; }).then(function (json) {
+        var nodes = json && json.data && json.data.Page && json.data.Page.characters && json.data.Page.characters.nodes || [];
+        var urls = nodes.map(function (node) { return node.image && node.image.large || ''; }).filter(Boolean);
+        if (urls.length) { animeAssetCache.anilistCharacters = urls; animeAssetService.save(); }
+        return urls;
+      }).catch(function () { return []; });
+    },
+    aniListBanners: function (limit) {
+      limit = limit || 25;
+      if (animeAssetCache.anilistBanners && animeAssetCache.anilistBanners.length) {
+        return Promise.resolve(animeAssetCache.anilistBanners.slice(0, limit));
+      }
+      var query = 'query ($n: Int) { Page(page: 1, perPage: $n) { media(type: ANIME, sort: POPULARITY_DESC) { bannerImage coverImage { extraLarge } } } }';
+      return fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: query, variables: { n: limit } })
+      }).then(function (res) { return res.ok ? res.json() : null; }).then(function (json) {
+        var media = json && json.data && json.data.Page && json.data.Page.media || [];
+        var urls = media.map(function (m) { return m.bannerImage || (m.coverImage && m.coverImage.extraLarge) || ''; }).filter(Boolean);
+        if (urls.length) { animeAssetCache.anilistBanners = urls; animeAssetService.save(); }
+        return urls;
+      }).catch(function () { return []; });
     },
     fetchNeko: function (amount) {
       amount = amount || 10;
@@ -1732,6 +1807,8 @@
         (g.key === 'initials' ? '<span class="ag-head-badge" id="agHeadBadge">AP</span>' : '') +
         '<div class="ag-head-title">' + (GAME_ICONS[g.key] || g.icon) + ' <span>' + esc(g.title) + '</span></div>' +
         '<div class="ag-head-actions">' + gameSettingsBtn() +
+          '<button class="ag-howto-btn" id="agGameHowTo" title="How to Play" aria-label="How to Play">?</button>' +
+          '<button class="ag-howto-btn" id="agSoundToggle" title="Toggle sound" aria-label="Toggle sound">' + (soundEnabled ? '🔊' : '🔇') + '</button>' +
           '<button class="ag-close" id="agGameClose" aria-label="Back">✕</button>' +
         '</div>' +
       '</header>' +
@@ -1771,6 +1848,15 @@
       '</section>' +
       '</div></div>';
     host.appendChild(wrap);
+    var gameHowTo = wrap.querySelector('#agGameHowTo');
+    if (gameHowTo) gameHowTo.onclick = function () { openHowToModal(key); };
+    var soundBtn = wrap.querySelector('#agSoundToggle');
+    if (soundBtn) soundBtn.onclick = function () {
+      soundEnabled = !soundEnabled;
+      try { localStorage.setItem('ag_sfx_v1', soundEnabled ? '1' : '0'); } catch (e) {}
+      this.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) agBeep(true);
+    };
     wrap.querySelector('#agGameClose').onclick = function () {
       stopTimer();
       clearMiniGameTimers();
@@ -1780,8 +1866,9 @@
       roomGameAction = null;
       roomSeries = null;
       if (match) { match = null; player = primaryPlayer || player; }
+      var returnScroll = agHubScrollY;
       renderHub();
-      try { window.scrollTo({ top: agHubScrollY, behavior: 'auto' }); } catch (e) { window.scrollTo(0, agHubScrollY); }
+      try { window.scrollTo({ top: returnScroll, behavior: 'auto' }); } catch (e) { window.scrollTo(0, returnScroll); }
     };
     paintTurn(wrap);
     var stage = wrap.querySelector('#agStage');
@@ -1961,6 +2048,30 @@
     }
     return '';
   }
+  function openHowToModal(key) {
+    var g = GAME_BY_KEY[key] || { title: 'Game' };
+    var old = document.getElementById('agHowtoModal');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var steps = HOWTO[key] || [];
+    var m = el('div', 'ag-howto-modal');
+    m.id = 'agHowtoModal';
+    m.innerHTML =
+      '<div class="ag-howto-modal-box" role="dialog" aria-modal="true" aria-label="How to play ' + esc(g.title) + '">' +
+        '<button class="ag-howto-modal-close" aria-label="Close">✕</button>' +
+        '<div class="ag-howto-modal-title">HOW TO PLAY · ' + esc(g.title) + '</div>' +
+        '<ol class="ag-howto-modal-list">' + steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+        '<div class="ag-howto-modal-modes"><b>PLAY MODES</b>' +
+          '<span>Bot — play against the house AI</span>' +
+          '<span>Friend — local two-player pass-and-play</span>' +
+          '<span>Online — join or make a room</span>' +
+          '<span>LAN — play on the same Wi-Fi network</span>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+    function close() { if (m.parentNode) m.parentNode.removeChild(m); }
+    m.querySelector('.ag-howto-modal-close').onclick = close;
+    m.addEventListener('click', function (e) { if (e.target === m) close(); });
+  }
   function howToBlock(key) {
     var steps = HOWTO[key] || [];
     return '<div class="ag-howto">' +
@@ -1975,11 +2086,12 @@
         '<div class="ag-start-title">' + esc(title) + '</div>' +
         '<p class="ag-start-note">' + esc(note) + '</p>' +
         '<div class="ag-start-modes">' +
-          '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">PLAY SOLO ▸</button>' +
-          '<button class="ag-btn ag-btn--friends ag-btn--big" id="agFriendsBtn">👥 PLAY WITH FRIENDS</button>' +
+          '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">🤖 BOT ▸</button>' +
+          '<button class="ag-btn ag-btn--friends ag-btn--big" id="agFriendsBtn">👥 FRIEND</button>' +
         '</div>' +
-        '<button class="ag-btn ag-btn--online ag-btn--big" id="agOnlineBtn">PLAY ONLINE</button>' +
-          '<button class="ag-btn ag-btn--online ag-btn--big" id="agLanBtn">PLAY IN LAN WIFI</button>' +
+        '<div class="ag-start-modes ag-start-modes--wide">' +
+          '<button class="ag-btn ag-btn--online ag-btn--big" id="agOnlineBtn">🌐 ONLINE</button>' +
+          '<button class="ag-btn ag-btn--online ag-btn--big" id="agLanBtn">📶 LAN</button>' +
         howToBlock(key) +
       '</div>';
     var b = api.stage.querySelector('#' + btnId);
