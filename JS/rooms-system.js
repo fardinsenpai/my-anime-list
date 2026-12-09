@@ -132,14 +132,25 @@
   }
   function saveRoom(row) {
     return authUserId().then(function (authId) {
+      /* Create with the smallest, oldest column set. Optional upgrade columns
+         are applied afterwards in a best-effort patch, so an old table can
+         never reject the initial insert with 42703. */
+      var base = allowedBody({
+        id: row.id, privacy: row.privacy || 'Public', host_uid: row.host_uid || '',
+        host_auth_id: authId, host_name: row.host_name || '',
+        host_avatar: row.host_avatar || '', guest_uid: '', guest_name: '',
+        guest_avatar: '', game_key: row.game_key || '',
+        host_ready: false, guest_ready: false
+      });
       return resilient(function () {
-        var body = allowedBody({
-          id: row.id, privacy: row.privacy || 'Public', host_uid: row.host_uid || '',
-          host_name: row.host_name || '', host_avatar: row.host_avatar || '',
+        return apiFetch(TABLE, {
+          method: 'POST', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(base)
+        });
+      }).then(function () {
+        var extras = allowedBody({
           room_name: row.room_name || row.host_name || 'Anime Room',
-          game_key: row.game_key || '', game_keys: row.game_keys || [row.game_key],
-          room_mode: row.room_mode || 'single', series_size: row.series_size || 3,
-          host_auth_id: authId, password_hash: row.password_hash || null,
+          game_keys: row.game_keys || [row.game_key], room_mode: row.room_mode || 'single',
+          series_size: row.series_size || 3, password_hash: row.password_hash || null,
           password_salt: row.password_salt || null, password_required: !!row.password_hash,
           approval_required: !!row.approval_required,
           spectators_enabled: row.spectators_enabled !== false,
@@ -147,9 +158,12 @@
           reactions_enabled: row.reactions_enabled !== false,
           inactivity_minutes: row.inactivity_minutes || 8
         });
-        return apiFetch(TABLE, {
-          method: 'POST', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(body)
-        });
+        if (!Object.keys(extras).length) return true;
+        return resilient(function () {
+          return apiFetch(TABLE + '?id=eq.' + encodeURIComponent(row.id), {
+            method: 'PATCH', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(extras)
+          });
+        }).then(function () { return true; }).catch(function () { return true; });
       }).then(function () { row._exists = true; return true; });
     });
   }
