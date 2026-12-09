@@ -17,6 +17,51 @@
   var reactionLast = {}, floats = [], chatLog = [];
   var REACT_COOLDOWN = 2500, MAX_FLOATS = 3;
 
+  /* The deployed Supabase table can predate the room-upgrade migration.
+     Probe which columns actually exist once, then only select/send those so
+     an old table never answers 42703 ("column ... does not exist"). */
+  var ALL_ROOM_COLUMNS = [
+    'id', 'privacy', 'status', 'host_uid', 'host_auth_id', 'host_name', 'host_avatar',
+    'guest_uid', 'guest_name', 'guest_avatar', 'room_name', 'game_key',
+    'game_keys', 'room_mode', 'series_size', 'host_ready', 'guest_ready',
+    'host_wins', 'guest_wins', 'password_hash', 'password_salt',
+    'password_required', 'approval_required', 'spectators_enabled',
+    'spectator_limit', 'reactions_enabled', 'chat_paused',
+    'inactivity_minutes', 'created_at', 'updated_at'
+  ];
+  var availableColumns = null;
+  function missingColumn(text) {
+    var m = /column\s+(?:[a-z_]+\.)?([a-z0-9_]+)\s+does not exist/i.exec(String(text || ''));
+    return m ? m[1] : null;
+  }
+  function probeColumns() {
+    if (availableColumns) return Promise.resolve(availableColumns);
+    var list = ALL_ROOM_COLUMNS.slice();
+    function attempt() {
+      return apiFetch(TABLE + '?select=' + list.join(',') + '&limit=1', { headers: h() })
+        .then(function (r) {
+          if (r.ok) { availableColumns = list; return list; }
+          return r.text().then(function (text) {
+            var col = missingColumn(text);
+            if (!col || list.indexOf(col) === -1) { availableColumns = list; return list; }
+            list = list.filter(function (c) { return c !== col; });
+            return attempt();
+          });
+        })
+        .catch(function () { availableColumns = list; return list; });
+    }
+    return attempt();
+  }
+  function selectColumns() { return (availableColumns || ALL_ROOM_COLUMNS).join(','); }
+  function allowedBody(body) {
+    if (!availableColumns) return body;
+    var out = {};
+    Object.keys(body).forEach(function (k) {
+      if (availableColumns.indexOf(k) !== -1) out[k] = body[k];
+    });
+    return out;
+  }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -75,9 +120,9 @@
 
   /* ---------- REST (small payloads only) ---------- */
   function fetchRoom(id) {
-    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,room_name,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,host_wins,guest_wins,password_required,approval_required,spectators_enabled,spectator_limit,reactions_enabled,chat_paused,inactivity_minutes,created_at,updated_at';
-    return apiFetch(TABLE + '?select=' + columns + '&id=eq.' + encodeURIComponent(id), { headers: h() })
-      .then(function (r) {
+    return probeColumns().then(function () {
+      return apiFetch(TABLE + '?select=' + selectColumns() + '&id=eq.' + encodeURIComponent(id), { headers: h() });
+    }).then(function (r) {
         if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load this room.'); });
         return r.json();
       })
@@ -85,35 +130,37 @@
   }
   function listRooms() {
     var cut = new Date(Date.now() - 10 * 60000).toISOString();
-    var columns = 'id,privacy,status,host_uid,host_name,host_avatar,guest_uid,guest_name,guest_avatar,room_name,game_key,game_keys,room_mode,series_size,host_ready,guest_ready,host_wins,guest_wins,password_required,approval_required,spectators_enabled,spectator_limit,reactions_enabled,chat_paused,inactivity_minutes,updated_at';
-    return apiFetch(TABLE + '?select=' + columns + '&privacy=eq.Public&status=neq.closed&updated_at=gte.' + encodeURIComponent(cut) + '&order=updated_at.desc&limit=30', { headers: h() })
-      .then(function (r) {
+    return probeColumns().then(function () {
+      return apiFetch(TABLE + '?select=' + selectColumns() + '&privacy=eq.Public&status=neq.closed&updated_at=gte.' + encodeURIComponent(cut) + '&order=updated_at.desc&limit=30', { headers: h() });
+    }).then(function (r) {
         if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load public rooms.'); });
         return r.json();
       });
   }
   function saveRoom(row) {
     return authUserId().then(function (authId) {
-      var body = {
-        id: row.id, privacy: row.privacy || 'Public', host_uid: row.host_uid || '',
-        host_name: row.host_name || '', host_avatar: row.host_avatar || '',
-        room_name: row.room_name || row.host_name || 'Anime Room',
-        game_key: row.game_key || '', game_keys: row.game_keys || [row.game_key],
-        room_mode: row.room_mode || 'single', series_size: row.series_size || 3,
-        host_auth_id: authId, password_hash: row.password_hash || null,
-        password_salt: row.password_salt || null, password_required: !!row.password_hash,
-        approval_required: !!row.approval_required,
-        spectators_enabled: row.spectators_enabled !== false,
-        spectator_limit: row.spectator_limit == null ? 10 : Number(row.spectator_limit),
-        reactions_enabled: row.reactions_enabled !== false,
-        inactivity_minutes: row.inactivity_minutes || 8
-      };
-      return apiFetch(TABLE, {
-        method: 'POST', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(body)
-      }).then(function (r) {
-        if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not create the room.'); });
-        row._exists = true;
-        return true;
+      return probeColumns().then(function () {
+        var body = allowedBody({
+          id: row.id, privacy: row.privacy || 'Public', host_uid: row.host_uid || '',
+          host_name: row.host_name || '', host_avatar: row.host_avatar || '',
+          room_name: row.room_name || row.host_name || 'Anime Room',
+          game_key: row.game_key || '', game_keys: row.game_keys || [row.game_key],
+          room_mode: row.room_mode || 'single', series_size: row.series_size || 3,
+          host_auth_id: authId, password_hash: row.password_hash || null,
+          password_salt: row.password_salt || null, password_required: !!row.password_hash,
+          approval_required: !!row.approval_required,
+          spectators_enabled: row.spectators_enabled !== false,
+          spectator_limit: row.spectator_limit == null ? 10 : Number(row.spectator_limit),
+          reactions_enabled: row.reactions_enabled !== false,
+          inactivity_minutes: row.inactivity_minutes || 8
+        });
+        return apiFetch(TABLE, {
+          method: 'POST', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(body)
+        }).then(function (r) {
+          if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not create the room.'); });
+          row._exists = true;
+          return true;
+        });
       });
     });
   }
@@ -121,8 +168,20 @@
     return apiFetch('rpc/update_game_room', {
       method: 'POST', headers: h(), body: JSON.stringify({ p_room_id: id, p_patch: patch })
     }).then(function (r) {
-      if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not update the room.'); });
-      return true;
+      if (r.ok) return true;
+      /* older deployments have no RPC - fall back to a small direct PATCH */
+      return r.text().then(function (text) {
+        if (!/42883|404|does not exist|function/i.test(text || '')) throw new Error(text || 'Could not update the room.');
+        return probeColumns().then(function () {
+          var body = allowedBody(Object.assign({}, patch, { updated_at: new Date().toISOString() }));
+          return apiFetch(TABLE + '?id=eq.' + encodeURIComponent(id), {
+            method: 'PATCH', headers: h({ Prefer: 'return=minimal' }), body: JSON.stringify(body)
+          }).then(function (p) {
+            if (!p.ok) return p.text().then(function (t) { throw new Error(t || 'Could not update the room.'); });
+            return true;
+          });
+        });
+      });
     });
   }
   function cleanup() {
@@ -207,9 +266,13 @@
   }
   function adminDashboard() {
     var cutoff = encodeURIComponent(new Date(Date.now() - 10 * 60000).toISOString());
-    var activityCount = countQuery('game_room_activity?select=id&action=eq.room_created');
-    var activeRows = apiFetch(TABLE + '?select=updated_at,inactivity_minutes&status=neq.closed&updated_at=gte.' + cutoff + '&limit=1000', {
-      headers: h()
+    var activityCount = countQuery('game_room_activity?select=id&action=eq.room_created').catch(function () { return 0; });
+    var activeRows = probeColumns().then(function () {
+      var cols = ['updated_at', 'inactivity_minutes'].filter(function (c) {
+        return !availableColumns || availableColumns.indexOf(c) !== -1;
+      });
+      if (!cols.length) cols = ['updated_at'];
+      return apiFetch(TABLE + '?select=' + cols.join(',') + '&status=neq.closed&updated_at=gte.' + cutoff + '&limit=1000', { headers: h() });
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load active rooms.'); });
       return r.json();
@@ -219,7 +282,7 @@
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (text) { throw new Error(text || 'Could not load room activity.'); });
       return r.json();
-    });
+    }).catch(function () { return []; });
     return Promise.all([activityCount, activeRows, logs]).then(function (values) {
       return {
         roomsCreated: values[0],
