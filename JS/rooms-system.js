@@ -193,8 +193,7 @@
       var base = allowedBody({
         id: row.id, privacy: row.privacy || 'Public', host_uid: row.host_uid || '',
         host_auth_id: authId, host_name: row.host_name || '',
-        host_avatar: row.host_avatar || '', guest_uid: '', guest_name: '',
-        guest_avatar: '', game_key: row.game_key || '',
+        host_avatar: row.host_avatar || '', game_key: row.game_key || '',
         host_ready: false, guest_ready: false
       });
       return resilient(function () {
@@ -676,7 +675,8 @@
       banner('', false);
       return true;
     }).catch(function (error) {
-      ovToast('Could not create the room. Check your connection and try again.');
+      var detail = (error && error.message) ? String(error.message).slice(0, 240) : '';
+      ovToast(detail ? ('Could not create the room — ' + detail) : 'Could not create the room. Check your connection and try again.');
       console.error('Room creation failed:', error);
       throw error;
     });
