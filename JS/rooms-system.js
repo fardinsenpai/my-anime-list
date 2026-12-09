@@ -13,6 +13,7 @@
   var roomSettings = { reactions_enabled: true };
   var matchEventHandlers = [], roomLobbyFactory = null;
   var pollTimer = null, reconnectTimer = null, reconnectUntil = 0, onEventCb = null;
+  var channelReady = false, pendingBroadcasts = [];
   var lastCleanup = 0, cleanupPromise = null;
   var reactionLast = {}, floats = [], chatLog = [];
   var REACT_COOLDOWN = 2500, MAX_FLOATS = 3;
@@ -360,6 +361,13 @@
   /* ---------- realtime broadcast ---------- */
   function broadcast(payload) {
     if (!channel) return Promise.resolve(false);
+    /* Messages sent before SUBSCRIBED are silently dropped by supabase-js.
+       Queue them and flush as soon as the channel is live. */
+    if (!channelReady) {
+      pendingBroadcasts.push(payload);
+      if (pendingBroadcasts.length > 20) pendingBroadcasts.shift();
+      return Promise.resolve(false);
+    }
     try {
       var sent = channel.send({ type: 'broadcast', event: 'room', payload: payload });
       if (sent && typeof sent.catch === 'function') {
@@ -392,6 +400,7 @@
         try { c.removeChannel(channel); } catch (e) {}
         channel = null;
       }
+      channelReady = false;
       var presenceKey = options.spectator
         ? 'watcher-' + Math.random().toString(36).slice(2)
         : (myUid || 'player-' + Math.random().toString(36).slice(2));
@@ -429,7 +438,13 @@
       }
       nextChannel.subscribe(function (status) {
         if (status === 'SUBSCRIBED') {
+          channelReady = true;
           banner('', false);
+          /* flush anything typed while the channel was connecting */
+          var queued = pendingBroadcasts.splice(0);
+          queued.forEach(function (p) {
+            try { channel.send({ type: 'broadcast', event: 'room', payload: p }); } catch (e) {}
+          });
           nextChannel.track({
             role: options.spectator ? 'spectator' : (options.role || myRole),
             uid: options.uid || myUid || presenceKey,
@@ -442,6 +457,7 @@
           return;
         }
         if ((status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !reconnectTimer) {
+          channelReady = false;
           reconnectUntil = Date.now() + 15000;
           banner('Reconnecting…', true);
           reconnectTimer = setInterval(function () {
@@ -458,6 +474,7 @@
   }
   function unsubscribe() {
     if (channel) { try { getClient() && getClient().removeChannel(channel); } catch (e) {} channel = null; }
+    channelReady = false; pendingBroadcasts = [];
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
     roomId = null;
