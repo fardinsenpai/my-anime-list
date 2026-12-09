@@ -381,7 +381,19 @@
     jutsu: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M8 24l8-8M24 24l-8-8"/><path d="M10 14l4-4M22 14l-4-4"/><path d="M12 10l-2 6M20 10l2 6"/></svg>',
     shadowrace: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="12"/><path d="M16 9v9"/></svg>',
     bounty: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4h8v8h-8z"/><path d="M12 20h8v8h-8z"/><circle cx="16" cy="12" r="3"/><circle cx="16" cy="20" r="3"/></svg>',
-    quote: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M6 22l8-8M26 22l-8-8"/><text x="16" y="18" font-family="inherit" font-size="11" fill="currentColor" text-anchor="middle">Nani?!</text><text x="16" y="22" font-family="inherit" font-size="11" fill="currentColor" text-anchor="middle">GG!</text></svg>'
+    quote: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M6 22l8-8M26 22l-8-8"/><text x="16" y="18" font-family="inherit" font-size="11" fill="currentColor" text-anchor="middle">Nani?!</text><text x="16" y="22" font-family="inherit" font-size="11" fill="currentColor" text-anchor="middle">GG!</text></svg>',
+    relicdash: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 24h24"/><path d="M7 24V8M7 8h18v5H7"/><path d="M10 20l3-4 3 2 4-5 5 7"/><circle cx="10" cy="20" r="2" fill="currentColor" stroke="none"/><circle cx="20" cy="13" r="2" fill="currentColor" stroke="none"/></svg>',
+    auraseal: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="5"/><path d="M16 2v4M16 26v4M2 16h4M26 16h4"/></svg>',
+    twinorb: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="16" r="7"/><circle cx="22" cy="16" r="7"/><circle cx="16" cy="16" r="2.5" fill="currentColor" stroke="none"/><path d="M10 9v14M22 9v14"/></svg>',
+    runegrid: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="24" height="24" rx="3"/><path d="M12 4v24M20 4v24M4 12h24M4 20h24"/></svg>',
+    ciphergrid: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="24" height="24" rx="2"/><path d="M12 4v24M20 4v24M4 12h24M4 20h24"/><text x="16" y="11" font-family="Orbitron,sans-serif" font-size="7" text-anchor="middle" fill="currentColor" stroke="none">9</text></svg>',
+    tenfold: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="3"/><text x="16" y="21" font-family="Orbitron,sans-serif" font-size="16" font-weight="900" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>',
+    fatedice: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="20" height="20" rx="4" transform="rotate(45 16 16)" fill="rgba(0,242,254,.08)"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="20" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="20" r="1.5" fill="currentColor" stroke="none"/><circle cx="20" cy="20" r="1.5" fill="currentColor" stroke="none"/></svg>',
+    stampede: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 23l4-8 5-3 5 3 8-2"/><path d="M9 15l-3-5M14 12l-2-6M19 12l3-6M27 13l3-3"/><path d="M8 23v4M14 23v4M21 23v4M27 23v4"/><circle cx="23" cy="20" r="2.5"/></svg>',
+    tripleseal: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4l11 19H5z"/><path d="M16 4v19M5 23l11-19 11 19"/><circle cx="16" cy="23" r="3" fill="currentColor" stroke="none"/></svg>',
+    frameshift: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="24" height="24" rx="3"/><path d="M12 4v24M20 4v24M4 12h24M4 20h24"/><path d="M15 15l-4 4 4 4M17 17h5"/></svg>',
+    barrierclash: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 25h18"/><path d="M8 7h16"/><circle cx="16" cy="16" r="4"/><path d="M10 20l-3-3M22 12l3-3"/></svg>',
+    quadseal: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="22" height="20" rx="3"/><circle cx="10" cy="12" r="2.5"/><circle cx="16" cy="12" r="2.5"/><circle cx="22" cy="12" r="2.5"/><circle cx="10" cy="18" r="2.5"/><circle cx="16" cy="18" r="2.5"/><circle cx="22" cy="18" r="2.5"/><circle cx="10" cy="24" r="2.5"/><circle cx="16" cy="24" r="2.5"/><circle cx="22" cy="24" r="2.5"/></svg>'
   };
 
   var GAME_BY_KEY = {};
@@ -730,6 +742,17 @@
     };
   }
   function askPlayerName(cb) {
+    if (agAdmin) {
+      player = player || {
+        id: 'admin-offline',
+        uid: '',
+        name: 'Admin',
+        avatar: '',
+        offline: true
+      };
+      if (typeof cb === 'function') cb();
+      return;
+    }
     readSession().then(function (session) {
       var user = session && session.user;
       if (!user || !user.id) { showLoginRequired(); return; }
@@ -778,6 +801,7 @@
      leaves the marker alone. */
   var AG_ADMIN_PIN = '112233';
   var agAdmin = false;
+  try { agAdmin = sessionStorage.getItem('fardin-ag-admin') === '1'; } catch (e) {}
   var agGameKey = '';
   var REMOVED_K = 'games-score-removed';
 
@@ -925,6 +949,10 @@
 
   function setAgAdmin(on) {
     agAdmin = !!on;
+    try {
+      if (agAdmin) sessionStorage.setItem('fardin-ag-admin', '1');
+      else sessionStorage.removeItem('fardin-ag-admin');
+    } catch (e) {}
     agSay(agAdmin ? 'Board keeper unlocked' : 'Board keeper locked',
       agAdmin ? 'The remove buttons are on the leaderboards.' : 'The leaderboards are back to normal.',
       agAdmin ? undefined : 'warning');
@@ -933,18 +961,37 @@
   function wireAgAdminUnlock(titleEl) {
     if (!titleEl) return;
     titleEl.style.cursor = 'pointer';
-    titleEl.title = 'Open admin tools';
+    titleEl.title = 'Tap 3 times to open admin tools';
     titleEl.setAttribute('role', 'button');
     titleEl.tabIndex = 0;
+    var clickCount = 0;
+    var clickTimer = null;
+    function resetClickCount() {
+      clickCount = 0;
+      if (clickTimer) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+      }
+    }
     function openAdmin() {
       if (agAdmin) setAgAdmin(false);
       else agAskPin(function () { setAgAdmin(true); });
     }
-    titleEl.addEventListener('click', openAdmin);
+    function countAdminClick() {
+      clickCount++;
+      if (clickTimer) clearTimeout(clickTimer);
+      if (clickCount >= 3) {
+        resetClickCount();
+        openAdmin();
+        return;
+      }
+      clickTimer = setTimeout(resetClickCount, 1200);
+    }
+    titleEl.addEventListener('click', countAdminClick);
     titleEl.addEventListener('keydown', function (event) {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        openAdmin();
+        countAdminClick();
       }
     });
   }

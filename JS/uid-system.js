@@ -24,6 +24,33 @@
     var all = localAll(); all[uid] = data || { uid: uid, created: new Date().toISOString() };
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) {}
   }
+  function lookupByUid(uid) {
+    uid = String(uid || '').trim();
+    if (!/^\d{4}$/.test(uid)) return Promise.resolve(null);
+    return fetch(SUPABASE_URL + '/rest/v1/' + TABLE + '?select=uid,name,avatar,contact&uid=eq.' +
+      encodeURIComponent(uid) + '&limit=1', {
+        method: 'GET', headers: headers()
+      }).then(function (r) {
+        if (!r.ok) throw new Error('Could not look up that player UID. Please try again.');
+        return r.json();
+      }).then(function (rows) {
+        if (rows && rows[0]) {
+          return {
+            uid: String(rows[0].uid).trim(),
+            name: String(rows[0].name || 'Player'),
+            avatar: String(rows[0].avatar || ''),
+            contact: String(rows[0].contact || '')
+          };
+        }
+        var local = localAll()[uid];
+        return local ? {
+          uid: uid,
+          name: String(local.name || 'Player'),
+          avatar: String(local.avatar || ''),
+          contact: String(local.contact || '')
+        } : null;
+      });
+  }
   function headers(extra) {
     var h = {
       'apikey': SUPABASE_KEY,
@@ -38,14 +65,7 @@
     if (!/^\d{4}$/.test(uid)) return Promise.resolve(true);
     if (uid === String(currentUid || '')) return Promise.resolve(false);
     if (localTaken(uid)) return Promise.resolve(true);
-    return fetch(SUPABASE_URL + '/rest/v1/' + TABLE + '?select=uid&uid=eq.' + encodeURIComponent(uid), {
-      method: 'GET', headers: headers()
-    }).then(function (r) {
-      if (!r.ok) throw new Error('Could not verify UID availability. Please try again.');
-      return r.json().then(function (rows) {
-        return !!(rows && rows.some(function (row) { return String(row.uid).trim() !== String(currentUid || ''); }));
-      });
-    });
+    return lookupByUid(uid).then(function (row) { return !!row; });
   }
   function random4() { return String(1000 + Math.floor(Math.random() * 9000)); }
   function unique() {
@@ -169,7 +189,12 @@
         '</div>' +
         '<div class="ag-uid-actions"><button type="button" class="ag-uid-btn ag-uid-btn--go" id="agUidOk">OK</button></div>'
       );
+      var isSubmitting = false;
       function finish(chosen) {
+        if (isSubmitting) return;
+        isSubmitting = true;
+        ov.node.querySelector('#agUidOk').disabled = true;
+        ov.node.querySelector('#agUidGet').disabled = true;
         var contact = player.contact || (window.AUTH_USER && window.AUTH_USER.email) || '';
         register({
           uid: chosen, name: player.name || 'Player',
@@ -178,6 +203,9 @@
           if (!result.ok) {
             ov.node.querySelector('#agUidError').textContent = result.error || 'Could not save this UID.';
             ov.node.querySelector('#agUidCustomBox').hidden = false;
+            isSubmitting = false;
+            ov.node.querySelector('#agUidOk').disabled = false;
+            ov.node.querySelector('#agUidGet').disabled = false;
             return;
           }
           player.uid = chosen;
@@ -190,6 +218,9 @@
         }).catch(function (error) {
           ov.node.querySelector('#agUidError').textContent = error.message || 'Could not save this UID.';
           ov.node.querySelector('#agUidCustomBox').hidden = false;
+          isSubmitting = false;
+          ov.node.querySelector('#agUidOk').disabled = false;
+          ov.node.querySelector('#agUidGet').disabled = false;
         });
       }
       ov.node.querySelector('#agUidOk').onclick = function () { finish(uid); };
@@ -310,7 +341,7 @@
       var err = ov.node.querySelector('#agFriendError');
       if (!/^\d{4}$/.test(v)) { err.textContent = 'Enter a valid 4-digit UID.'; return; }
       err.textContent = 'Checking UID…';
-      isTaken(v).then(function (taken) {
+      lookupByUid(v).then(function (row) {
         var data = null;
         try { data = JSON.parse(ov.node.dataset.p2 || 'null'); } catch (e) {}
         if (data && data.uid === v) {
@@ -319,14 +350,18 @@
           onReady({ id: 'uid-' + v, uid: v, name: data.name, avatar: data.avatar, contact: data.contact });
           return;
         }
-        var reg = localAll()[v] || {};
+        if (!row) {
+          err.textContent = 'No player is registered with that UID.';
+          return;
+        }
         err.textContent = '';
         ov.close();
         onReady({
           id: 'uid-' + v,
           uid: v,
-          name: reg.name || ('Player ' + v),
-          avatar: reg.avatar || ''
+          name: row.name || ('Player ' + v),
+          avatar: row.avatar || '',
+          contact: row.contact || ''
         });
       }).catch(function (error) {
         err.textContent = error.message || 'Could not verify this UID.';
@@ -340,6 +375,7 @@
     isTaken: isTaken,
     unique: unique,
     register: register,
+    lookupByUid: lookupByUid,
     updateProfile: updateProfile,
     lookupByContact: lookupByContact,
     show: showUid,
