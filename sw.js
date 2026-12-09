@@ -5,7 +5,7 @@
    the first time they are seen. API calls (the AI chat, Supabase, AniList)
    always go to the network - when there is none, the site still runs.
    ══════════════════════════════════════════════════════════════════════ */
-var VERSION = 'fardin-hub-v108';
+var VERSION = 'fardin-hub-v109';
 var IMG_VERSION = 'fardin-img-v1';
 var CORE = [
   './',
@@ -84,7 +84,7 @@ self.addEventListener('activate', function (e) {
 });
 
 function isApi(url) {
-  return /supabase\.co|anilist\.co|groq\.com|openai|jikan|kitsu\.io|tvmaze\.com|wikipedia\.org|r\.jina\.ai|mxplayer|museindia/.test(url.hostname);
+  return /supabase\.co|anilist\.co|groq\.com|openai|jikan|nekos\.best|kitsu\.io|tvmaze\.com|wikipedia\.org|r\.jina\.ai|mxplayer|museindia/.test(url.hostname);
 }
 
 self.addEventListener('fetch', function (e) {
