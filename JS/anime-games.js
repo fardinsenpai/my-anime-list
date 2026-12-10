@@ -3288,17 +3288,29 @@
       if (api.key === 'auraseal') {
         var auraNames = ['Orb', 'Kunai', 'Scroll', 'Crystal', 'Bell'];
         var auraColors = ['Red', 'Green', 'Blue', 'Yellow', 'White'];
+        var auraHex = { Red: '#ff4d6d', Green: '#22ff88', Blue: '#00e5ff', Yellow: '#ffd700', White: '#ffffff' };
         var scoreA = 0, scoreB = 0;
         function auraRound() {
           roundHead(api, 'Aura Seal Reflex');
           if (scoreA >= 10 || scoreB >= 10) { finish(scoreA, 10); return; }
-          var first = Math.floor(Math.random() * 5), second = (first + 1 + Math.floor(Math.random() * 4)) % 5;
-          var missing = (second + 1 + Math.floor(Math.random() * 3)) % 5;
-          var correct = first;
+          var ids = shuffle([0,1,2,3,4]).slice(0, 2), first = ids[0], second = ids[1];
+          function cardColor(real) {
+            return Math.random() < 0.55 ? real : auraColors[(real + 1 + Math.floor(Math.random() * 4)) % 5];
+          }
+          var c1 = cardColor(first), c2 = cardColor(second), shown = [c1, c2];
+          var realOnCard = [];
+          if (c1 === auraColors[first]) realOnCard.push(first);
+          if (c2 === auraColors[second]) realOnCard.push(second);
+          var correct = realOnCard.length ? realOnCard[0] : -1;
+          if (correct < 0) {
+            for (var k = 0; k < 5; k++) if (shown.indexOf(auraColors[k]) === -1) { correct = k; break; }
+          }
           api.stage.innerHTML = '<div class="ag-playground ag-aura-game">' +
             '<div class="ag-mini-status">You ' + scoreA + ' - ' + scoreB + ' Rival</div>' +
-            '<div class="ag-aura-card"><span>' + image(first, 'ag-aura-art', auraNames[first]) +
-            image(second, 'ag-aura-art', auraNames[second]) + '</span></div>' +
+            '<div class="ag-aura-card"><span>' +
+              '<span class="ag-anime-image ag-aura-art" style="border-color:' + auraHex[c1] + ';box-shadow:0 0 22px ' + auraHex[c1] + '">' + animeAssetService.img(assetUrl(first), auraNames[first], '') + '</span>' +
+              '<span class="ag-anime-image ag-aura-art" style="border-color:' + auraHex[c2] + ';box-shadow:0 0 22px ' + auraHex[c2] + '">' + animeAssetService.img(assetUrl(second), auraNames[second], '') + '</span>' +
+            '</span><small>Card auras: ' + esc(c1) + ' + ' + esc(c2) + '</small></div>' +
             '<div class="ag-aura-actions">' + auraNames.map(function (name, i) {
               return '<button class="ag-aura-button" data-aura="' + i + '">' + image(i, 'ag-aura-thumb', name) +
                 '<b>' + name + '</b><small>' + auraColors[i] + '</small></button>';
@@ -3306,9 +3318,7 @@
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-aura]'), function (button) {
             button.onclick = function () {
               var picked = Number(button.getAttribute('data-aura'));
-              var realColors = [auraColors[first], auraColors[second]];
-              var answer = realColors.indexOf(auraColors[picked]) !== -1 ? picked : missing;
-              if (picked === answer) scoreA++; else scoreB++;
+              if (picked === correct) scoreA++; else scoreB++;
               api.stage.querySelector('.ag-mini-status').textContent = 'You ' + scoreA + ' - ' + scoreB + ' Rival';
               scheduleMiniTimeout(auraRound, 700);
             };
@@ -3318,17 +3328,22 @@
       }
 
       if (api.key === 'twinorb') {
-        var twinScoreA = 0, twinScoreB = 0;
+        var twinScoreA = 0, twinScoreB = 0, twinTick = null;
         function twinRound() {
           roundHead(api, 'Twin Orb Relic Hunt');
           if (twinScoreA >= 10 || twinScoreB >= 10) { finish(twinScoreA, 10); return; }
           var matchIndex = Math.floor(Math.random() * 8);
-          var idsA = shuffle([0,1,2,3,4,5,6,7,matchIndex]).slice(0,8);
+          var idsA = shuffle([0,1,2,3,4,5,6,7].filter(function (n) { return n !== matchIndex; }).concat([matchIndex])).slice(0,8);
+          var idsB = shuffle([8,9,10,11,12,13,14,15].filter(function (n) { return n !== matchIndex; }).concat([matchIndex])).slice(0,8);
           if (idsA.indexOf(matchIndex) === -1) idsA[0] = matchIndex;
-          var idsB = shuffle([8,9,10,11,12,13,14,15,matchIndex]).slice(0,8);
           if (idsB.indexOf(matchIndex) === -1) idsB[0] = matchIndex;
+          var left = 6, resolved = false;
+          function paintStatus() {
+            var s = api.stage.querySelector('.ag-mini-status');
+            if (s) s.textContent = 'You ' + twinScoreA + ' - ' + twinScoreB + ' Rival | Time 0' + Math.max(0, left) + 's';
+          }
           api.stage.innerHTML = '<div class="ag-playground ag-twinorb">' +
-            '<div class="ag-mini-status">You ' + twinScoreA + ' - ' + twinScoreB + ' Rival</div>' +
+            '<div class="ag-mini-status"></div>' +
             '<div class="ag-twin-circles">' +
             '<div class="ag-twin-circle">' + idsA.map(function (id) {
               return '<button class="ag-twin-item" data-twin="' + id + '" data-match="' + (id === matchIndex ? '1' : '0') + '">' +
@@ -3338,12 +3353,24 @@
               return '<button class="ag-twin-item" data-twin="' + id + '" data-match="' + (id === matchIndex ? '1' : '0') + '">' +
                 image(id, 'ag-twin-thumb', 'Relic ' + id) + '</button>';
             }).join('') + '</div></div></div>';
+          paintStatus();
+          function resolve(correct) {
+            if (resolved) return;
+            resolved = true;
+            if (twinTick) { clearInterval(twinTick); twinTick = null; }
+            if (correct === null) twinScoreB++;
+            else if (correct) twinScoreA++; else twinScoreB++;
+            Array.prototype.forEach.call(api.stage.querySelectorAll('[data-twin]'), function (item) { item.disabled = true; });
+            scheduleMiniTimeout(twinRound, 650);
+          }
+          twinTick = setInterval(function () {
+            if (resolved) return;
+            left--;
+            paintStatus();
+            if (left <= 0) resolve(null);
+          }, 1000);
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-twin]'), function (button) {
-            button.onclick = function () {
-              if (button.getAttribute('data-match') === '1') twinScoreA++; else twinScoreB++;
-              Array.prototype.forEach.call(api.stage.querySelectorAll('[data-twin]'), function (item) { item.disabled = true; });
-              scheduleMiniTimeout(twinRound, 650);
-            };
+            button.onclick = function () { resolve(button.getAttribute('data-match') === '1'); };
           });
         }
         twinRound(); return;
@@ -3361,10 +3388,22 @@
               (rune[i] ? image(i % 25, 'ag-rune-art', 'Rune') : '') + '</button>';
           }
           html += '</div><div class="ag-rune-pieces">' + pieces.map(function (piece, p) {
-            return '<button class="ag-rune-piece" data-piece="' + p + '">' + piece.join('') + '</button>';
+            return '<button class="ag-rune-piece" data-piece="' + p + '" draggable="true">' + piece.join('') + '</button>';
           }).join('') + '</div></div>';
           api.stage.innerHTML = html;
+          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-piece]'), function (button) {
+            button.addEventListener('dragstart', function (e) {
+              pieceIndex = Number(button.getAttribute('data-piece'));
+              if (e.dataTransfer) e.dataTransfer.setData('text/plain', String(pieceIndex));
+            });
+          });
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-rune]'), function (button) {
+            button.addEventListener('dragover', function (e) { e.preventDefault(); });
+            button.addEventListener('drop', function (e) {
+              e.preventDefault();
+              if (e.dataTransfer) pieceIndex = Number(e.dataTransfer.getData('text/plain')) || pieceIndex;
+              this.click();
+            });
             button.onclick = function () {
               var pos = Number(button.getAttribute('data-rune'));
               if (rune[pos]) return;
@@ -3554,30 +3593,45 @@
       }
 
       if (api.key === 'fatedice') {
-        var dice = [1,1,1,1,1], held = [false,false,false,false,false], rolls = 0, total = 0;
-        var combos = [
-          ['1s', function (d){return d.filter(function(n){return n===1}).length;}],
-          ['2s', function (d){return d.filter(function(n){return n===2}).length*2;}],
-          ['3x', function (d){var c={};d.forEach(function(n){c[n]=(c[n]||0)+1});return Object.values(c).some(function(v){return v>=3})?d.reduce(function(a,b){return a+b},0):0;}],
-          ['Full House', function (d){var c={};d.forEach(function(n){c[n]=(c[n]||0)+1});var v=Object.values(c);return v.indexOf(2)>=0&&v.indexOf(3)>=0?25:0;}],
-          ['Small', function (d){var s=[...new Set(d)].sort().join('');return /1234/.test(s)||/2345/.test(s)||/3456/.test(s)?30:0;}],
-          ['Large', function (d){var s=[...new Set(d)].sort().join('');return s==='12345'||s==='23456'?40:0;}],
-          ['Yazy', function (d){return d.every(function(n){return n===d[0]})?50:0;}],
-          ['Chance', function (d){return d.reduce(function(a,b){return a+b},0);}]
+        var dice = [1,1,1,1,1], held = [false,false,false,false,false], rolls = 0;
+        var upper = 0, lower = 0, selectedCombo = null;
+        function counts(d) { var c = {}; d.forEach(function (n) { c[n] = (c[n] || 0) + 1; }); return c; }
+        var COMBOS = [
+          { n: '1s', g: 'u', e: 'Score the total of every die showing 1.', v: function (d) { return d.filter(function (n) { return n === 1; }).length; } },
+          { n: '2s', g: 'u', e: 'Score the total of every die showing 2.', v: function (d) { return d.filter(function (n) { return n === 2; }).length * 2; } },
+          { n: '3s', g: 'u', e: 'Score the total of every die showing 3.', v: function (d) { return d.filter(function (n) { return n === 3; }).length * 3; } },
+          { n: '4s', g: 'u', e: 'Score the total of every die showing 4.', v: function (d) { return d.filter(function (n) { return n === 4; }).length * 4; } },
+          { n: '5s', g: 'u', e: 'Score the total of every die showing 5.', v: function (d) { return d.filter(function (n) { return n === 5; }).length * 5; } },
+          { n: '6s', g: 'u', e: 'Score the total of every die showing 6.', v: function (d) { return d.filter(function (n) { return n === 6; }).length * 6; } },
+          { n: '3x', g: 'l', e: 'Three of a kind — score all dice when any value appears 3+ times.', v: function (d) { var c = counts(d); return Object.keys(c).some(function (k) { return c[k] >= 3; }) ? d.reduce(function (a, b) { return a + b; }, 0) : 0; } },
+          { n: '4x', g: 'l', e: 'Four of a kind — score all dice when any value appears 4+ times.', v: function (d) { var c = counts(d); return Object.keys(c).some(function (k) { return c[k] >= 4; }) ? d.reduce(function (a, b) { return a + b; }, 0) : 0; } },
+          { n: 'House', g: 'l', e: 'Full house (three of one value and two of another) scores 25.', v: function (d) { var v = Object.keys(counts(d)).map(function (k) { return counts(d)[k]; }); return v.indexOf(2) >= 0 && v.indexOf(3) >= 0 ? 25 : 0; } },
+          { n: 'Small', g: 'l', e: 'Four consecutive values in order scores 30.', v: function (d) { var s = Object.keys(counts(d)).sort().join(''); return /1234/.test(s) || /2345/.test(s) || /3456/.test(s) ? 30 : 0; } },
+          { n: 'Large', g: 'l', e: 'Five consecutive values in order scores 40.', v: function (d) { var s = Object.keys(counts(d)).sort().join(''); return s === '12345' || s === '23456' ? 40 : 0; } },
+          { n: 'Yazy', g: 'l', e: 'All five dice the same scores 50.', v: function (d) { return d.every(function (n) { return n === d[0]; }) ? 50 : 0; } },
+          { n: 'Chance', g: 'l', e: 'Score the total of all five dice, no conditions.', v: function (d) { return d.reduce(function (a, b) { return a + b; }, 0); } }
         ];
         var used = {};
+        function grandTotal() { return upper + lower + (upper >= 63 ? 35 : 0); }
         function drawDice() {
           roundHead(api, 'Fate Dice: Combo Scroll');
-          api.stage.innerHTML = '<div class="ag-playground ag-dice"><div class="ag-mini-status">Total ' + total +
-            ' | Rolls ' + rolls + '/3</div><div class="ag-dice-row">' + dice.map(function (n, i) {
+          var sheet = function (group) {
+            return '<div class="ag-dice-group"><b>' + (group === 'u' ? '1–6 · bonus 63+ → +35' : 'Combos') + '</b><div class="ag-dice-sheet">' +
+              COMBOS.map(function (combo, i) {
+                if (combo.g !== group) return '';
+                var value = used[i] ? 'used' : combo.v(dice);
+                return '<button class="ag-dice-combo' + (selectedCombo === i ? ' selected' : '') + '" data-combo="' + i + '"' + (used[i] ? ' disabled' : '') +
+                  ' title="' + esc(combo.e) + '"><b>' + esc(combo.n) + '</b><span>' + value + '</span></button>';
+              }).join('') + '</div></div>';
+          };
+          api.stage.innerHTML = '<div class="ag-playground ag-dice"><div class="ag-mini-status">Total ' + grandTotal() +
+            ' | Upper ' + upper + '/63 | Rolls ' + rolls + '/3</div><div class="ag-dice-row">' + dice.map(function (n, i) {
               return '<button class="ag-die' + (held[i] ? ' held' : '') + '" data-die="' + i + '">' +
-                '<span>Relic ' + (i + 1) + '</span><b>' + n + '</b></button>';
-            }).join('') + '</div><button class="ag-btn ag-btn--go" id="agRollDice" ' + (rolls >= 3 ? 'disabled' : '') + '>Roll</button>' +
-            '<div class="ag-dice-sheet">' + combos.map(function (combo, i) {
-              var value = used[i] ? 'used' : combo[1](dice);
-              return '<button class="ag-dice-combo" data-combo="' + i + '"' + (used[i] ? ' disabled' : '') +
-                '><b>' + esc(combo[0]) + '</b><span>' + value + '</span></button>';
-            }).join('') + '</div></div>';
+                image(i, 'ag-die-art', 'Relic die ' + (i + 1)) + '<b>' + n + '</b></button>';
+            }).join('') + '</div><div class="ag-dice-controls"><button class="ag-btn ag-btn--go" id="agRollDice" ' + (rolls >= 3 ? 'disabled' : '') + '>Roll</button>' +
+            '<button class="ag-btn ag-btn--go" id="agPlayCombo"' + (selectedCombo == null ? ' disabled' : '') + '>Play</button></div>' +
+            (selectedCombo == null ? '' : '<div class="ag-dice-explain">' + esc(COMBOS[selectedCombo].e) + '</div>') +
+            sheet('u') + sheet('l') + '</div>';
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-die]'), function (button) {
             button.onclick = function () { var i = Number(button.getAttribute('data-die')); held[i] = !held[i]; drawDice(); };
           });
@@ -3589,12 +3643,22 @@
           };
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-combo]'), function (button) {
             button.onclick = function () {
-              var i = Number(button.getAttribute('data-combo')); var value = combos[i][1](dice);
-              used[i] = true; total += value; rolls = 0; held = [false,false,false,false,false]; dice = [1,1,1,1,1];
-              if (Object.keys(used).length >= combos.length) finish(total + (total >= 63 ? 35 : 0), 100);
-              else drawDice();
+              var i = Number(button.getAttribute('data-combo'));
+              if (used[i]) return;
+              selectedCombo = i;
+              drawDice();
             };
           });
+          var play = api.stage.querySelector('#agPlayCombo');
+          if (play) play.onclick = function () {
+            if (selectedCombo == null || used[selectedCombo]) return;
+            var value = COMBOS[selectedCombo].v(dice);
+            if (COMBOS[selectedCombo].g === 'u') upper += value; else lower += value;
+            used[selectedCombo] = true; selectedCombo = null;
+            rolls = 0; held = [false,false,false,false,false]; dice = [1,1,1,1,1];
+            if (Object.keys(used).length >= COMBOS.length) finish(grandTotal(), 400);
+            else drawDice();
+          };
         }
         drawDice(); return;
       }
@@ -3653,15 +3717,19 @@
               (a[trait] !== b[trait] && b[trait] !== c[trait] && a[trait] !== c[trait]);
           });
         }
+        var tripleTint = { Red: '#ff4d6d', Blue: '#00e5ff', Gold: '#ffd700', White: '#ffffff' };
         function drawTriple() {
           roundHead(api, 'Triple Seal: Relic Triad');
           if (tripleScore[0] >= 5 || tripleScore[1] >= 5) { finish(tripleScore[0], 5); return; }
           api.stage.innerHTML = '<div class="ag-playground ag-triple"><div class="ag-mini-status">You ' +
             tripleScore[0] + ' - ' + tripleScore[1] + ' Rival | Timer: ' + (claimed ? '08s' : '--') +
             '</div><div class="ag-triple-grid">' + cards.map(function (card, i) {
+              var tint = tripleTint[card.color], radius = card.shape === 0 ? '50%' : card.shape === 1 ? '6px' : '16px';
+              var arts = '';
+              for (var n = 0; n < card.number; n++) arts += image(i, 'ag-triple-mini', card.color + ' relic');
               return '<button class="ag-triple-card" data-triple="' + i + '">' +
-                '<b>' + esc(card.color) + '</b><span>' + esc(card.shape === 0 ? 'Circle' : card.shape === 1 ? 'Diamond' : 'Crest') +
-                '</span>' + image(i, 'ag-triple-art', card.color + ' relic') + '<small>' +
+                '<b style="color:' + tint + '">' + esc(card.color) + '</b><span>' + esc(card.shape === 0 ? 'Circle' : card.shape === 1 ? 'Diamond' : 'Crest') +
+                '</span><span class="ag-triple-arts" style="border-color:' + tint + ';border-radius:' + radius + ';box-shadow:0 0 14px ' + tint + ';opacity:' + (card.fill ? '1' : '.62') + '">' + arts + '</span><small>' +
                 'Count ' + card.number + ' | ' + (card.fill ? 'Filled' : 'Outline') + '</small></button>';
             }).join('') + '</div><button class="ag-btn ag-btn--go" id="agTripleClaim">TRIPLE / CLAIM</button></div>';
           var selected = [];
