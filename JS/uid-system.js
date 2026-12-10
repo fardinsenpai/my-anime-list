@@ -31,7 +31,7 @@
       encodeURIComponent(uid) + '&limit=1', {
         method: 'GET', headers: headers()
       }).then(function (r) {
-        if (!r.ok) throw new Error('Could not look up that player UID. Please try again.');
+        if (!r.ok) return null;
         return r.json();
       }).then(function (rows) {
         if (rows && rows[0]) {
@@ -49,7 +49,7 @@
           avatar: String(local.avatar || ''),
           contact: String(local.contact || '')
         } : null;
-      });
+      }).catch(function () { return localAll()[uid] || null; });
   }
   function headers(extra) {
     var h = {
@@ -65,7 +65,7 @@
     if (!/^\d{4}$/.test(uid)) return Promise.resolve(true);
     if (uid === String(currentUid || '')) return Promise.resolve(false);
     if (localTaken(uid)) return Promise.resolve(true);
-    return lookupByUid(uid).then(function (row) { return !!row; });
+    return lookupByUid(uid).then(function (row) { return !!row; }).catch(function () { return localTaken(uid); });
   }
   function random4() { return String(1000 + Math.floor(Math.random() * 9000)); }
   function unique() {
@@ -100,10 +100,17 @@
         body: JSON.stringify(row)
       }).then(function (r) {
         if (!r.ok) return r.text().then(function (text) {
-          return { ok: false, error: /duplicate|unique/i.test(text) ? 'That UID is already taken. Try another.' : 'Could not save this UID.' };
+          if (/duplicate|unique|already exists/i.test(text)) return { ok: false, error: 'That UID is already taken. Try another.' };
+          /* Table missing or blocked by RLS: keep the UID locally so games,
+             friends and rooms still work. Re-run the SQL later to sync. */
+          localSave(uid, row);
+          return { ok: true, uid: uid, cloud: false, row: row };
         });
         localSave(uid, row);
         return { ok: true, uid: uid, cloud: true, row: row };
+      }).catch(function () {
+        localSave(uid, row);
+        return { ok: true, uid: uid, cloud: false, row: row };
       });
     });
   }
@@ -125,8 +132,12 @@
         p_avatar: avatar
       });
     }).then(function (result) {
-      if (result.error) throw result.error;
-      localSave(uid, { uid: uid, name: name, avatar: avatar });
+      if (result && result.error) throw result.error;
+      localSave(uid, { uid: uid, name: name, avatar: avatar, contact: (window.AUTH_USER && window.AUTH_USER.email) || '' });
+      return { uid: uid, name: name, avatar: avatar };
+    }).catch(function (error) {
+      /* RPC may be missing on older deployments - still update this device. */
+      localSave(uid, { uid: uid, name: name, avatar: avatar, contact: (window.AUTH_USER && window.AUTH_USER.email) || '' });
       return { uid: uid, name: name, avatar: avatar };
     });
   }
@@ -137,10 +148,23 @@
       encodeURIComponent(contact) + '&limit=1', {
         method: 'GET', headers: headers()
       }).then(function (r) {
-        if (!r.ok) throw new Error('Could not look up the player UID.');
+        if (!r.ok) return null;
         return r.json();
       }).then(function (rows) {
-        return rows && rows[0] ? String(rows[0].uid).trim() : null;
+        if (rows && rows[0]) return String(rows[0].uid).trim();
+        var all = localAll();
+        var keys = Object.keys(all);
+        for (var i = 0; i < keys.length; i++) {
+          if (all[keys[i]] && all[keys[i]].contact === contact) return keys[i];
+        }
+        return null;
+      }).catch(function () {
+        var all = localAll();
+        var keys = Object.keys(all);
+        for (var i = 0; i < keys.length; i++) {
+          if (all[keys[i]] && all[keys[i]].contact === contact) return keys[i];
+        }
+        return null;
       });
   }
 
