@@ -38,28 +38,6 @@
   var roomGameAction = null;
   var miniGameTimeouts = [], miniGameIntervals = [];
   var agHubScrollY = 0;
-  var soundEnabled = true;
-  try { soundEnabled = localStorage.getItem('ag_sfx_v1') !== '0'; } catch (e) {}
-  function agBeep(ok) {
-    if (!soundEnabled) return;
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      var ctx = agBeep.ctx || (agBeep.ctx = new AC());
-      var osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = ok ? 740 : 240;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.12);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(); osc.stop(ctx.currentTime + 0.13);
-    } catch (e) {}
-  }
-  document.addEventListener('click', function (e) {
-    if (!e.target || !e.target.closest) return;
-    if (e.target.closest('.ag-playground button, .ag-start button, .ag-btn')) agBeep(true);
-  }, true);
 
   function scheduleMiniTimeout(callback, delay) {
     var timer = setTimeout(function () {
@@ -1808,7 +1786,6 @@
         '<div class="ag-head-title">' + (GAME_ICONS[g.key] || g.icon) + ' <span>' + esc(g.title) + '</span></div>' +
         '<div class="ag-head-actions">' + gameSettingsBtn() +
           '<button class="ag-howto-btn" id="agGameHowTo" title="How to Play" aria-label="How to Play">?</button>' +
-          '<button class="ag-howto-btn" id="agSoundToggle" title="Toggle sound" aria-label="Toggle sound">' + (soundEnabled ? '🔊' : '🔇') + '</button>' +
           '<button class="ag-close" id="agGameClose" aria-label="Back">✕</button>' +
         '</div>' +
       '</header>' +
@@ -1850,13 +1827,6 @@
     host.appendChild(wrap);
     var gameHowTo = wrap.querySelector('#agGameHowTo');
     if (gameHowTo) gameHowTo.onclick = function () { openHowToModal(key); };
-    var soundBtn = wrap.querySelector('#agSoundToggle');
-    if (soundBtn) soundBtn.onclick = function () {
-      soundEnabled = !soundEnabled;
-      try { localStorage.setItem('ag_sfx_v1', soundEnabled ? '1' : '0'); } catch (e) {}
-      this.textContent = soundEnabled ? '🔊' : '🔇';
-      if (soundEnabled) agBeep(true);
-    };
     wrap.querySelector('#agGameClose').onclick = function () {
       stopTimer();
       clearMiniGameTimers();

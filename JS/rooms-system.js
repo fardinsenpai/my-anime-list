@@ -382,12 +382,20 @@
       return Promise.resolve(false);
     }
   }
+  var bannerTimer = null;
   function banner(text, on) {
     var b = document.getElementById('agNetBanner');
     if (!b) { b = document.createElement('div'); b.id = 'agNetBanner'; b.className = 'ag-net-banner'; document.body.appendChild(b); }
+    if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
     b.textContent = text;
     b.classList.toggle('ag-net-banner--on', !!on);
+    /* never leave a network banner stuck on the page after leaving a room */
+    if (on) bannerTimer = setTimeout(function () { b.classList.remove('ag-net-banner--on'); }, 6000);
   }
+  document.addEventListener('click', function (e) {
+    if (!e.target || !e.target.closest) return;
+    if (e.target.closest('#topbarHome, #homeLink, #gamesHubLink, #agHubClose, #agGameClose')) banner('', false);
+  }, true);
   function subscribe(id, cb, options) {
     options = options || {};
     unsubscribe();
@@ -474,6 +482,7 @@
   }
   function unsubscribe() {
     if (channel) { try { getClient() && getClient().removeChannel(channel); } catch (e) {} channel = null; }
+    banner('', false);
     channelReady = false; pendingBroadcasts = [];
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
