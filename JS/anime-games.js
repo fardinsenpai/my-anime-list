@@ -79,6 +79,13 @@
     return a;
   }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var AgBot = {
+    delay: function (min, max) { return (min || 500) + Math.random() * ((max || 1100) - (min || 500)); },
+    choose: function (good, bad, accuracy) {
+      return Math.random() < (accuracy == null ? 0.72 : accuracy) ? good : bad;
+    }
+  };
+  window.AgBot = AgBot;
   var ANIME_ASSET_CACHE = 'fardin-anime-assets-v1';
   var animeAssetCache = {};
   try { animeAssetCache = JSON.parse(localStorage.getItem(ANIME_ASSET_CACHE) || '{}') || {}; } catch (e) {}
@@ -191,6 +198,15 @@
           animeAssetService.save();
           return urls;
         }).catch(function () { return []; });
+    },
+    whenReady: function () {
+      if (animeAssetService._ready) return animeAssetService._ready;
+      animeAssetService._ready = Promise.all([
+        animeAssetService.fetchCharacters(25),
+        animeAssetService.fetchScenes(25),
+        animeAssetService.fetchNeko(10)
+      ]).catch(function () { return []; });
+      return animeAssetService._ready;
     },
     fallback: function (item) {
       if (item) {
@@ -3198,7 +3214,7 @@
   }
   function buildExpandedPlayground(api) {
     var g = GAME_BY_KEY[api.key];
-    startScreen(api, api.key, g.title, g.desc, 'agExpandedStart', function () {
+    function runExpanded() {
       roundHead(api, g.title);
       var characterUrls = [], sceneUrls = [];
       animeAssetService.fetchCharacters(25).then(function (urls) { characterUrls = urls; });
@@ -3222,7 +3238,7 @@
       }
 
       if (api.key === 'relicdash') {
-        var positions = [0, 2], turn = 0;
+        var positions = [0, 2], turn = 0, lastCard = null;
         api.round = 1; api.rounds = 1;
         function board() {
           var cells = [];
@@ -3237,16 +3253,29 @@
             '<div class="ag-playground ag-relicdash"><div class="ag-mini-status">Turn: Player ' + (turn + 1) +
             ' | Pawns: ' + positions[0] + ', ' + positions[1] + ' | Goal: 19</div>' +
             '<div class="ag-relic-board">' + cells.join('') + '</div>' +
+            (lastCard ? '<div class="ag-relic-card">' + image(lastCard.art, 'ag-relic-card-art', lastCard.label) +
+              '<b>' + esc(lastCard.label) + '</b></div>' : '') +
             '<button class="ag-btn ag-btn--go" id="agDrawRelicCard">Draw Card</button></div>';
           api.stage.querySelector('#agDrawRelicCard').onclick = function () {
-            var cards = [1, 2, -1, 3];
+            var cards = [
+              { v: 1, label: 'Move +1' }, { v: 2, label: 'Move +2' },
+              { v: -1, label: 'Back 1' }, { v: 3, label: 'Move +3' },
+              { v: 0, type: 'swap', label: 'Swap relics' },
+              { v: 0, type: 'home', label: 'Send rival home' }
+            ];
             var card = pick(cards);
-            positions[turn] = Math.max(0, Math.min(19, positions[turn] + card));
-            if (positions[turn] === 12) positions[turn] = Math.min(19, positions[turn] + 3);
+            lastCard = Object.assign({ art: Math.floor(Math.random() * 25) }, card);
             var rival = turn ? 0 : 1;
-            if (positions[turn] === positions[rival]) positions[rival] = 0;
-            api.stage.querySelector('.ag-mini-status').textContent =
-              'Move ' + (card >= 0 ? '+' : '') + card + ' | Rival knocked home when occupied';
+            if (card.type === 'swap') {
+              var tmp = positions[turn]; positions[turn] = positions[rival]; positions[rival] = tmp;
+            } else if (card.type === 'home') {
+              positions[rival] = 0;
+            } else {
+              positions[turn] = Math.max(0, Math.min(19, positions[turn] + card.v));
+              if (positions[turn] === 12) positions[turn] = Math.min(19, positions[turn] + 3);
+              if (positions[turn] === positions[rival]) positions[rival] = 0;
+            }
+            api.stage.querySelector('.ag-mini-status').textContent = card.label;
             if (positions[turn] >= 19) { finish(turn + 1, 2); return; }
             turn = 1 - turn;
             board();
@@ -3353,8 +3382,30 @@
                 if (fullRow) { for (var n1 = 0; n1 < 9; n1++) rune[line * 9 + n1] = 0; clears++; }
                 if (fullCol) { for (var n2 = 0; n2 < 9; n2++) rune[n2 * 9 + line] = 0; clears++; }
               }
+              for (var br = 0; br < 3; br++) for (var bc = 0; bc < 3; bc++) {
+                var fullRegion = true;
+                for (var rr2 = br * 3; rr2 < br * 3 + 3; rr2++) {
+                  for (var cc2 = bc * 3; cc2 < bc * 3 + 3; cc2++) if (!rune[rr2 * 9 + cc2]) fullRegion = false;
+                }
+                if (fullRegion) {
+                  for (var rr3 = br * 3; rr3 < br * 3 + 3; rr3++) {
+                    for (var cc3 = bc * 3; cc3 < bc * 3 + 3; cc3++) rune[rr3 * 9 + cc3] = 0;
+                  }
+                  clears++;
+                }
+              }
               if (clears) { streak++; combo = Math.max(combo, clears); runeScore += clears * 100 * streak; }
               else streak = 0;
+              var canFit = false;
+              for (var pos2 = 0; pos2 < 81 && !canFit; pos2++) {
+                var row2 = Math.floor(pos2 / 9), col2 = pos2 % 9, fits = true;
+                for (var fr = 0; fr < 3 && fits; fr++) for (var fc = 0; fc < 3; fc++) {
+                  var rr4 = row2 + fr - 1, cc4 = col2 + fc - 1;
+                  if (rr4 < 0 || rr4 > 8 || cc4 < 0 || cc4 > 8 || rune[rr4 * 9 + cc4]) { fits = false; break; }
+                }
+                if (fits) canFit = true;
+              }
+              if (!canFit) { finish(runeScore, 5000); return; }
               if (rune.every(function (v) { return v === 1; })) finish(runeScore, 5000);
               pieceIndex = (pieceIndex + 1) % 3;
               drawRune();
@@ -3372,20 +3423,28 @@
         ];
         var puzzle = solution.map(function (row, r) { return row.map(function (n, c) { return (r * 9 + c) % 3 === 0 || r === c ? 0 : n; }); });
         var lives = 3, selected = null, started = Date.now(), best = 0;
+        var notes = Array(81).fill(''), noteMode = false;
+        var givens = puzzle.map(function (row) { return row.map(function (n) { return !!n; }); });
+        var cipherTimer = scheduleMiniInterval(function () {
+          var t = api.stage.querySelector('#agCipherTime');
+          if (!t || !api.stage.isConnected) return;
+          t.textContent = fmtTime(Date.now() - started);
+        }, 1000);
         function drawCipher() {
           roundHead(api, 'Cipher Grid: Anime Sudoku');
           api.stage.innerHTML = '<div class="ag-playground ag-cipher"><div class="ag-mini-status">Lives: ' +
-            '♥ '.repeat(lives) + '| Time: ' + fmtTime(Date.now() - started) + ' | Highscore: ' + best +
-            '</div><div class="ag-cipher-board">' + puzzle.map(function (row, r) {
+            '♥ '.repeat(lives) + '| Time: <span id="agCipherTime">' + fmtTime(Date.now() - started) +
+            '</span> | Highscore: ' + best + '</div><div class="ag-cipher-board">' + puzzle.map(function (row, r) {
               return row.map(function (n, c) {
                 return '<button class="ag-cipher-cell' + ((r + c) % 2 ? ' alt' : '') +
                   '" data-cipher="' + (r * 9 + c) + '"' + (n ? ' disabled' : '') + '>' +
-                  (n || '') + '</button>';
+                  (n || notes[r * 9 + c] || '') + '</button>';
               }).join('');
             }).join('') + '</div><div class="ag-cipher-keypad">' +
             [1,2,3,4,5,6,7,8,9].map(function (n) {
               return '<button class="ag-cipher-key" data-cipher-key="' + n + '">' + n + '</button>';
-            }).join('') + '<button class="ag-cipher-key" data-cipher-note>Notes</button>' +
+            }).join('') + '<button class="ag-cipher-key" data-cipher-note>' + (noteMode ? 'Notes: ON' : 'Notes') + '</button>' +
+            '<button class="ag-cipher-key" data-cipher-erase>Erase</button>' +
             '<button class="ag-cipher-key" data-cipher-hint>Hint</button></div></div>';
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-cipher]'), function (button) {
             button.onclick = function () {
@@ -3398,8 +3457,14 @@
             button.onclick = function () {
               if (selected == null) return;
               var r = Math.floor(selected / 9), c = selected % 9, value = Number(button.getAttribute('data-cipher-key'));
+              if (noteMode && !puzzle[r][c]) {
+                var key = String(value), cur = notes[selected] || '';
+                notes[selected] = cur.indexOf(key) === -1 ? (cur + key) : cur.replace(key, '');
+                drawCipher();
+                return;
+              }
               if (solution[r][c] === value) {
-                puzzle[r][c] = value;
+                puzzle[r][c] = value; notes[selected] = '';
                 if (puzzle.every(function (row) { return row.every(Boolean); })) {
                   best = Math.max(best, Math.max(1, 3000 - Math.floor((Date.now() - started) / 100)));
                   finish(best, 3000);
@@ -3410,6 +3475,16 @@
               }
             };
           });
+          var noteBtn = api.stage.querySelector('[data-cipher-note]');
+          if (noteBtn) noteBtn.onclick = function () { noteMode = !noteMode; drawCipher(); };
+          var eraseBtn = api.stage.querySelector('[data-cipher-erase]');
+          if (eraseBtn) eraseBtn.onclick = function () {
+            if (selected == null) return;
+            var r = Math.floor(selected / 9), c = selected % 9;
+            if (!givens[r][c]) puzzle[r][c] = 0;
+            notes[selected] = '';
+            drawCipher();
+          };
           var hint = api.stage.querySelector('[data-cipher-hint]');
           if (hint) hint.onclick = function () {
             if (selected == null) selected = puzzle.findIndex(function (row) { return row.indexOf(0) !== -1; }) * 9;
@@ -3423,7 +3498,26 @@
 
       if (api.key === 'tenfold') {
         var tenBoard = shuffle([1,1,2,3,4,5,5,6,7,8,8,9,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9,2]).slice(0,30);
-        var tenScore = 0, tenCharges = 5, tenSelected = null;
+        var tenScore = 0, tenCharges = 5, tenSelected = null, TEN_COLS = 6;
+        function tenAdjacent(a, b) {
+          var ra = Math.floor(a / TEN_COLS), ca = a % TEN_COLS;
+          var rb = Math.floor(b / TEN_COLS), cb = b % TEN_COLS;
+          if (ra === rb) return Math.abs(ca - cb) === 1;
+          if (rb === ra + 1) {
+            return ca === cb || Math.abs(ca - cb) === 1 || (ca === TEN_COLS - 1 && cb === 0);
+          }
+          return false;
+        }
+        function tenMatch(a, b) {
+          return a !== b && tenBoard[a] && tenBoard[b] &&
+            (tenBoard[a] === tenBoard[b] || tenBoard[a] + tenBoard[b] === 10) && tenAdjacent(a, b);
+        }
+        function tenAnyPair() {
+          for (var i = 0; i < tenBoard.length; i++) {
+            for (var j = i + 1; j < tenBoard.length; j++) if (tenMatch(i, j)) return [i, j];
+          }
+          return null;
+        }
         function drawTen() {
           roundHead(api, 'Tenfold Pair Seal');
           api.stage.innerHTML = '<div class="ag-playground ag-tenfold"><div class="ag-mini-status">Score ' + tenScore +
@@ -3435,10 +3529,11 @@
               var index = Number(button.getAttribute('data-ten'));
               if (tenSelected == null) { tenSelected = index; button.classList.add('selected'); return; }
               var first = tenSelected;
-              if (first !== index && (tenBoard[first] === tenBoard[index] || tenBoard[first] + tenBoard[index] === 10)) {
+              if (first !== index && tenMatch(first, index)) {
                 tenBoard[first] = tenBoard[index] = 0; tenScore += 10; tenSelected = null;
               } else tenSelected = null;
               if (!tenBoard.some(Boolean)) { finish(tenScore, 300); return; }
+              if (!tenAnyPair() && tenCharges <= 0) { finish(tenScore, 300); return; }
               drawTen();
             };
           });
@@ -3448,12 +3543,10 @@
             drawTen();
           };
           api.stage.querySelector('#agTenHint').onclick = function () {
-            for (var i = 0; i < tenBoard.length; i++) for (var j = i + 1; j < tenBoard.length; j++) {
-              if (tenBoard[i] && tenBoard[j] && (tenBoard[i] === tenBoard[j] || tenBoard[i] + tenBoard[j] === 10)) {
-                api.stage.querySelector('[data-ten="' + i + '"]')?.classList.add('hint');
-                api.stage.querySelector('[data-ten="' + j + '"]')?.classList.add('hint');
-                return;
-              }
+            var pair = tenAnyPair();
+            if (pair) {
+              api.stage.querySelector('[data-ten="' + pair[0] + '"]')?.classList.add('hint');
+              api.stage.querySelector('[data-ten="' + pair[1] + '"]')?.classList.add('hint');
             }
           };
         }
@@ -3511,34 +3604,46 @@
         function stampRound() {
           roundHead(api, 'Stampede Surge: Beast & Blade');
           if (!stampRunning) return;
-          var hazards = ['Beast Charge','Rogue Ninja / Boomerang','Sky Falcon'];
-          var hazard = pick(hazards);
+          var hazards = [
+            { name: 'Beast Charge', need: 'jump', cue: 'FLOOR SHAKE — jump!' },
+            { name: 'Rogue Ninja / Boomerang', need: 'duck', cue: 'BANDIT — stay low, do not jump!' },
+            { name: 'Sky Falcon', need: 'jump', cue: 'SKY EAGLE — jump!' }
+          ];
+          var hazard = pick(hazards), jumped = false, resolved = false;
           api.stage.innerHTML = '<div class="ag-playground ag-stampede">' +
             '<div class="ag-mini-status">Hits: You ' + stampHits[0] + '/5 - Rival ' + stampHits[1] +
-            '/5 | Alert: ' + hazard + '</div><div class="ag-stampede-arena">' +
+            '/5</div><div class="ag-stampede-alert">' + esc(hazard.cue) + '</div><div class="ag-stampede-arena">' +
             '<div class="ag-stampede-sky">' + image(0, 'ag-hazard eagle', 'Sky hazard', true) + '</div>' +
             '<div class="ag-stampede-track">' + image(1, 'ag-hazard enemy', 'Rogue ninja') +
             image(2, 'ag-hazard player', 'You') + image(3, 'ag-hazard rival', 'Rival') +
             image(4, 'ag-hazard beast', 'Beast', true) + '</div></div>' +
-            '<button class="ag-btn ag-btn--go" id="agStampedeJump">Tap / Jump</button></div>';
-          api.stage.querySelector('#agStampedeJump').onclick = function () {
-            var jumped = true;
-            var scoreNow = Math.random() < .25 ? 1 : 0;
-            stampHits[0] += scoreNow;
-            stampHits[1] += Math.random() < .18 ? 1 : 0;
+            '<button class="ag-btn ag-btn--go" id="agStampedeJump">JUMP</button></div>';
+          var jumpBtn = api.stage.querySelector('#agStampedeJump');
+          jumpBtn.onclick = function () {
+            if (resolved) return;
+            jumped = true;
+            jumpBtn.disabled = true;
+            jumpBtn.textContent = 'Jumped!';
+          };
+          scheduleMiniTimeout(function () {
+            if (resolved || !stampRunning) return;
+            resolved = true;
+            var playerSafe = hazard.need === 'jump' ? jumped : !jumped;
+            if (!playerSafe) stampHits[0]++;
+            if (!AgBot.choose(true, false, 0.72)) stampHits[1]++;
             api.stage.querySelector('.ag-mini-status').textContent =
               'Hits: You ' + stampHits[0] + '/5 - Rival ' + stampHits[1] + '/5';
             if (stampHits[0] >= 5 || stampHits[1] >= 5) {
               stampRunning = false; finish(stampHits[0] >= 5 ? 0 : 1, 1); return;
             }
-            scheduleMiniTimeout(stampRound, 750);
-          };
+            scheduleMiniTimeout(stampRound, 900);
+          }, AgBot.delay(900, 1600));
         }
         stampRound(); return;
       }
 
       if (api.key === 'tripleseal') {
-        var tripleScore = [0,0], claimed = false;
+        var tripleScore = [0,0], claimed = false, tripleTick = null;
         var traits = ['Red','Blue','Gold','White'];
         var cards = [];
         for (var c = 0; c < 8; c++) cards.push({color:traits[c%4], shape:c%3, number:(c%3)+1, fill:c%2});
@@ -3569,15 +3674,29 @@
                 var valid = validTriple(cards[selected[0]], cards[selected[1]], cards[selected[2]]);
                 tripleScore[valid ? 0 : 1]++;
                 claimed = false;
+                if (tripleTick) { clearInterval(tripleTick); tripleTick = null; }
                 scheduleMiniTimeout(drawTriple, 650);
               }
             };
           });
           api.stage.querySelector('#agTripleClaim').onclick = function () {
+            if (claimed) return;
             claimed = true;
-            api.stage.querySelector('.ag-mini-status').textContent =
-              'You ' + tripleScore[0] + ' - ' + tripleScore[1] + ' Rival | Timer: 08s';
+            var left = 8;
+            function paintTimer() {
+              var s = api.stage.querySelector('.ag-mini-status');
+              if (s) s.textContent = 'You ' + tripleScore[0] + ' - ' + tripleScore[1] +
+                ' Rival | Timer: 0' + Math.max(0, left) + 's';
+            }
+            paintTimer();
+            if (tripleTick) clearInterval(tripleTick);
+            tripleTick = setInterval(function () {
+              left--;
+              if (left <= 0) { clearInterval(tripleTick); tripleTick = null; return; }
+              paintTimer();
+            }, 1000);
             scheduleMiniTimeout(function () {
+              if (tripleTick) { clearInterval(tripleTick); tripleTick = null; }
               if (claimed) { claimed = false; tripleScore[1]++; drawTriple(); }
             }, 8000);
           };
@@ -3587,28 +3706,51 @@
 
       if (api.key === 'frameshift') {
         var frameSize = 3, frameMoves = 0, frameBest = 0, frameTiles = [];
+        function isSolvable(arr, size) {
+          var inv = 0;
+          for (var i = 0; i < arr.length; i++) {
+            for (var j = i + 1; j < arr.length; j++) {
+              if (arr[i] && arr[j] && arr[i] > arr[j]) inv++;
+            }
+          }
+          if (size % 2) return inv % 2 === 0;
+          var rowFromBottom = size - Math.floor(arr.indexOf(0) / size);
+          return rowFromBottom % 2 === 0 ? inv % 2 === 1 : inv % 2 === 0;
+        }
         function solvable(size) {
           var arr = [];
-          for (var i = 0; i < size * size - 1; i++) arr.push(i + 1);
-          arr.push(0);
-          return shuffle(arr);
+          do {
+            arr = [];
+            for (var i = 0; i < size * size - 1; i++) arr.push(i + 1);
+            arr.push(0);
+            shuffle(arr);
+          } while (!isSolvable(arr, size));
+          return arr;
         }
         function drawFrame() {
           roundHead(api, 'Frame Shift: Anime Slide');
+          var frameUrl = assetUrl(0, true) || animeAssetService.fallback();
           api.stage.innerHTML = '<div class="ag-playground ag-frame"><div class="ag-frame-tools">' +
             [3,4,5].map(function (n) { return '<button class="ag-diff-pill' + (n === frameSize ? ' selected' : '') +
               '" data-frame-size="' + n + '">' + (n === 3 ? 'Easy (8)' : n === 4 ? 'Medium (15)' : 'Hard (24)') +
               '</button>'; }).join('') + '</div><div class="ag-mini-status">Moves ' + frameMoves +
             ' | Best ' + (frameBest || '--') + '</div><div class="ag-frame-board" style="grid-template-columns:repeat(' +
             frameSize + ',1fr)">' + frameTiles.map(function (n, i) {
-              return n ? '<button class="ag-frame-tile" data-frame="' + i + '">' +
-                '<span>' + n + '</span>' + image(n, 'ag-frame-art', 'Anime frame ' + n, true) + '</button>' :
-                '<span class="ag-frame-empty" aria-label="empty slot"></span>';
-            }).join('') + '</div><button class="ag-btn" id="agFrameShuffle">Shuffle</button></div>';
+              if (!n) return '<span class="ag-frame-empty" aria-label="empty slot"></span>';
+              var idx = n - 1, row = Math.floor(idx / frameSize), col = idx % frameSize;
+              var bg = 'background-image:url(&quot;' + esc(frameUrl) + '&quot;);' +
+                'background-size:' + (frameSize * 100) + '% ' + (frameSize * 100) + '%;' +
+                'background-position:' + (frameSize > 1 ? (col / (frameSize - 1) * 100) : 0) + '% ' +
+                (frameSize > 1 ? (row / (frameSize - 1) * 100) : 0) + '%';
+              return '<button class="ag-frame-tile ag-frame-slice" data-frame="' + i + '" style="' + bg + '">' +
+                '<span>' + n + '</span></button>';
+            }).join('') + '</div><div class="ag-frame-actions"><button class="ag-btn" id="agFrameShuffle">Shuffle</button>' +
+            '<button class="ag-btn ag-btn--ghost" id="agFrameReset">Reset</button></div></div>';
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-frame-size]'), function (button) {
             button.onclick = function () { frameSize = Number(button.getAttribute('data-frame-size')); frameMoves = 0; frameTiles = solvable(frameSize); drawFrame(); };
           });
           api.stage.querySelector('#agFrameShuffle').onclick = function () { frameMoves = 0; frameTiles = solvable(frameSize); drawFrame(); };
+          api.stage.querySelector('#agFrameReset').onclick = function () { frameMoves = 0; frameTiles = []; for (var i = 0; i < frameSize * frameSize - 1; i++) frameTiles.push(i + 1); frameTiles.push(0); drawFrame(); };
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-frame]'), function (button) {
             button.onclick = function () {
               var index = Number(button.getAttribute('data-frame')), empty = frameTiles.indexOf(0);
@@ -3625,7 +3767,7 @@
       }
 
       if (api.key === 'barrierclash') {
-        var brickScore = [0,0], roundNo = 1, paddleX = 42, ballX = 50, ballY = 50, vx = 1.2, vy = -1.4;
+        var brickScore = [0,0], roundNo = 1, paddleX = 42, topPaddleX = 50, ballX = 50, ballY = 50, vx = 1.2, vy = -1.4;
         var blocks = [1,2,9,1,2,9,1,2];
         function drawBarrier() {
           roundHead(api, 'Barrier Clash: Brick Blast');
@@ -3637,23 +3779,32 @@
               image(i, 'ag-barrier-art', n === 9 ? 'Unbreakable seal' : 'Seal') + '</span>'; }).join('') +
             '</div><div class="ag-barrier-ball" id="agBarrierBall">' + image(8, 'ag-barrier-orb', 'Spirit orb') +
             '</div><div class="ag-barrier-paddle" id="agBarrierPaddle"><span>Player Paddle</span></div></div></div>';
-          var arena = api.stage.querySelector('#agBarrierArena'), paddle = api.stage.querySelector('#agBarrierPaddle'), ball = api.stage.querySelector('#agBarrierBall');
+          var arena = api.stage.querySelector('#agBarrierArena'), paddle = api.stage.querySelector('#agBarrierPaddle'), ball = api.stage.querySelector('#agBarrierBall'), opponent = api.stage.querySelector('.ag-barrier-opponent');
           arena.onpointermove = function (event) {
             var rect = arena.getBoundingClientRect();
             paddleX = Math.max(8, Math.min(92, ((event.clientX - rect.left) / rect.width) * 100));
             paddle.style.left = paddleX + '%';
           };
+          if (opponent) opponent.style.left = topPaddleX + '%';
           var timer = scheduleMiniInterval(function () {
-            ballX += vx; ballY += vy;
+            var speed = 1 + (roundNo - 1) * 0.15;
+            ballX += vx * speed; ballY += vy * speed;
             if (ballX <= 3 || ballX >= 97) vx *= -1;
-            if (ballY <= 3) vy = Math.abs(vy);
+            /* rival paddle tracks the orb with capped speed and fair delay */
+            if (Math.random() < 0.18) topPaddleX += Math.max(-3.2, Math.min(3.2, (ballX - topPaddleX) * 0.12));
+            topPaddleX = Math.max(8, Math.min(92, topPaddleX));
+            if (opponent) opponent.style.left = topPaddleX + '%';
+            if (ballY <= 12 && Math.abs(ballX - topPaddleX) < 16) vy = Math.abs(vy);
             if (ballY >= 91) {
               if (Math.abs(ballX - paddleX) < 16) { vy = -Math.abs(vy); roundNo++; }
-              else { brickScore[1]++; ballX = 50; ballY = 50; vy = -1.4; }
+              else { brickScore[1]++; ballX = 50; ballY = 50; vx = 1.2; vy = -1.4; }
             }
-            if (ballY <= 38 && ballY >= 32) {
+            if (ballY <= 44 && ballY >= 34) {
               for (var i = 0; i < blocks.length; i++) {
-                if (blocks[i] > 0 && blocks[i] !== 9 && ballX > 10+i*11 && ballX < 24+i*11) { blocks[i]--; vy = Math.abs(vy); brickScore[0]++; }
+                var left = 8 + i * 10.5, right = left + 10.5;
+                if (blocks[i] > 0 && blocks[i] !== 9 && ballX > left && ballX < right) {
+                  blocks[i]--; vy = Math.abs(vy); brickScore[0]++;
+                }
               }
             }
             ball.style.left = ballX + '%'; ball.style.top = ballY + '%';
@@ -3689,18 +3840,39 @@
             }).join('') + '</div></div>';
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-quad-col]'), function(button){
             button.onclick=function(){
+              if (quadTurn !== 1) return;
               var col=Number(button.getAttribute('data-quad-col')), row=-1;
               for(var r=5;r>=0;r--) if(!quadBoard[r][col]){row=r;break;}
               if(row<0)return;
               quadBoard[row][col]=quadTurn;quadMoves++;
               var result=quadWinner();
               if(result){finish(result==='draw'?0:quadTurn,1);return;}
-              quadTurn=quadTurn===1?2:1;drawQuad();
+              quadTurn=2;drawQuad();
+              scheduleMiniTimeout(function () {
+                if (quadTurn !== 2) return;
+                var open = [];
+                for (var c = 0; c < 7; c++) if (!quadBoard[0][c]) open.push(c);
+                if (!open.length) { finish(0, 1); return; }
+                var botCol = AgBot.choose(open[Math.floor(Math.random()*open.length)], open[Math.floor(Math.random()*open.length)], 0.85);
+                var botRow = -1;
+                for (var rr = 5; rr >= 0; rr--) if (!quadBoard[rr][botCol]) { botRow = rr; break; }
+                quadBoard[botRow][botCol] = 2; quadMoves++;
+                var botResult = quadWinner();
+                if (botResult) { finish(botResult === 'draw' ? 0 : 2, 1); return; }
+                quadTurn = 1; drawQuad();
+              }, AgBot.delay(500, 1100));
             };
           });
         }
         drawQuad(); return;
       }
+    }
+    startScreen(api, api.key, g.title, g.desc, 'agExpandedStart', function () {
+      roundHead(api, g.title);
+      api.stage.innerHTML = '<div class="ag-playground ag-assets-loading"><div class="ag-assets-spinner"></div>Loading anime art…</div>';
+      animeAssetService.whenReady().then(function () {
+        runExpanded();
+      }).catch(function () { runExpanded(); });
     });
   }
 
