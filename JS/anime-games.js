@@ -375,24 +375,12 @@
     /* ═══════════ 2-PLAYER MINI-GAMES ═══════════ */
     { key: 'relic', title: 'Anime Relic Hunt', icon: '🔮', tag: 'HUNT',
       desc: 'Hide and find 5 famous anime items in closed boxes. Find an item to keep your turn — first to find all 5 wins!' },
-    { key: 'airhockey', title: 'Shuriken Air Hockey', icon: '🏒', tag: 'HOCKEY',
-      desc: 'Glowing shuriken puck, two paddles. First to 5 goals wins!' },
     { key: 'tug', title: 'Chakra Tug of War', icon: '🪢', tag: 'TAP',
       desc: 'Rapid-tap duel. Pull the chakra meter past the opponent’s threshold to win!' },
     { key: 'kunai', title: 'Kunai Reflex Duel', icon: '⚡', tag: 'REFLEX',
       desc: 'Wait for STRIKE! then tap first. Early taps penalize. Best of 5 rounds wins!' },
     { key: 'ttt', title: 'Anime Tic-Tac-Toe', icon: '⭕', tag: 'GRID',
       desc: 'Kunai vs Shuriken on a 3×3 grid. Align 3 in a row to win!' },
-    { key: 'memory2', title: 'Memory Card Clash', icon: '🧠', tag: 'MEMORY',
-      desc: 'Shared anime card grid. Match a pair for an extra turn. Most pairs wins!' },
-    { key: 'pong', title: 'Rasengan vs Chidori Pong', icon: '🏓', tag: 'PONG',
-      desc: 'High-speed energy-orb deflection. First to 7 points wins!' },
-    { key: 'jutsu', title: 'Jutsu Hand-Sign Showdown', icon: '🤟', tag: 'JUTSU',
-      desc: 'Secret Rock-Paper-Scissors jutsu selection each round. Best of 5 wins!' },
-    { key: 'shadowrace', title: 'Silhouette Speed Race', icon: '🌑', tag: 'RACE',
-      desc: 'A shadowy anime silhouette slowly reveals. First to buzz and pick right scores. First to 5 wins!' },
-    { key: 'bounty', title: 'Bounty Tap Arena', icon: '💰', tag: 'TAP',
-      desc: 'Tap anime targets +1, avoid bombs -1. Highest score before time runs out wins!' },
     { key: 'quote', title: 'Emoji & Quote Duel', icon: '💬', tag: 'QUOTE',
       desc: 'Race to identify a series from its emoji clue. Fastest right answer wins the round. Best of 7 wins!' },
     /* ═══════════ EXPANDED ANIME PLAYGROUND GAMES ═══════════ */
@@ -441,15 +429,9 @@
     genre: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14L14 4l12 12-10 10z"/><circle cx="11.5" cy="10.5" r="1.7" fill="currentColor" stroke="none"/></svg>',
     arcade: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="12" width="25" height="16" rx="4"/><path d="M12 16v4M10 18h4"/><circle cx="21" cy="18" r="2.6"/></svg>',
     relic: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M6 22l8-8M26 22l-8-8"/><path d="M10 14l-2 8M22 14l2 8"/><circle cx="14" cy="10" r="4"/></svg>',
-    airhockey: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="12" width="20" height="12" rx="2"/><path d="M10 16l8 4M22 16l-8 4"/><circle cx="16" cy="18" r="3"/><circle cx="16" cy="14" r="3"/></svg>',
     tug: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16h20"/><path d="M10 20l4-10M22 20l-4-10"/><path d="M14 6l8 12"/><path d="M18 6l-8 12"/></svg>',
     kunai: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h20"/><path d="M14 16l6-10M20 16l-6-10"/><circle cx="16" cy="24" r="4"/></svg>',
     ttt: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l4-14 4 14"/><path d="M10 18h4"/><path d="M18 18h-4"/><circle cx="16" cy="10" r="4"/></svg>',
-    memory2: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="8" height="16" rx="1"/><rect x="18" y="8" width="8" height="16" rx="1"/><rect x="6" y="20" width="8" height="16" rx="1"/><rect x="18" y="20" width="8" height="16" rx="1"/></svg>',
-    pong: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="14" width="16" height="8" rx="1"/><circle cx="16" cy="16" r="6"/><circle cx="8" cy="24" r="4"/><circle cx="24" cy="24" r="4"/></svg>',
-    jutsu: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M8 24l8-8M24 24l-8-8"/><path d="M10 14l4-4M22 14l-4-4"/><path d="M12 10l-2 6M20 10l2 6"/></svg>',
-    shadowrace: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="12"/><path d="M16 9v9"/></svg>',
-    bounty: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4h8v8h-8z"/><path d="M12 20h8v8h-8z"/><circle cx="16" cy="12" r="3"/><circle cx="16" cy="20" r="3"/></svg>',
     quote: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M6 22l8-8M26 22l-8-8"/><text x="16" y="18" font-family="inherit" font-size="11" fill="currentColor" text-anchor="middle">Nani?!</text><text x="16" y="22" font-family="inherit" font-size="11" fill="currentColor" text-anchor="middle">GG!</text></svg>',
     relicdash: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 24h24"/><path d="M7 24V8M7 8h18v5H7"/><path d="M10 20l3-4 3 2 4-5 5 7"/><circle cx="10" cy="20" r="2" fill="currentColor" stroke="none"/><circle cx="20" cy="13" r="2" fill="currentColor" stroke="none"/></svg>',
     auraseal: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="5"/><path d="M16 2v4M16 26v4M2 16h4M26 16h4"/></svg>',
@@ -495,7 +477,13 @@
     tripleseal: ['Press CLAIM to start the 8-second selection window.', 'Select exactly three relic cards.', 'For every trait, the cards must be all the same or all different.', 'A valid triple scores for you; invalid or timeout gives the rival a point.'],
     frameshift: ['Choose Easy, Medium or Hard to set the board size.', 'Tap or slide a tile adjacent to the empty slot.', 'Restore the anime frame in sequence.', 'Finish with the empty slot at the bottom-right in as few moves as possible.'],
     barrierclash: ['Drag your bottom paddle to move the spirit orb.', 'Break weak and strong center seals while guarding the bottom lane.', 'Unbreakable seals cannot be destroyed.', 'Missing the orb gives the rival a point; first to 5 wins.'],
-    quadseal: ['Choose a column to drop your relic disc.', 'Discs fall to the lowest open slot.', 'Connect four discs horizontally, vertically or diagonally.', 'The first player to connect four wins.']
+    quadseal: ['Choose a column to drop your relic disc.', 'Discs fall to the lowest open slot.', 'Connect four discs horizontally, vertically or diagonally.', 'The first player to connect four wins.'],
+    relic: ['STEP 1 — Meet your five famous anime relics.', 'STEP 2 — Place them on your 5×5 grid, or tap Random then Save.', 'STEP 3 — The rival hides five relics on its grid.', 'STEP 4 — Take turns firing: a hit gives an extra turn and marks adjacent cells; a miss passes the turn.', 'STEP 5 — First to sink all five relics wins.'],
+    tug: ['Tap PULL rapidly to drag the chakra meter toward your side.', 'The meter decays slowly back to the centre.', 'Pull it past the rival threshold to win.', 'Watch the rival pace and keep tapping.'],
+    kunai: ['Wait for the STRIKE signal — do not tap early.', 'Tap as soon as STRIKE appears.', 'Early taps lose the round.', 'Best of five rounds wins the duel.'],
+    ttt: ['Take turns placing kunai and shuriken on the 3×3 grid.', 'Claim a cell that is still empty.', 'Align three marks in a row, column or diagonal to win.', 'If the grid fills with no winner, it is a draw.'],
+    quote: ['Read the emoji clue shown on screen.', 'Type the anime title it points to.', 'A correct answer scores a point; a wrong one passes the turn.', 'Best of seven rounds wins.'],
+    arcade: ['Browse the itch.io arcade cabinets.', 'Press NEXT GAME to see another action title.', 'Open a game in an embedded frame, or open itch.io in a new tab.', 'No account is needed to play.']
   };
 
   /* ─────────────────────────────────────────── the data the games use */
@@ -1243,15 +1231,6 @@
     if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
   }
 
-  function gameSettingsBtn() {
-    if (!window.playerSettingsVisible) return '';
-    return '<button class="player-settings-btn" id="playerSettingsBtn" type="button" aria-label="Player settings" title="Player settings">' +
-      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">' +
-      '<circle cx="12" cy="12" r="3"></circle>' +
-      '<path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.79.78l-.04.07h-3.4l-.03-.07a1.7 1.7 0 0 0-1.8-.78l-.07.02-1.7-2.94.05-.06A1.7 1.7 0 0 0 9.6 15l-.07-.04v-3.4l.07-.03a1.7 1.7 0 0 0 .78-1.8l-.02-.07 2.94-1.7.06.05a1.7 1.7 0 0 0 1.88.34l.04-.07h3.4l.04.07a1.7 1.7 0 0 0 1.79.78l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 15z" transform="translate(-3 -2)"></path>' +
-      '</svg></button>';
-  }
-
   function openGamesHub() {
     document.body.classList.remove('ag-playing');
     clearPageLocks();
@@ -1315,7 +1294,6 @@
           '<div class="ag-head-sub">' + GAMES.length + ' games built from Fardin\'s own list - play, score, climb the board.</div>' +
         '</div>' +
         '<div class="ag-head-actions">' +
-          gameSettingsBtn() +
           '<button class="ag-howto-btn" id="agHowtoBtn" title="How to Play" aria-label="How to Play">How to play</button>' +
           '<button class="ag-close" id="agHubClose" aria-label="Close">✕</button>' +
         '</div>' +
@@ -1800,7 +1778,7 @@
       '<header class="ag-head ag-head--game' + (g.key === 'initials' ? '' : ' ag-head--no-ap') + '">' +
         (g.key === 'initials' ? '<span class="ag-head-badge" id="agHeadBadge">AP</span>' : '') +
         '<div class="ag-head-title">' + (GAME_ICONS[g.key] || g.icon) + ' <span>' + esc(g.title) + '</span></div>' +
-        '<div class="ag-head-actions">' + gameSettingsBtn() +
+        '<div class="ag-head-actions">' +
           '<button class="ag-howto-btn" id="agGameHowTo" title="How to Play" aria-label="How to Play">?</button>' +
           '<button class="ag-close" id="agGameClose" aria-label="Back">✕</button>' +
         '</div>' +
@@ -1924,8 +1902,7 @@
     });
     /* games that have no designed skip path get no skip strip at all */
     if ([
-      'memory', 'arcade', 'relic', 'airhockey', 'tug', 'kunai', 'ttt',
-      'memory2', 'pong', 'jutsu', 'shadowrace', 'bounty', 'quote',
+      'memory', 'arcade', 'relic', 'tug', 'kunai', 'ttt', 'quote',
       'relicdash', 'auraseal', 'twinorb', 'runegrid', 'ciphergrid', 'tenfold',
       'fatedice', 'stampede', 'tripleseal', 'frameshift', 'barrierclash', 'quadseal'
     ].indexOf(api.key) !== -1) {
@@ -3947,24 +3924,15 @@
   function buildRecentMiniGame(api) {
     var title = GAME_BY_KEY[api.key].title;
     var notes = {
-      relic: 'Search five sealed boxes for anime relics. Find the hidden relic to score a point.',
-      airhockey: 'Read the puck and choose the correct lane before the rival blocks it.',
+      relic: 'Hide your relics on the grid, then hunt your rival’s. First to sink all 5 wins.',
       tug: 'Tap fast to pull the chakra rope to your side before time runs out.',
       kunai: 'Wait for the strike signal, then react quickly. Early taps cost a round.',
-      memory2: 'Flip cards and match every anime pair in as few moves as you can.',
-      pong: 'Predict the incoming energy orb and return it to the correct side.',
-      jutsu: 'Choose a hand sign and outsmart the rival in a best-of-five showdown.',
-      shadowrace: 'Use the clues to identify the hidden anime before the timer runs out.',
-      bounty: 'Tap bounty targets for points and avoid the bombs.',
       quote: 'Decode the emoji clue and choose the anime it points to.'
     };
     startScreen(api, api.key, title, notes[api.key], 'agRecentStart', function () {
       if (api.key === 'relic') return startRelic();
-      if (api.key === 'tug' || api.key === 'bounty') return startTapGame();
+      if (api.key === 'tug') return startTapGame();
       if (api.key === 'kunai') return startReflex();
-      if (api.key === 'memory2') return startMemory();
-      if (api.key === 'jutsu') return startJutsu();
-      if (api.key === 'airhockey' || api.key === 'pong') return startLaneDuel();
       startAnimeQuiz();
     });
     function showRound(label) {
@@ -3973,31 +3941,128 @@
       api.stage.innerHTML = '';
     }
     function startRelic() {
-      api.round = 0; api.rounds = 5; api.score = 0;
-      var hidden = 0;
-      function next() {
-        if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
-        showRound('Relic hunt');
-        hidden = Math.floor(Math.random() * 5);
-        var pool = famousPool();
-        var relic = pool.length ? pickQuestion(pool, function (item) { return item.title; }).title : 'Hidden relic';
-        api.stage.innerHTML =
-          '<div class="ag-mini-game"><div class="ag-mini-status">Find the relic · ' + api.score + ' found</div>' +
-          '<div class="ag-relic-item">🔮 ' + esc(relic) + ' relic is hidden in one box</div>' +
-          '<div class="ag-relic-boxes">' + [0,1,2,3,4].map(function (n) {
-            return '<button type="button" class="ag-btn ag-relic-box" data-box="' + n + '">📦<small>BOX ' + (n + 1) + '</small></button>';
-          }).join('') + '</div></div>';
-        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-box]'), function (button) {
-          button.onclick = function () {
-            var found = Number(button.getAttribute('data-box')) === hidden;
-            if (found) api.score++;
-            Array.prototype.forEach.call(api.stage.querySelectorAll('[data-box]'), function (box) { box.disabled = true; });
-            button.textContent = found ? '✨ FOUND!' : 'EMPTY';
-            scheduleMiniTimeout(next, 550);
+      api.round = 1; api.rounds = 5; api.score = 0;
+      var pool = famousPool().slice(0, 5);
+      while (pool.length < 5) pool.push({ title: 'Anime Relic ' + (pool.length + 1), poster: '' });
+      var mine = [], theirs = [], myShots = {}, rivalShots = [], step = 0;
+      var found = 0, rivalFound = 0, placing = 0, turn = 'me';
+      function relicImg(i) {
+        return animeAssetService.img(pool[i].poster, pool[i].title, 'ag-rl-poster');
+      }
+      function fleetMarkup() {
+        return pool.map(function (r, i) {
+          return '<div class="ag-rl-fleet-item">' + relicImg(i) + '<span>' + esc(r.title) + '</span></div>';
+        }).join('');
+      }
+      function gridMarkup(which) {
+        var cells = [];
+        for (var i = 0; i < 25; i++) {
+          var isMine = which === 'mine';
+          var hit = isMine ? rivalShots.indexOf(i) !== -1 : !!myShots[i];
+          var placed = isMine ? mine.indexOf(i) !== -1 : false;
+          var adj = !isMine && myShots[i] === 'adj';
+          var cls = 'ag-rl-cell' + (hit ? ' is-hit' : '') + (adj ? ' is-adj' : '') + (placed ? ' is-ship' : '');
+          var label = hit ? '✦' : adj ? '•' : placed ? '◆' : '';
+          var data = !isMine && step === 3 && !hit ? ' data-fire="' + i + '"' : '';
+          cells.push('<button type="button" class="' + cls + '"' + data + '>' + label + '</button>');
+        }
+        return '<div class="ag-rl-grid-wrap"><b>' + (isMine ? 'Your grid' : 'Rival grid') + '</b>' +
+          '<div class="ag-rl-grid">' + cells.join('') + '</div></div>';
+      }
+      function render() {
+        roundHead(api, 'Anime Relic Hunt');
+        var body = '', note = '', actions = '';
+        if (step === 0) {
+          note = 'STEP 1 / 5 — Your five anime relics are ready.';
+          body = '<div class="ag-rl-fleet">' + fleetMarkup() + '</div>';
+          actions = '<button class="ag-btn ag-btn--go" id="agRlNext">Place them ▸</button>';
+        } else if (step === 1) {
+          note = 'STEP 2 / 5 — Tap cells to place ' + Math.min(5, placing + 1) + ' of 5 relics. Random places them for you.';
+          body = gridMarkup('mine');
+          actions = '<button class="ag-btn" id="agRlRandom">🎲 Random</button>' +
+            '<button class="ag-btn ag-btn--go" id="agRlSave"' + (mine.length < 5 ? ' disabled' : '') + '>Save & continue ▸</button>';
+        } else if (step === 2) {
+          note = 'STEP 3 / 5 — The rival has hidden its five relics. Get ready to hunt.';
+          body = '<div class="ag-rl-fleet">' + fleetMarkup() + '</div>';
+          actions = '<button class="ag-btn ag-btn--go" id="agRlNext">Start turns ▸</button>';
+        } else if (step === 3) {
+          note = 'STEP 4 / 5 — ' + (turn === 'me' ? 'Your turn — tap the rival grid.' : 'Rival is aiming…') +
+            ' Hits give another turn. Found ' + found + '/5.';
+          body = '<div class="ag-rl-grids">' + gridMarkup('theirs') + gridMarkup('mine') + '</div>';
+          actions = '';
+        } else {
+          note = found === 5 ? 'STEP 5 / 5 — Victory! You found every relic.'
+            : 'STEP 5 / 5 — The rival found all five first.';
+          body = '<div class="ag-rl-result">' + (found === 5 ? '🏆 RELIC HUNT WON' : '💀 RELIC HUNT LOST') + '</div>';
+          actions = '';
+        }
+        api.stage.innerHTML = '<div class="ag-playground ag-relichunt">' +
+          '<div class="ag-mini-status">' + esc(note) + '</div>' + body +
+          (actions ? '<div class="ag-rl-actions">' + actions + '</div>' : '') + '</div>';
+        function hydrate() {
+          var next = api.stage.querySelector('#agRlNext');
+          if (next) next.onclick = function () {
+            if (step === 0) { step = 1; render(); }
+            else if (step === 2) { step = 3; render(); }
+          };
+          var random = api.stage.querySelector('#agRlRandom');
+          if (random) random.onclick = function () {
+            mine = shuffle(Array.from({ length: 25 }, function (_, i) { return i; })).slice(0, 5);
+            placing = 5; render();
+          };
+          var save = api.stage.querySelector('#agRlSave');
+          if (save) save.onclick = function () {
+            theirs = shuffle(Array.from({ length: 25 }, function (_, i) { return i; })).slice(0, 5);
+            step = 2; render();
+          };
+          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-fire]'), function (cell) {
+            cell.onclick = function () { fire(Number(cell.getAttribute('data-fire'))); };
+          });
+        }
+        function fire(i) {
+          if (turn !== 'me' || step !== 3 || myShots[i]) return;
+          var hit = theirs.indexOf(i) !== -1;
+          myShots[i] = hit ? 'hit' : 'miss';
+          if (hit) {
+            found++;
+            /* adjacent cells reveal a hint nebula */
+            [i - 5, i + 5, i - 1, i + 1].forEach(function (n) {
+              if (n >= 0 && n < 25 && !myShots[n]) myShots[n] = 'adj';
+            });
+          }
+          if (found === 5) { step = 4; render(); return; }
+          if (!hit) {
+            turn = 'rival'; render();
+            scheduleMiniTimeout(rivalFire, 700);
+          } else render();
+        }
+        function rivalFire() {
+          var open = [];
+          for (var i = 0; i < 25; i++) if (rivalShots.indexOf(i) === -1) open.push(i);
+          if (!open.length) { step = 4; render(); return; }
+          var pickCell = pick(open), hit = mine.indexOf(pickCell) !== -1;
+          rivalShots.push(pickCell);
+          if (hit) rivalFound++;
+          if (rivalFound === 5) { step = 4; render(); return; }
+          turn = 'me'; render();
+        }
+        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-place]'), function (cell) {
+          cell.onclick = function () {
+            var i = Number(cell.getAttribute('data-place'));
+            if (mine.indexOf(i) !== -1 || mine.length >= 5) return;
+            mine.push(i); placing++; render();
           };
         });
+        hydrate();
+        if (step === 1 && mine.length < 5) {
+          Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-rl-grid .ag-rl-cell'), function (cell, i) {
+            cell.setAttribute('data-place', String(i));
+          });
+          hydrate();
+        }
+        if (step === 4) api.finish(found, 5);
       }
-      next();
+      render();
     }
     function startLaneDuel() {
       api.round = 0; api.rounds = 5; api.score = 0;
@@ -4192,15 +4257,9 @@
     genre: buildGenreGame,
     arcade: buildArcadeGame,
     relic: buildRecentMiniGame,
-    airhockey: buildRecentMiniGame,
     tug: buildRecentMiniGame,
     kunai: buildRecentMiniGame,
     ttt: buildTicTacToe,
-    memory2: buildRecentMiniGame,
-    pong: buildRecentMiniGame,
-    jutsu: buildRecentMiniGame,
-    shadowrace: buildRecentMiniGame,
-    bounty: buildRecentMiniGame,
     quote: buildRecentMiniGame,
     relicdash: buildExpandedPlayground,
     auraseal: buildExpandedPlayground,
@@ -4266,6 +4325,14 @@
       skipVerdict(api, api._answerText, drawArcade);
     };
   }
+
+  window.addEventListener('scroll', function () {
+    if (document.body.classList.contains('ag-playing')) return;
+    var page = document.getElementById('gamesHubContainer');
+    if (page && page.style.display === 'block') {
+      agHubScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    }
+  }, { passive: true });
 
   window.openGamesHub = openGamesHub;
   window.AnimeGames = {

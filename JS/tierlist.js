@@ -8,6 +8,12 @@
 
   var LS_KEY = 'tier_v2';
   var PALETTE = ['#ff4d7d', '#ff9f43', '#ffd93d', '#4dd4ac', '#7a8cff', '#b388ff', '#00d4ff'];
+  var TIER_LIMIT = 6;
+  function tierFullNotice() {
+    var msg = 'এটা Tier List — Wish List নয়। এক একটি টায়ারে সর্বোচ্চ ৬টি anime রাখা যাবে। টায়ারটি পূর্ণ!';
+    toast('Tier full — সর্বোচ্চ ৬টি');
+    if (typeof window.showToast === 'function') window.showToast('⚠️ Tier full', msg, 'warning');
+  }
   var state = {
     tiers: { S: [], A: [], B: [], C: [], D: [] },
     names: { S: 'S', A: 'A', B: 'B', C: 'C', D: 'D' },
@@ -63,7 +69,7 @@
       if (!out.tiers[t] || !Array.isArray(source[t])) return;
       out.tiers[t] = source[t].filter(function (id) {
         return id != null && cards[String(id)];
-      }).map(String);
+      }).map(String).slice(0, TIER_LIMIT);
     });
     out.tiers[out.order[0]] = out.tiers[out.order[0]] || [];
     return out;
@@ -103,6 +109,8 @@
   }
   function assign(id, tier) {
     if (readOnly || !cards[id]) return;
+    if (tier && state.tiers[tier] && (state.tiers[tier] || []).length >= TIER_LIMIT &&
+        (state.tiers[tier] || []).indexOf(id) === -1) { tierFullNotice(); return; }
     pushUndo();
     state.order.forEach(function (t) {
       state.tiers[t] = (state.tiers[t] || []).filter(function (x) { return x !== id; });
@@ -154,11 +162,15 @@
     if (readOnly) return;
     title = String(title || '').trim();
     if (!title) { toast('Enter a title first'); return; }
-    pushUndo();
     var id = 'c' + Date.now().toString(36);
+    var topTier = state.tiers.S ? 'S' : state.order[0];
+    if (topTier && state.tiers[topTier] && (state.tiers[topTier] || []).length >= TIER_LIMIT) {
+      tierFullNotice();
+      return;
+    }
+    pushUndo();
     state.custom[id] = { title: title, poster: String(poster || '').trim() };
     cards[id] = state.custom[id];
-    var topTier = state.tiers.S ? 'S' : state.order[0];
     if (topTier && state.tiers[topTier]) state.tiers[topTier].push(id);
     save(); render();
     toast(title + ' added to ' + (state.names[topTier] || topTier || 'the top tier'));
@@ -199,12 +211,15 @@
   }
 
   /* ---------- render ---------- */
-  function chip(id, tier) {
+  function chip(id, tier, col) {
     var c = cards[id] || { title: '#' + id, poster: '' };
+    var num = /^\d+$/.test(String(id)) ? 'No. ' + id : 'No. ' + id.slice(1, 5);
+    var theme = col || colorFor(tier, state.order.indexOf(tier));
     return '<button type="button" class="tl2-chip' + (tier ? ' tl2-chip--in' : '') + '" draggable="' + (!readOnly) +
-      '" data-id="' + esc(id) + '" title="' + esc(c.title) + '">' +
+      '" data-id="' + esc(id) + '" title="' + esc(c.title) + '" style="--chip-theme:' + esc(theme) + '">' +
       (c.poster ? '<img src="' + esc(c.poster) + '" alt="" loading="lazy">' : '<span class="tl2-chip-emoji">🎴</span>') +
-      '<span>' + esc(c.title) + '</span></button>';
+      '<span class="tl2-chip-num">' + esc(num) + '</span>' +
+      '<span class="tl2-chip-name">' + esc(c.title) + '</span></button>';
   }
   function renderPool() {
     var pool = $('.tl2-pool', overlay);
@@ -233,8 +248,9 @@
           (!readOnly && state.order.length > 1 && !items.length
             ? '<i class="tl2-tag-x" data-remove="' + esc(t) + '" title="Remove tier">×</i>' : '') +
         '</button>' +
-        '<div class="tl2-drop' + (items.length > 8 ? ' tl2-drop--many' : '') + '" data-tier="' + esc(t) + '">' +
-          (items.length ? items.map(function (id) { return chip(id, t); }).join('')
+        '<div class="tl2-drop tl2-drop--grid' + (items.length > 3 ? ' tl2-drop--rows2' : '') +
+          (items.length > 6 ? ' tl2-drop--many' : '') + '" data-tier="' + esc(t) + '">' +
+          (items.length ? items.map(function (id) { return chip(id, t, col); }).join('')
             : '<span class="tl2-hint">drop a title here</span>') +
         '</div>' +
       '</div>';
@@ -315,7 +331,7 @@
       return p.then(function (img) { return img || tryLoad(url, 4200); });
     }, Promise.resolve(null));
   }
-  async function exportPng() {
+  async function exportPng(name) {
     /* 3x resolution: the PNG stays crisp when zoomed. Everything is drawn on
        a dark sakura background - no white page, no external images. */
     var S = 3;
@@ -434,8 +450,8 @@
 
       var items = (state.tiers[t] || []).slice(0, 6);
       items.forEach(function (id, k) {
-        var cx = 208 + (k % 2) * 470;
-        var cy = y + 18 + Math.floor(k / 2) * 80;
+        var cx = 208 + (k % 3) * 325;
+        var cy = y + 16 + Math.floor(k / 3) * 84;
         var c = cards[id] || { title: '#' + id };
         var img = posterMap[id];
         if (img) {
@@ -452,7 +468,7 @@
           ctx.fillStyle = 'rgba(255,255,255,.09)';
           ctx.fillRect(cx, cy, 46, 62);
         }
-        ctx.fillStyle = 'rgba(255,255,255,.92)';
+        ctx.fillStyle = col;
         ctx.font = '600 22px "Rajdhani", "Segoe UI", sans-serif';
         var txt = String(c.title || '');
         if (txt.length > 26) txt = txt.slice(0, 25) + '…';
@@ -470,7 +486,7 @@
     ctx.fillText('fardinsenpai.github.io/my-anime-list', 48, H - 22);
 
     var a = document.createElement('a');
-    a.download = 'anime-tier-list.png';
+    a.download = name || 'anime-tier-list.png';
     a.href = cv.toDataURL('image/png');
     document.body.appendChild(a);
     a.click();
@@ -488,7 +504,7 @@
           '<div class="tl2-brand">✦ TIER LIST MAKER</div>' +
           '<div class="tl2-tools">' +
             '<button type="button" data-act="undo" title="Undo">↶ Undo</button>' +
-            '<button type="button" data-act="export" title="Download PNG">⬇ PNG</button>' +
+            '<button type="button" data-act="export" title="Download Tier" class="tl2-download">⬇ Download Tier</button>' +
             '<button type="button" data-act="add" title="Add your own anime">＋ Anime</button>' +
             '<button type="button" data-act="close" title="Close">✕</button>' +
           '</div>' +
@@ -508,7 +524,9 @@
           '</section>' +
           '<section class="tl2-tiers"></section>' +
         '</div>' +
-        '<footer class="tl2-foot">Drag a title into a tier — or tap it and choose a tier. Tap a tier name to rename it.</footer>' +
+        '<footer class="tl2-foot">Drag a title into a tier — or tap it and choose a tier. Tap a tier name to rename it.' +
+          '<button type="button" data-act="export2" class="tl2-download tl2-download--end">⬇ Download Tier List PNG</button>' +
+        '</footer>' +
       '</div>';
     document.body.appendChild(el);
     overlay = el;
@@ -530,6 +548,7 @@
         if (a === 'close') close();
         else if (a === 'undo') undo();
         else if (a === 'export') exportPng();
+        else if (a === 'export2') exportPng('fardin-anime-tier-list.png');
         else if (a === 'addtier') addTier();
         else if (a === 'add') { var f = $('.tl2-addform', el); f.hidden = !f.hidden; if (!f.hidden) $('#tl2NewTitle', el).focus(); }
         return;

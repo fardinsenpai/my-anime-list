@@ -6348,21 +6348,6 @@ body.perf-no-glow .poster-wrap img { transition: none !important; }
   margin-left: auto;
 }
 .account-area { position: relative; display: flex; align-items: center; }
-.player-settings-btn {
-  display: grid;
-  place-items: center;
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid rgba(0,242,254,.35);
-  border-radius: 50%;
-  background: rgba(0,242,254,.08);
-  color: #b7f7ff;
-  cursor: pointer;
-}
-.player-settings-btn[hidden] { display: none; }
-.player-settings-btn:hover { border-color: #00f2fe; background: rgba(0,242,254,.18); }
 
 .account-btn {
   display: flex;
@@ -9105,7 +9090,6 @@ body.ag-playing .site-footer { display: none !important; }
   .tour-stickman { width: 24px; height: 34px; flex-basis: 24px; }
 }
 /* game page settings button + cleaner game logo */
-.ag-head-actions .player-settings-btn { flex: 0 0 34px; margin: 0; }
 .ag-wrap--game .ag-head-actions {
   position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
   display: flex; align-items: center; gap: 9px;

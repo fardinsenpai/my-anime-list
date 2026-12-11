@@ -3236,6 +3236,22 @@
 .ag-dice-explain { width: min(100%,560px); margin: 6px auto; padding: 8px 10px; border-radius: 8px; background: rgba(0,229,255,.08); color: #dffaff; font-size: 12px; text-align: center; }
 .ag-triple-arts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin: 5px auto; padding: 3px; border: 1px solid; }
 .ag-triple-mini { width: 24px; height: 24px; border-radius: 4px; overflow: hidden; }
+.ag-relichunt { width: 100%; }
+.ag-rl-fleet { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: min(100%, 620px); }
+.ag-rl-fleet-item { min-width: 0; text-align: center; color: #dffaff; font-size: 9px; }
+.ag-rl-poster { display: block; width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 8px; border: 1px solid rgba(0,229,255,.4); }
+.ag-rl-fleet-item span { display: block; margin-top: 3px; overflow-wrap: anywhere; }
+.ag-rl-grids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.ag-rl-grid-wrap { min-width: 0; }
+.ag-rl-grid-wrap > b { display: block; margin-bottom: 5px; font-size: 10px; color: #00e5ff; }
+.ag-rl-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; width: 100%; }
+.ag-rl-cell { min-width: 0; aspect-ratio: 1; padding: 0; border: 1px solid rgba(0,229,255,.28); border-radius: 6px; background: rgba(0,229,255,.06); color: #fff; font-size: 14px; }
+.ag-rl-cell.is-hit { background: rgba(255,45,120,.35); border-color: #ff2d78; }
+.ag-rl-cell.is-adj { background: rgba(255,215,0,.16); border-color: rgba(255,215,0,.5); }
+.ag-rl-cell.is-ship { background: rgba(34,255,136,.18); border-color: #22ff88; }
+.ag-rl-cell[data-fire] { cursor: crosshair; }
+.ag-rl-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ag-rl-result { font-family: 'Orbitron', sans-serif; font-size: clamp(16px, 5vw, 26px); color: #ffd700; text-align: center; }
 .ag-room-ava--preset svg { width: 100%; height: 100%; }
 .ag-board-ava.ag-avatar-preset,
 .ag-turn-ava.ag-avatar-preset { border-radius: 50%; }

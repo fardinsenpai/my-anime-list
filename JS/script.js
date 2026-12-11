@@ -11254,13 +11254,8 @@ function renderAccountUI() {
   var popMail = document.getElementById('accountPopMail');
   var popAv = document.getElementById('accountPopAv');
   var popUid = document.getElementById('accountPopUid');
-  var playerSettingsBtn = document.getElementById('playerSettingsBtn');
-  /* The settings button lives on the game page now, not the site topbar.
-     Remember visibility so the game header can render it when opened. */
-  window.playerSettingsVisible = !!AUTH_USER;
 
   if (AUTH_USER) {
-    if (playerSettingsBtn) playerSettingsBtn.hidden = false;
     btn.setAttribute('title', 'Signed in as ' + (AUTH_USER.first || AUTH_USER.email) + ' — click for options');
     paintAccountAvatar(av);            // their CURRENT avatar first…
     if (gIc) gIc.hidden = true;
@@ -11499,7 +11494,6 @@ function authTakeoverRedirect(client) {
 function initGoogleAuth() {
   var btn = document.getElementById('accountBtn');
   var popBtn = document.getElementById('accountPopBtn');
-  var playerSettingsBtn = document.getElementById('playerSettingsBtn');
 
   if (btn) btn.addEventListener('click', function(e) {
     e.preventDefault();
@@ -11512,15 +11506,6 @@ function initGoogleAuth() {
     toggleAccountPop(false);
     signOutOfGoogle();
   });
-  /* delegated: the button is rendered inside the game page, after this init */
-  document.addEventListener('click', function (e) {
-    if (!e.target || !e.target.closest) return;
-    if (!e.target.closest('#playerSettingsBtn')) return;
-    if (window.AnimeGames && typeof window.AnimeGames.openProfileSettings === 'function') {
-      window.AnimeGames.openProfileSettings();
-    }
-  });
-
   // click anywhere else closes the account menu and the Google sign-in popover
   document.addEventListener('click', function(e) {
     var area = document.getElementById('accountArea');
