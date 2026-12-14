@@ -449,6 +449,13 @@
 
   var GAME_BY_KEY = {};
   GAMES.forEach(function (g) { GAME_BY_KEY[g.key] = g; });
+  /* These need a second player. Everything else can be played alone, so its
+     primary button is labelled Solo Play instead of Play with Bot. */
+  var TWO_PLAYER_GAMES = {
+    relic: 1, tug: 1, kunai: 1, ttt: 1, quote: 1,
+    relicdash: 1, auraseal: 1, twinorb: 1, stampede: 1,
+    tripleseal: 1, barrierclash: 1, quadseal: 1
+  };
 
   /* how to play - the same block on every game */
   var HOWTO = {
@@ -1779,7 +1786,6 @@
         (g.key === 'initials' ? '<span class="ag-head-badge" id="agHeadBadge">AP</span>' : '') +
         '<div class="ag-head-title">' + (GAME_ICONS[g.key] || g.icon) + ' <span>' + esc(g.title) + '</span></div>' +
         '<div class="ag-head-actions">' +
-          '<button class="ag-howto-btn" id="agGameHowTo" title="How to Play" aria-label="How to Play">?</button>' +
           '<button class="ag-close" id="agGameClose" aria-label="Back">✕</button>' +
         '</div>' +
       '</header>' +
@@ -1819,8 +1825,6 @@
       '</section>' +
       '</div></div>';
     host.appendChild(wrap);
-    var gameHowTo = wrap.querySelector('#agGameHowTo');
-    if (gameHowTo) gameHowTo.onclick = function () { openHowToModal(key); };
     wrap.querySelector('#agGameClose').onclick = function () {
       stopTimer();
       clearMiniGameTimers();
@@ -2044,17 +2048,19 @@
     '</div>';
   }
   function startScreen(api, key, title, note, btnId, onStart) {
+    var primaryLabel = TWO_PLAYER_GAMES[key] ? '🤖 PLAY WITH BOT ▸' : '🎮 SOLO PLAY ▸';
     api.stage.innerHTML =
       '<div class="ag-start">' +
         '<div class="ag-start-title">' + esc(title) + '</div>' +
         '<p class="ag-start-note">' + esc(note) + '</p>' +
         '<div class="ag-start-modes">' +
-          '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">🤖 BOT ▸</button>' +
+          '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">' + primaryLabel + '</button>' +
           '<button class="ag-btn ag-btn--friends ag-btn--big" id="agFriendsBtn">👥 FRIEND</button>' +
         '</div>' +
         '<div class="ag-start-modes ag-start-modes--wide">' +
           '<button class="ag-btn ag-btn--online ag-btn--big" id="agOnlineBtn">🌐 ONLINE</button>' +
           '<button class="ag-btn ag-btn--online ag-btn--big" id="agLanBtn">📶 LAN</button>' +
+        '</div>' +
         howToBlock(key) +
       '</div>';
     var b = api.stage.querySelector('#' + btnId);

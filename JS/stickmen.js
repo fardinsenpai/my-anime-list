@@ -55,7 +55,7 @@
   var stickmen = [];
   var raf = null;
   var tickCount = 0;
-  var cfg = { count: 3, colors: DEFAULT_COLORS.slice(), size: 2, swingHidden: false, clothesOn: true };
+  var cfg = { count: 2, colors: DEFAULT_COLORS.slice(), size: 2, swingHidden: false, clothesOn: true };
   var drag = null;
   var mouse = { x: -1000, y: -1000 };
   var suppressed = false;
@@ -69,8 +69,8 @@
       var c = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
       if (c) {
         if (typeof c.count === 'number') cfg.count = c.count;
-        /* the game-logo stickman is permanent - keep three on the page */
-        if (cfg.count === 1 || cfg.count === 2) cfg.count = 3;
+        /* two grounded stickmen on every device, plus the separate swinging one */
+        cfg.count = 2;
         if (Array.isArray(c.colors) && c.colors.length) cfg.colors = c.colors;
         if (typeof c.size === 'number') cfg.size = c.size;
         if (typeof c.swingHidden === 'boolean') cfg.swingHidden = c.swingHidden;
@@ -1083,10 +1083,12 @@
   function suppress() {
     suppressed = true;
     unmount();
+    if (swingEl && !cfg.swingHidden) topSwingExit(true);
   }
   function resume() {
     suppressed = false;
     if (cfg.count > 0 && !canvas) { mountCanvas(); initStickmen(); }
+    if (swingEl && !cfg.swingHidden) topSwingExit(false);
   }
 
   /* sidebar controls */
@@ -1288,33 +1290,81 @@
 
   /* ── the little swing hanging just under the top bar ──────────────── */
   var SWING_LINES = ['hi there!', 'wheee!', 'look!', 'come join!', 'hey you!', 'wahoo!', 'up here!', 'yoo-hoo!'];
-  var swingTimer = null, swingMsgTimer = null, swingEl = null, swingCycleTimer = null;
+  var swingTimer = null, swingMsgTimer = null, swingBubbleTimer = null, swingEl = null, swingCycleTimer = null;
 
   var SWING_COLORS = ['#ef4444', '#22ff88', '#ffd700', '#3b82f6', '#ff9f43'];
   var SWING_ACTIONS = ['ts-wild', 'ts-look', 'ts-slip', 'ts-dizzy', 'ts-wave', 'ts-sparkle'];
   var SWING_REACTIONS = ['hey!', 'ouch!', 'hi!', 'lol', 'boing!', 'stop it!', 'wheee!'];
 
-  /* One appearance is one long, calm visit (70-110s), then a shorter break
-     (45-75s) - about 40% hidden overall, but never a rapid come-and-go. */
-  var SWING_SHOW_MIN = 70000, SWING_SHOW_VAR = 40000;
-  var SWING_HIDE_MIN = 45000, SWING_HIDE_VAR = 30000;
+  /* A calm visit: visible 10-12s, then away for 10-14s. No rapid flicker. */
+  var SWING_SHOW_MIN = 10000, SWING_SHOW_VAR = 2000;
+  var SWING_HIDE_MIN = 10000, SWING_HIDE_VAR = 4000;
+
+  function randomizeSwing() {
+    if (!swingEl) return;
+    var w = swingEl.offsetWidth || 120;
+    var x = 8 + Math.random() * 84;
+    var px = window.innerWidth * x / 100;
+    px = Math.max(w / 2 + 4, Math.min(window.innerWidth - w / 2 - 4, px));
+    swingEl.style.left = px.toFixed(1) + 'px';
+    swingEl.style.setProperty('--ts-drop-x', ((Math.random() * 80) - 40).toFixed(0) + 'px');
+    swingEl.style.setProperty('--ts-color', SWING_COLORS[Math.floor(Math.random() * SWING_COLORS.length)]);
+  }
+  function startSwingCycle() {
+    clearTimeout(swingCycleTimer);
+    swingCycleTimer = null;
+    if (!swingEl || cfg.swingHidden) return;
+    swingCycleTimer = setTimeout(swingHide, SWING_SHOW_MIN + Math.random() * SWING_SHOW_VAR);
+  }
+  function hideSwingBubble() {
+    var b = swingEl && swingEl.querySelector('.ts-bubble');
+    if (b) b.classList.add('ts-bubble--hidden');
+    clearTimeout(swingBubbleTimer);
+    swingBubbleTimer = null;
+    clearTimeout(swingMsgTimer);
+    swingMsgTimer = setTimeout(function () { swingSay(5000); }, 5000);
+  }
+  function swingSay(delay) {
+    clearTimeout(swingMsgTimer);
+    swingMsgTimer = setTimeout(function () {
+      var b = swingEl && swingEl.querySelector('.ts-bubble');
+      if (b && !document.hidden && swingEl && !swingEl.classList.contains('ts-exit')) {
+        var next = SWING_LINES[Math.floor(Math.random() * SWING_LINES.length)];
+        if (next === b.textContent) next = SWING_LINES[(SWING_LINES.indexOf(next) + 1) % SWING_LINES.length];
+        b.textContent = next;
+        b.classList.remove('ts-bubble--hidden', 'ts-pop');
+        void b.offsetWidth;
+        b.classList.add('ts-pop');
+        clearTimeout(swingBubbleTimer);
+        swingBubbleTimer = setTimeout(hideSwingBubble, 2000);
+      } else swingSay(3000);
+    }, delay || 5000);
+  }
 
   function swingHide() {
     if (!swingEl || cfg.swingHidden) return;
-    if (document.hidden) { swingCycleTimer = setTimeout(swingHide, 5000); return; }
+    if (document.hidden) { swingCycleTimer = setTimeout(swingHide, 3000); return; }
+    clearTimeout(swingMsgTimer);
+    clearTimeout(swingBubbleTimer);
     swingEl.classList.add('ts-exit');
+    var b = swingEl.querySelector('.ts-bubble');
+    if (b) b.classList.add('ts-bubble--hidden');
     swingCycleTimer = setTimeout(swingEnter, SWING_HIDE_MIN + Math.random() * SWING_HIDE_VAR);
   }
 
   function swingEnter() {
     if (!swingEl || cfg.swingHidden) return;
-    if (document.hidden) { swingCycleTimer = setTimeout(swingEnter, 5000); return; }
-    /* replay the drop-in so the return is actually noticeable */
+    if (document.hidden) { swingCycleTimer = setTimeout(swingEnter, 3000); return; }
+    randomizeSwing();
+    var b = swingEl.querySelector('.ts-bubble');
+    if (b) b.classList.add('ts-bubble--hidden');
     swingEl.classList.remove('ts-exit', 'ts-enter');
     void swingEl.offsetWidth;
     swingEl.classList.add('ts-enter');
     setTimeout(function () { if (swingEl) swingEl.classList.remove('ts-enter'); }, 2800);
-    swingCycleTimer = setTimeout(swingHide, SWING_SHOW_MIN + Math.random() * SWING_SHOW_VAR);
+    clearTimeout(swingMsgTimer);
+    swingMsgTimer = setTimeout(function () { swingSay(5000); }, 5000);
+    startSwingCycle();
   }
 
   function mountTopSwing() {
@@ -1357,6 +1407,7 @@
       '</div>';
     document.body.appendChild(el);
     swingEl = el;
+    randomizeSwing();
     el.querySelector('.ts-cap').style.display = outfit.hat === 'cap' ? '' : 'none';
     el.querySelector('.ts-shades').style.display = outfit.shades ? '' : 'none';
     /* the swing belongs to the main page only - the top bar itself masks its
@@ -1371,19 +1422,9 @@
     setInterval(syncPlace, 2000);
     setTimeout(function () { el.classList.remove('ts-enter'); }, 2800);
 
-    /* messages at natural intervals, not a steady spam. Always reschedule -
-       bailing out while hidden used to freeze the bubble on one line. */
-    function say() {
-      var b = el.querySelector('.ts-bubble');
-      if (b && !document.hidden && !el.classList.contains('ts-exit')) {
-        var next = SWING_LINES[Math.floor(Math.random() * SWING_LINES.length)];
-        if (next === b.textContent) next = SWING_LINES[(SWING_LINES.indexOf(next) + 1) % SWING_LINES.length];
-        b.textContent = next;
-        b.classList.remove('ts-pop'); void b.offsetWidth; b.classList.add('ts-pop');
-      }
-      swingMsgTimer = setTimeout(say, 7000 + Math.random() * 7000);
-    }
-    swingMsgTimer = setTimeout(say, 6000 + Math.random() * 5000);
+    /* message bubbles: first one after 5s, visible 2s, then hidden.
+       Timers are global so they can be paused while the swing is away. */
+    swingSay(5000);
 
     /* playful random actions */
     function act() {
@@ -1407,9 +1448,7 @@
       setTimeout(function () { el.classList.remove('ts-react'); }, 700);
     });
 
-    /* one long stay, then one long break - never a rapid flicker */
-    if (!cfg.swingHidden) swingCycleTimer = setTimeout(swingHide, SWING_SHOW_MIN + Math.random() * SWING_SHOW_VAR);
-    /* every so often the swing is hauled up and drops back down */
+    /* the cycle starts together with the grounded stickmen, in boot() */
     setInterval(function () {
       if (cfg.swingHidden || document.hidden || el.classList.contains('ts-exit')) return;
       el.classList.add('ts-retract');
@@ -1420,15 +1459,23 @@
   function topSwingExit(on) {
     if (!swingEl) return;
     clearTimeout(swingCycleTimer);
+    clearTimeout(swingMsgTimer);
+    clearTimeout(swingBubbleTimer);
     swingCycleTimer = null;
     if (on) {
       swingEl.classList.add('ts-exit');
+      var b = swingEl.querySelector('.ts-bubble');
+      if (b) b.classList.add('ts-bubble--hidden');
     } else {
+      randomizeSwing();
+      var b2 = swingEl.querySelector('.ts-bubble');
+      if (b2) b2.classList.add('ts-bubble--hidden');
       swingEl.classList.remove('ts-exit', 'ts-enter');
       void swingEl.offsetWidth;
       swingEl.classList.add('ts-enter');
       setTimeout(function () { if (swingEl) swingEl.classList.remove('ts-enter'); }, 2800);
-      if (!cfg.swingHidden) swingCycleTimer = setTimeout(swingHide, SWING_SHOW_MIN + Math.random() * SWING_SHOW_VAR);
+      swingMsgTimer = setTimeout(function () { swingSay(5000); }, 5000);
+      startSwingCycle();
     }
   }
 
@@ -1439,6 +1486,7 @@
       setTimeout(function () {
         if (!suppressed) { mountCanvas(); initStickmen(); }
         started = true;
+        if (!cfg.swingHidden) startSwingCycle();
       }, 5000);
     }
     mountControls();

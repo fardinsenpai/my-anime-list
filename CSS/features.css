@@ -719,6 +719,8 @@
   box-shadow: 0 0 6px rgba(34,255,136,.8);
 }
 .top-swing .ts-pop { animation: tsPop .3s ease both; }
+.top-swing .ts-bubble--hidden { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility .2s ease; }
+.top-swing .ts-bubble:not(.ts-bubble--hidden) { opacity: 1; visibility: visible; }
 .top-swing .ts-clothes { opacity: var(--ts-clothes-op, 1); transition: opacity .25s ease; }
 @keyframes tsSway { 0%,100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 @keyframes tsWave { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(14deg); } }
