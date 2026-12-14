@@ -3215,50 +3215,152 @@
       }
 
       if (api.key === 'relicdash') {
-        var positions = [0, 2], turn = 0, lastCard = null;
-        api.round = 1; api.rounds = 1;
-        function board() {
-          var cells = [];
-          for (var i = 0; i < 20; i++) {
-            var pawn = positions.indexOf(i);
-            cells.push('<button type="button" class="ag-relic-cell' + (i === 12 ? ' is-boost' : '') +
-              '" data-relic-cell="' + i + '">' + (i === 12 ? 'BOOST' : '') +
-              (pawn >= 0 ? image(pawn, 'ag-relic-pawn', 'Relic pawn ' + (pawn + 1)) : '') +
-              '</button>');
+        var gameState = {
+          playerCount: 2,
+          currentPlayer: 0,
+          pawns: { player1: { positions: [0, 0] }, player2: { positions: [0, 0] } },
+          deck: [],
+          discard: [],
+          boostTiles: [2, 9, 19, 26, 35, 42, 51, 58, 67, 74],
+          goalTile: 79,
+          gameOver: false,
+          lastCard: null,
+          mode: 'bot'
+        };
+
+        function initDeck() {
+          var numberCards = [];
+          for (var i = 2; i <= 10; i++) {
+            for (var j = 0; j < 4; j++) numberCards.push(i);
           }
-          api.stage.innerHTML =
-            '<div class="ag-playground ag-relicdash"><div class="ag-mini-status">Turn: Player ' + (turn + 1) +
-            ' | Pawns: ' + positions[0] + ', ' + positions[1] + ' | Goal: 19</div>' +
-            '<div class="ag-relic-board">' + cells.join('') + '</div>' +
-            (lastCard ? '<div class="ag-relic-card">' + image(lastCard.art, 'ag-relic-card-art', lastCard.label) +
-              '<b>' + esc(lastCard.label) + '</b></div>' : '') +
-            '<button class="ag-btn ag-btn--go" id="agDrawRelicCard">Draw Card</button></div>';
-          api.stage.querySelector('#agDrawRelicCard').onclick = function () {
-            var cards = [
-              { v: 1, label: 'Move +1' }, { v: 2, label: 'Move +2' },
-              { v: -1, label: 'Back 1' }, { v: 3, label: 'Move +3' },
-              { v: 0, type: 'swap', label: 'Swap relics' },
-              { v: 0, type: 'home', label: 'Send rival home' }
-            ];
-            var card = pick(cards);
-            lastCard = Object.assign({ art: Math.floor(Math.random() * 25) }, card);
-            var rival = turn ? 0 : 1;
-            if (card.type === 'swap') {
-              var tmp = positions[turn]; positions[turn] = positions[rival]; positions[rival] = tmp;
-            } else if (card.type === 'home') {
-              positions[rival] = 0;
-            } else {
-              positions[turn] = Math.max(0, Math.min(19, positions[turn] + card.v));
-              if (positions[turn] === 12) positions[turn] = Math.min(19, positions[turn] + 3);
-              if (positions[turn] === positions[rival]) positions[rival] = 0;
-            }
-            api.stage.querySelector('.ag-mini-status').textContent = card.label;
-            if (positions[turn] >= 19) { finish(turn + 1, 2); return; }
-            turn = 1 - turn;
-            board();
-          };
+          var specialCards = [];
+          for (var k = 0; k < 8; k++) {
+            specialCards.push('Swap');
+            specialCards.push('Send-Home');
+          }
+          var allCards = numberCards.concat(specialCards);
+          for (var i = allCards.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = allCards[i]; allCards[i] = allCards[j]; allCards[j] = tmp;
+          }
+          gameState.deck = allCards;
+          gameState.discard = [];
         }
-        board();
+
+        function drawCard() {
+          if (gameState.deck.length === 0) {
+            gameState.deck = gameState.discard.sort(function() { return Math.random() - 0.5; });
+            gameState.discard = [];
+          }
+          if (gameState.deck.length === 0) return null;
+          var card = gameState.deck.pop();
+          gameState.discard.push(card);
+          return card;
+        }
+
+        function getCardSteps(cardType) {
+          var stepMap = { 'Swap': 3, 'Send-Home': 5 };
+          return stepMap[cardType] || 3;
+        }
+
+        function movePawn(player, steps) {
+          var pawnKey = 'player' + player;
+          var currentPos = gameState.pawns[pawnKey].positions[0] || 0;
+          if (currentPos === 0) currentPos = steps;
+          else currentPos += steps;
+          if (currentPos > gameState.goalTile) {
+            currentPos = gameState.goalTile - (currentPos - gameState.goalTile);
+          }
+          gameState.pawns[pawnKey].positions[0] = currentPos;
+          return currentPos;
+        }
+
+        function renderBoard() {
+          var cells = [];
+          for (var i = 1; i <= 80; i++) {
+            var cls = 'ag-relic-cell';
+            if (gameState.boostTiles.indexOf(i) !== -1) cls += ' is-boost';
+            var pawnHtml = '';
+            for (var p = 1; p <= 2; p++) {
+              var pos = gameState.pawns['player' + p].positions[0];
+              if (pos === i) {
+                pawnHtml += image(p - 1, 'ag-relic-pawn', 'Relic pawn ' + p);
+              }
+            }
+            var label = (gameState.boostTiles.indexOf(i) !== -1) ? '▶' : (i === gameState.goalTile ? 'GOAL' : '');
+            cells.push('<button type="button" class="' + cls + '" data-relic-cell="' + i + '">' + label + pawnHtml + '</button>');
+          }
+
+          var turnLabel = gameState.currentPlayer === 0 ? 'Player 1' : 'Player 2';
+          var p1Pos = gameState.pawns.player1.positions[0] || 'H';
+          var p2Pos = gameState.pawns.player2.positions[0] || 'H';
+
+          api.stage.innerHTML =
+            '<div class="ag-playground ag-relicdash">' +
+            '<div class="ag-mini-status">Turn: ' + turnLabel + ' | Pawns: ' + p1Pos + ', ' + p2Pos + ' | Goal: ' + gameState.goalTile + '</div>' +
+            '<div class="ag-relic-board">' + cells.join('') + '</div>' +
+            (gameState.lastCard ? '<div class="ag-relic-card">' + image(gameState.lastCard.art, 'ag-relic-card-art', gameState.lastCard.label) + '<b>' + esc(gameState.lastCard.label) + '</b></div>' : '') +
+            '<button class="ag-btn ag-btn--go" id="agDrawRelicCard">' + (gameState.gameOver ? 'Game Over' : 'Draw Card') + '</button></div>';
+
+          var drawBtn = api.stage.querySelector('#agDrawRelicCard');
+          if (drawBtn) {
+            drawBtn.disabled = gameState.gameOver;
+            drawBtn.onclick = function () {
+              if (gameState.gameOver) return;
+              var card = drawCard();
+              if (card === null) return;
+              var steps = typeof card === 'number' ? card : getCardSteps(card);
+              var player = gameState.currentPlayer + 1;
+              var newPos = movePawn(player, steps);
+
+              var tile = api.stage.querySelector('[data-relic-cell="' + newPos + '"]');
+              if (tile) {
+                var opponent = gameState.currentPlayer === 0 ? 2 : 1;
+                if (gameState.pawns['player' + opponent].positions[0] === newPos && newPos !== 0) {
+                  gameState.pawns['player' + opponent].positions[0] = 0;
+                  addStatus('Player ' + player + ' sent Player ' + opponent + '\'s pawn home!');
+                }
+                if (gameState.boostTiles.indexOf(newPos) !== -1) {
+                  addStatus('Boost tile! Player ' + player + ' moves farther!');
+                  var bonusPos = newPos + 2;
+                  if (bonusPos > gameState.goalTile) bonusPos = gameState.goalTile - (bonusPos - gameState.goalTile);
+                  gameState.pawns['player' + player].positions[0] = bonusPos;
+                  if (gameState.pawns['player' + opponent].positions[0] === bonusPos && bonusPos !== 0) {
+                    gameState.pawns['player' + opponent].positions[0] = 0;
+                    addStatus('Player ' + player + '\'s boost knocked out Player ' + opponent + '\'s pawn!');
+                  }
+                }
+              }
+
+              if (gameState.pawns['player' + player].positions[0] === gameState.goalTile) {
+                gameState.gameOver = true;
+                addStatus('🎉 Player ' + player + ' wins!');
+                setTimeout(function() { finish(player, 2); }, 500);
+              }
+
+              gameState.currentPlayer = gameState.currentPlayer === 0 ? 1 : 0;
+              if (!gameState.gameOver && gameState.mode === 'bot' && gameState.currentPlayer === 1) {
+                setTimeout(function() {
+                  var botCard = drawCard();
+                  if (botCard) {
+                    var botSteps = typeof botCard === 'number' ? botCard : getCardSteps(botCard);
+                    movePawn(2, botSteps);
+                    renderBoard();
+                  }
+                }, 800);
+              }
+              renderBoard();
+            };
+          }
+        }
+
+        function addStatus(msg) {
+          var status = api.stage.querySelector('.ag-mini-status');
+          if (status) status.textContent = msg;
+        }
+
+        initDeck();
+        renderBoard();
         return;
       }
 
