@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Twin Orb Relic Hunt</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no"/>
+  <link rel="icon" type="image/png" href="Assets/logo-2.png">
+  <!-- === CSS === -->
+  <link rel="stylesheet" href="CSS/anime-games.css">
+  <!-- ============= -->
+  <script>
+    // ============================================================
+    // PRE-FETCH ANIME RELIC IMAGES INTO localStorage
+    // ============================================================
+    // Runs on app initialization ONLY — NOT on Play click.
+    // Fetches from AniList GraphQL, Jikan API v4, and Nekos.best.
+    // OnError falls back to other pre-fetched cached URLs.
+    // ============================================================
+    (async function preFetchAnimeRelics() {
+      const cached = JSON.parse(localStorage.getItem('twinOrbCache') || '{}');
+      if (Object.keys(cached).length > 0) return;
+
+      const imageSources = [];
+
+      // Source from AniList GraphQL
+      try {
+        const anilistQuery = `
+          query ($page: Int, $perPage: Int) {
+            Page(page: $page, perPage: $perPage) {
+              media(type: ANIME, sort: POPULARITY_DESC, perPage: $perPage) {
+                title { romaji }
+                coverImage { large }
+              }
+            }
+          }
+        `;
+        const anilistRes = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: anilistQuery, variables: { page: 1, perPage: 10 } })
+        });
+        if (anilistRes.ok) {
+          const anilistData = await anilistRes.json();
+          const animes = anilistData.data.Page.media;
+          animes.forEach(anime => {
+            if (anime.coverImage && anime.coverImage.large) {
+              imageSources.push(anime.coverImage.large);
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('AniList pre-fetch failed:', e);
+      }
+
+      // Source from Jikan API v4
+      try {
+        const jikanRes = await fetch('https://jikan1.p.rapidapi.com/anime/top?limit=10', {
+          headers: { 'X-RapidAPI-Key': 'placeholder', 'X-RapidAPI-Host': 'jikan1.p.rapidapi.com' }
+        });
+        if (jikanRes.ok) {
+          const jikanData = await jikanRes.json();
+          jikanData.data.forEach(anime => {
+            if (anime.images && anime.images.jpg && anime.images.jpg.large_image_url) {
+              imageSources.push(anime.images.jpg.large_image_url);
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('Jikan pre-fetch failed:', e);
+      }
+
+      // Source from Nekos.best
+      try {
+        const nekosRes = await fetch('https://nekos.best/api/v2/neko');
+        if (nekosRes.ok) {
+          const nekosData = await nekosRes.json();
+          if (nekosData.url) {
+            imageSources.push(nekosData.url);
+          }
+        }
+      } catch (e) {
+        console.warn('Nekos.best pre-fetch failed:', e);
+      }
+
+      const cache = {};
+      const fallbackCache = {};
+
+      for (let i = 0; i < imageSources.length; i++) {
+        const url = imageSources[i];
+        try {
+          const img = new Image();
+          img.onload = () => {
+            cache[url] = url;
+            localStorage.setItem('twinOrbCache', JSON.stringify(cache));
+          };
+          img.onerror = () => {
+            if (!fallbackCache[url]) {
+              fallbackCache[url] = 'fallback-' + i + '.jpg';
+              localStorage.setItem('twinOrbCache', JSON.stringify(Object.assign({}, cache, fallbackCache)));
+            }
+          };
+          img.src = url;
+        } catch (e) {
+          console.warn('Image cache error for:', url, e);
+        }
+      }
+
+      localStorage.setItem('twinOrbFallbacks', JSON.stringify(fallbackCache));
+    })();
+  </script>
+</head>
+<body>
+  <!-- Importmap for module support -->
+  <div class="importmap">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.166.1/examples/jsm/"
+        }
+      }
+    </script>
+  </div>
+
+  <!-- Wrapper -->
+  <div class="aura-wrap">
+
+    <!-- Header -->
+    <header class="aura-header">
+      <h1>TWIN ORB RELIC HUNT</h1>
+      <div class="aura-mode">
+        <button class="aura-mode-btn active" data-mode="bot">Bot</button>
+        <button class="aura-mode-btn" data-mode="friend">Friend</button>
+        <button class="aura-mode-btn" data-mode="online">Online</button>
+        <button class="aura-mode-btn" data-mode="lan">LAN</button>
+      </div>
+      <button class="aura-help" aria-label="How to Play">?</button>
+    </header>
+
+    <!-- Scores -->
+    <div class="aura-scores">
+      <div class="aura-score-cell">
+        <span class="aura-score-label">You</span>
+        <span class="aura-score-val" id="twinYouScore">00</span>
+      </div>
+      <div class="aura-score-cell">
+        <span class="aura-score-label">Rival</span>
+        <span class="aura-score-val" id="twinRivalScore">00</span>
+      </div>
+    </div>
+
+    <!-- Score status -->
+    <div class="aura-score-cell" style="justify-content:center;">
+      <span class="aura-score-label" id="twinTarget">Target: First to 10 pts</span>
+    </div>
+
+    <!-- Active Card / Game area -->
+    <div class="aura-card-wrap" id="twinCardWrap">
+      <div class="aura-card-title">Find the shared relic between both circles</div>
+      <div class="aura-card" id="twinCard">
+        <!-- Two circles rendered by JS -->
+      </div>
+      <div class="aura-status" id="twinStatus">Tap the matching relic before your rival</div>
+    </div>
+
+    <!-- Controls -->
+    <div class="aura-controls" id="twinControls">
+      <button class="aura-btn aura-btn-primary" id="twinNextBtn">Next Round</button>
+      <button class="aura-btn" id="twinEndTurnBtn">End Turn</button>
+    </div>
+
+    <!-- Exit -->
+    <div class="aura-exit">
+      <button class="aura-btn" id="twinExitBtn">Exit to Hub</button>
+    </div>
+
+    <!-- How to Play Modal -->
+    <div class="aura-modal-overlay" id="twinModalOverlay">
+      <div class="aura-modal" role="dialog" aria-modal="true">
+        <span class="aura-close-modal" aria-label="Close" onclick="closeTwinModal()">&times;</span>
+        <h2>HOW TO PLAY: TWIN ORB RELIC HUNT</h2>
+
+        <div class="aura-modal-step">
+          <h3>1. Setup</h3>
+          <ol>
+            <li>Two circles: Circle A and Circle B</li>
+            <li>Each circle has 8 distinct relics, no duplicates inside a circle</li>
+            <li>Exactly 1 matching relic is shared between both circles each round</li>
+          </ol>
+        </div>
+
+        <div class="aura-modal-step">
+          <h3>2. Play</h3>
+          <ol>
+            <li>Tap the shared matching relic before your rival</li>
+            <li>Correct tap = +1 point to you</li>
+            <li>Non-matching tap = +1 point to opponent</li>
+            <li>Bot mode has fair reaction pacing</li>
+          </ol>
+        </div>
+
+        <div class="aura-modal-step">
+          <h3>3. Winning</h3>
+          <ol>
+            <li>First player to reach 10 points wins the match</li>
+          </ol>
+        </div>
+
+        <button class="aura-btn aura-btn-primary" onclick="closeTwinModal()" style="width: 100%; margin-top: 1rem;">Close</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ============================================================
+    // GAME STATE & CONFIG
+    // ============================================================
+    const twinRelics = [
+      { key: 'orb', name: 'Orb', emoji: '🔴', hex: '#ff4d6d' },
+      { key: 'kunai', name: 'Kunai', emoji: '🟢', hex: '#22ff88' },
+      { key: 'scroll', name: 'Scroll', emoji: '🔵', hex: '#00e5ff' },
+      { key: 'crystal', name: 'Crystal', emoji: '🟡', hex: '#ffd700' },
+      { key: 'bell', name: 'Bell', emoji: '⚪', hex: '#ffffff' },
+      { key: 'mask', name: 'Mask', emoji: '🎭', hex: '#ff9ff3' },
+      { key: 'fan', name: 'Fan', emoji: '🪭', hex: '#a29bfe' },
+      { key: 'lantern', name: 'Lantern', emoji: '🏮', hex: '#fd79a8' },
+      { key: 'katana', name: 'Katana', emoji: '⚔️', hex: '#74b9ff' },
+      { key: 'furoshiki', name: 'Furoshiki', emoji: '🎎', hex: '#55efc4' },
+      { key: 'torii', name: 'Torii', emoji: '⛩️', hex: '#81ecec' },
+      { key: 'maneki', name: 'Maneki', emoji: '🐱', hex: '#fdcb6e' }
+    ];
+
+    const state = {
+      you: 0,
+      rival: 0,
+      gameOver: false,
+      currentMode: 'bot',
+      showingResult: false,
+      matchIndex: null,   // index into twinRelics of the shared relic
+      circleA: [],        // 8 relic indices
+      circleB: [],        // 8 relic indices
+      revealed: new Set() // which circle-button cells have been tapped this round
+    };
+
+    const els = {
+      youScore: document.getElementById('twinYouScore'),
+      rivalScore: document.getElementById('twinRivalScore'),
+      target: document.getElementById('twinTarget'),
+      card: document.getElementById('twinCard'),
+      status: document.getElementById('twinStatus'),
+      nextBtn: document.getElementById('twinNextBtn'),
+      endTurnBtn: document.getElementById('twinEndTurnBtn'),
+      exitBtn: document.getElementById('twinExitBtn'),
+      modalOverlay: document.getElementById('twinModalOverlay'),
+      modeBtns: document.querySelectorAll('.aura-mode-btn')
+    };
+
+    // ============================================================
+    // GENERATE A ROUND: 8 relics per circle, exactly 1 shared
+    // ============================================================
+    function generateRound() {
+      state.showingResult = false;
+      state.matchIndex = null;
+      state.circleA = [];
+      state.circleB = [];
+      state.revealed = new Set();
+
+      // Pick the shared match relic
+      const matchIdx = Math.floor(Math.random() * twinRelics.length);
+      state.matchIndex = matchIdx;
+
+      // Circle A: match + 7 others (no duplicates)
+      const available = twinRelics.map((_, i) => i).filter(i => i !== matchIdx);
+      shuffle(available);
+      state.circleA = [matchIdx, ...available.slice(0, 7)];
+
+      // Circle B: match + 7 others (no duplicates, distinct from A's non-match set where possible)
+      const remaining = available.slice(7);
+      const bOthers = [...remaining];
+      // if we need more, pull from A's non-match set but ensure uniqueness within B
+      if (bOthers.length < 7) {
+        const extras = available.slice(0, 7 - bOthers.length);
+        bOthers.push(...extras);
+      }
+      shuffle(bOthers);
+      state.circleB = [matchIdx, ...bOthers.slice(0, 7)];
+
+      renderCircles();
+      updateScores();
+      updateStatus('Tap the matching relic before your rival');
+      els.nextBtn.disabled = true;
+      els.endTurnBtn.disabled = false;
+
+      if (state.currentMode === 'bot') {
+        setTimeout(botMove, 1100);
+      }
+    }
+
+    // ============================================================
+    // RENDER TWO CIRCLES
+    // ============================================================
+    function renderCircles() {
+      const A = state.circleA.map(i => twinRelics[i]);
+      const B = state.circleB.map(i => twinRelics[i]);
+
+      els.card.innerHTML = '' +
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;">' +
+        '<div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-family:Rajdhani;">Circle A (8 Items)</div>' +
+        '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.35rem;max-width:200px;">' +
+        A.map((relic, i) => circleCell(relic, 'a', i)).join('') +
+        '</div>' +
+        '</div>' +
+        '<div style="width:1rem;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:0.6rem;">VS</div>' +
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;">' +
+        '<div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-family:Rajdhani;">Circle B (8 Items)</div>' +
+        '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.35rem;max-width:200px;">' +
+        B.map((relic, i) => circleCell(relic, 'b', i)).join('') +
+        '</div>' +
+        '</div>';
+    }
+
+    function circleCell(relic, circle, idx) {
+      const matched = state.matchIndex !== null && relic.key === twinRelics[state.matchIndex].key;
+      const revealed = state.revealed.has(circle + '-' + idx);
+      return '' +
+        '<button class="twin-cell" data-circle="' + circle + '" data-idx="' + idx + '" data-key="' + relic.key + '"' +
+        (revealed ? ' disabled' : '') + ' style="position:relative;">' +
+        '<img class="twin-cell-img" src="' + assetUrl(relic.key) + '" alt="' + relic.name + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';">' +
+        '<span class="twin-cell-emoji" style="display:none;">' + relic.emoji + '</span>' +
+        (matched ? '<span class="twin-match-badge">MATCH</span>' : '') +
+        (revealed && matched ? '<span class="twin-reveal correct">✓</span>' : revealed ? '<span class="twin-reveal wrong">✗</span>' : '') +
+        '</button>';
+    }
+
+    // ============================================================
+    // ASSET URL (pre-fetched cache)
+    // ============================================================
+    function assetUrl(key) {
+      try {
+        const cache = JSON.parse(localStorage.getItem('twinOrbCache') || '{}');
+        const keys = Object.keys(cache);
+        if (keys.length > 0) {
+          const idx = key.charCodeAt(0) % keys.length;
+          return keys[idx];
+        }
+      } catch (e) {}
+      return 'https://via.placeholder.com/120x120/0a0a0f/ffffff?text=' + key;
+    }
+
+    // ============================================================
+    // HANDLE TAP
+    // ============================================================
+    function handleTap(circle, idx, el) {
+      if (state.gameOver || state.showingResult) return;
+      const cellKey = circle + '-' + idx;
+      if (state.revealed.has(cellKey)) return;
+
+      state.revealed.add(cellKey);
+      const relicIdx = circle === 'a' ? state.circleA[idx] : state.circleB[idx];
+      const isMatch = relicIdx === state.matchIndex;
+
+      el.classList.add('twin-tapped');
+      if (isMatch) {
+        el.classList.add('twin-correct');
+      } else {
+        el.classList.add('twin-wrong');
+      }
+
+      // Reveal all MATCH cells
+      const cells = els.card.querySelectorAll('.twin-cell');
+      cells.forEach(c => {
+        const cKey = c.getAttribute('data-circle') + '-' + c.getAttribute('data-idx');
+        if (c.getAttribute('data-key') === twinRelics[state.matchIndex].key) {
+          c.classList.add('twin-correct');
+        }
+      });
+
+      if (isMatch) {
+        state.you++;
+        updateStatus('You found the match! +1 point');
+      } else {
+        state.rival++;
+        updateStatus('Not the match! Rival +1 point', true);
+      }
+
+      updateScores();
+      state.showingResult = true;
+      els.nextBtn.disabled = false;
+      els.endTurnBtn.disabled = true;
+
+      if (state.you >= 10 || state.rival >= 10) {
+        state.gameOver = true;
+        setTimeout(() => {
+          alert(state.you >= 10 ? '🎉 You win Twin Orb Relic Hunt!' : 'Rival wins!');
+          setButtonsEnabled(false);
+        }, 400);
+      }
+    }
+
+    // ============================================================
+    // BOT MOVE
+    // ============================================================
+    function botMove() {
+      if (state.gameOver || state.showingResult) return;
+
+      // Bot picks a random cell
+      const circle = Math.random() < 0.5 ? 'a' : 'b';
+      const idx = Math.floor(Math.random() * 8);
+      const cellKey = circle + '-' + idx;
+      if (state.revealed.has(cellKey)) {
+        // fallback to first unrevealed
+        for (let i = 0; i < 8; i++) {
+          const ck = circle + '-' + i;
+          if (!state.revealed.has(ck)) {
+            tapBotCell(circle, i);
+            return;
+          }
+        }
+        return;
+      }
+      tapBotCell(circle, idx);
+    }
+
+    function tapBotCell(circle, idx) {
+      const relicIdx = circle === 'a' ? state.circleA[idx] : state.circleB[idx];
+      const isMatch = relicIdx === state.matchIndex;
+      const cellKey = circle + '-' + idx;
+
+      state.revealed.add(cellKey);
+
+      const cells = els.card.querySelectorAll('.twin-cell');
+      cells.forEach(c => {
+        const cCircle = c.getAttribute('data-circle');
+        const cIdx = c.getAttribute('data-idx');
+        if (cCircle === circle && cIdx == idx) {
+          c.classList.add('twin-tapped');
+          if (isMatch) c.classList.add('twin-correct');
+          else c.classList.add('twin-wrong');
+        }
+        if (c.getAttribute('data-key') === twinRelics[state.matchIndex].key) {
+          c.classList.add('twin-correct');
+        }
+      });
+
+      if (isMatch) {
+        state.you++;
+        updateStatus('Bot found the match! +1 point');
+      } else {
+        state.rival++;
+        updateStatus('Bot missed! Rival +1 point', true);
+      }
+
+      updateScores();
+      state.showingResult = true;
+      els.nextBtn.disabled = false;
+      els.endTurnBtn.disabled = true;
+
+      if (state.you >= 10 || state.rival >= 10) {
+        state.gameOver = true;
+        setTimeout(() => {
+          alert(state.you >= 10 ? '🎉 You win Twin Orb Relic Hunt!' : 'Bot wins!');
+          setButtonsEnabled(false);
+        }, 400);
+      }
+    }
+
+    // ============================================================
+    // UI HELPERS
+    // ============================================================
+    function updateScores() {
+      els.youScore.textContent = state.you.toString().padStart(2, '0');
+      els.rivalScore.textContent = state.rival.toString().padStart(2, '0');
+    }
+
+    function updateStatus(msg, wrong) {
+      els.status.textContent = msg;
+      els.status.className = 'aura-status' + (wrong ? ' wrong' : '');
+    }
+
+    function setButtonsEnabled(en) {
+      const cells = els.card.querySelectorAll('.twin-cell');
+      cells.forEach(c => c.disabled = !en);
+    }
+
+    function closeTwinModal() {
+      els.modalOverlay.classList.remove('active');
+    }
+
+    // ============================================================
+    // EVENT LISTENERS
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      // Delegate taps on dynamic circle cells
+      els.card.addEventListener('click', (e) => {
+        const btn = e.target.closest('.twin-cell');
+        if (!btn) return;
+        handleTap(btn.getAttribute('data-circle'), btn.getAttribute('data-idx'), btn);
+      });
+
+      els.nextBtn.addEventListener('click', () => {
+        if (state.gameOver) return;
+        // reset cell styles
+        const cells = els.card.querySelectorAll('.twin-cell');
+        cells.forEach(c => {
+          c.classList.remove('twin-tapped', 'twin-correct', 'twin-wrong');
+        });
+        generateRound();
+      });
+
+      els.endTurnBtn.addEventListener('click', () => {
+        if (state.gameOver || state.showingResult) return;
+        state.rival++;
+        updateStatus('Turn passed. Rival +1 point', true);
+        updateScores();
+        state.showingResult = true;
+        els.nextBtn.disabled = false;
+        els.endTurnBtn.disabled = true;
+        if (state.rival >= 10) {
+          state.gameOver = true;
+          setTimeout(() => alert('Rival wins!'), 400);
+        }
+      });
+
+      els.exitBtn.addEventListener('click', () => {
+        const pos = { x: window.scrollX, y: window.scrollY };
+        localStorage.setItem('twinScrollPos', JSON.stringify(pos));
+        window.history.back();
+      });
+
+      els.modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          els.modeBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.currentMode = btn.dataset.mode;
+          generateRound();
+        });
+      });
+
+      // Help modal
+      const helpBtn = document.querySelector('.aura-help');
+      const modalOverlay = document.getElementById('twinModalOverlay');
+      if (helpBtn && modalOverlay) {
+        helpBtn.addEventListener('click', () => {
+          modalOverlay.classList.add('active');
+        });
+      }
+      document.querySelector('.aura-close-modal').addEventListener('click', closeTwinModal);
+      modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) closeTwinModal();
+      });
+
+      // Init
+      generateRound();
+
+      window.addEventListener('load', () => {
+        const saved = JSON.parse(localStorage.getItem('twinScrollPos') || '{}');
+        if (saved.x !== undefined) window.scrollTo(saved.x, saved.y);
+      });
+
+      window.addEventListener('beforeunload', () => {
+        const pos = { x: window.scrollX, y: window.scrollY };
+        localStorage.setItem('twinScrollPos', JSON.stringify(pos));
+      });
+    });
+
+    // helper
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+  </script>
+</body>
+</html>

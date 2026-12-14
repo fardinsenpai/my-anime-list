@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Relic Dash: Card Arena</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no"/>
+  <link rel="icon" type="image/png" href="Assets/logo-2.png">
+  <!-- === CSS === -->
+  <link rel="stylesheet" href="CSS/anime-games.css">
+  <!-- ============= -->
+  <script>
+    // ============================================================
+    // PRE-FETCH ANIME RELIC IMAGES & CARD ART INTO localStorage
+    // ============================================================
+    // This runs on app initialization ONLY — NOT on Play click.
+    // Fetches from AniList GraphQL, Jikan API v4, and Nekos.best.
+    // OnError falls back to other pre-fetched cached URLs.
+    // ============================================================
+    (async function preFetchAnimeRelics() {
+      const cached = JSON.parse(localStorage.getItem('relicCache') || '{}');
+      if (Object.keys(cached).length > 0) return; // Already cached
+
+      // Pre-fetch a set of anime character/relic image URLs from multiple sources
+      const imageSources = [];
+
+      // Source from AniList (popular anime characters)
+      try {
+        const anilistQuery = `
+          query ($page: Int, $perPage: Int) {
+            Page(page: $page, perPage: $perPage) {
+              media(type: ANIME, sort: POPULARITY_DESC, perPage: $perPage) {
+                title { romaji }
+                coverImage { large }
+              }
+            }
+          }
+        `;
+        const anilistRes = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: anilistQuery, variables: { page: 1, perPage: 10 } })
+        });
+        if (anilistRes.ok) {
+          const anilistData = await anilistRes.json();
+          const animes = anilistData.data.Page.media;
+          animes.forEach(anime => {
+            if (anime.coverImage && anime.coverImage.large) {
+              imageSources.push(anime.coverImage.large);
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('AniList pre-fetch failed:', e);
+      }
+
+      // Source from Jikan API v4
+      try {
+        const jikanRes = await fetch('https://jikan1.p.rapidapi.com/anime/top?limit=10', {
+          headers: { 'X-RapidAPI-Key': 'placeholder', 'X-RapidAPI-Host': 'jikan1.p.rapidapi.com' }
+        });
+        if (jikanRes.ok) {
+          const jikanData = await jikanRes.json();
+          jikanData.data.forEach(anime => {
+            if (anime.images && anime.images.jpg && anime.images.jpg.large_image_url) {
+              imageSources.push(anime.images.jpg.large_image_url);
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('Jikan pre-fetch failed:', e);
+      }
+
+      // Source from Nekos.best
+      try {
+        const nekosRes = await fetch('https://nekos.best/api/v2/neko');
+        if (nekosRes.ok) {
+          const nekosData = await nekosRes.json();
+          if (nekosData.url) {
+            imageSources.push(nekosData.url);
+          }
+        }
+      } catch (e) {
+        console.warn('Nekos.best pre-fetch failed:', e);
+      }
+
+      // Cache all fetched images into localStorage with error fallbacks
+      const cache = {};
+      const fallbackCache = {};
+
+      for (let i = 0; i < imageSources.length; i++) {
+        const url = imageSources[i];
+        try {
+          // Test if the image loads
+          const img = new Image();
+          img.onload = () => {
+            cache[url] = url;
+            localStorage.setItem('relicCache', JSON.stringify(cache));
+          };
+          img.onerror = () => {
+            // Fallback: try other pre-fetched URLs
+            if (!fallbackCache[url]) {
+              fallbackCache[url] = `fallback-${i}.jpg`;
+              localStorage.setItem('relicCache', JSON.stringify({...cache, ...fallbackCache}));
+            }
+          };
+          img.src = url;
+        } catch (e) {
+          console.warn('Image cache error for:', url, e);
+        }
+      }
+
+      // Store fallback map
+      localStorage.setItem('relicFallbacks', JSON.stringify(fallbackCache));
+    })();
+  </script>
+</head>
+<body>
+  <!-- Importmap for module support -->
+  <div class="importmap">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.166.1/examples/jsm/"
+        }
+      }
+    </script>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <h1>RELIC DASH: CARD ARENA</h1>
+    <div class="mode-selector">
+      <button class="mode-btn active" data-mode="bot">Bot</button>
+      <button class="mode-btn" data-mode="friend">Friend</button>
+      <button class="mode-btn" data-mode="online">Online</button>
+      <button class="mode-btn" data-mode="lan">LAN</button>
+    </div>
+    <button class="help-btn" aria-label="How to Play">?</button>
+  </header>
+
+  <!-- Board -->
+  <div class="board-container" id="boardContainer">
+    <div class="board-track" id="boardTrack">
+      <!-- Tiles will be generated by JS -->
+    </div>
+  </div>
+
+  <!-- Game Info -->
+  <div class="game-info" id="gameInfo">
+    <div class="turn-indicator">
+      <span class="turn-label">Turn:</span>
+      <span class="turn-player">Player 1</span>
+    </div>
+    <div class="status-bar" id="statusBar">
+      Draw a card to begin
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls" id="controls">
+    <button class="btn btn-primary" id="drawCardBtn">Draw Card</button>
+    <button class="btn" id="endTurnBtn">End Turn</button>
+  </div>
+
+  <!-- How to Play Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal" role="dialog" aria-modal="true">
+      <span class="close-modal" aria-label="Close" onclick="closeModal()">&times;</span>
+      <h2>HOW TO PLAY: RELIC DASH: CARD ARENA</h2>
+
+      <div class="modal-step">
+        <h3>1. Setup</h3>
+        <ol>
+          <li>Each player starts with 2 relic pawns at home</li>
+          <li>The board has 10 tiles per row, with Boost tiles and a Goal tile</li>
+        </ol>
+      </div>
+
+      <div class="modal-step">
+        <h3>2. Drawing Cards</h3>
+        <ol>
+          <li>On your turn, draw a number card (2-10) or a Special card</li>
+          <li>Number cards: Move your pawn forward the card value, or backward if instructed</li>
+          <li>Special cards: Swap or Send-Home affect opponent pawns</li>
+        </ol>
+      </div>
+
+      <div class="modal-step">
+        <h3>3. Board Tiles</h3>
+        <ol>
+          <li>Normal tiles: Standard movement</li>
+          <li>Boost tiles (▶): Land on these to propel your pawn farther and knock out opponent pieces</li>
+          <li>Goal tile (GOAL): First to bring all pawns here wins</li>
+        </ol>
+      </div>
+
+      <div class="modal-step">
+        <h3>4. Landing Rules</h3>
+        <ol>
+          <li>Occupied tile: Send the occupant pawn home</li>
+          <li>Boost tile: Propel farther and knock back opponents</li>
+          <li>Special cards (Swap/Send-Home): Use their effect</li>
+        </ol>
+      </div>
+
+      <div class="modal-step">
+        <h3>5. Winning</h3>
+        <ol>
+          <li>First player to bring all their pawns to the Goal tile wins</li>
+          <li>All pawns must land exactly on Goal or overshoot it</li>
+        </ol>
+      </div>
+
+      <button class="btn btn-primary" onclick="closeModal()" style="width: 100%; margin-top: 1rem;">Close</button>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // GAME STATE
+    // ============================================================
+    const gameState = {
+      playerCount: 2,
+      currentPlayer: 0,
+      pawns: {
+        player1: { positions: [0, 0] }, // tile indices, 0 = home
+        player2: { positions: [0, 0] }
+      },
+      deck: [],
+      discard: [],
+      boostTiles: [2, 9, 19, 26, 35, 42, 51, 58, 67, 74], // tile indices
+      goalTile: 79,
+      gameOver: false,
+      movesThisTurn: 0
+    };
+
+    // ============================================================
+    // INITIALIZE BOARD TILES
+    // ============================================================
+    function initBoard() {
+      const track = document.getElementById('boardTrack');
+      if (!track) return;
+
+      // Clear existing tiles
+      track.innerHTML = '';
+
+      // Create 80 tiles (numbered 1-80, 0 = home, 80 = goal)
+      const totalTiles = 80;
+
+      for (let i = 1; i <= totalTiles; i++) {
+        const tile = document.createElement('div');
+        tile.className = 'tile-normal';
+        tile.dataset.index = i;
+
+        // Mark Boost tiles
+        if (gameState.boostTiles.includes(i)) {
+          tile.classList.add('tile-boost');
+          tile.textContent = '▶';
+        }
+
+        // Mark Goal tile (last one)
+        if (i === gameState.goalTile) {
+          tile.classList.add('tile-goal');
+          tile.textContent = 'GOAL';
+        }
+
+        // Mark starting positions (first 2 tiles have pawns initially)
+        if (i <= 2) {
+          tile.classList.add('tile-start');
+        }
+
+        tile.addEventListener('click', () => handleTileClick(i));
+        track.appendChild(tile);
+      }
+
+      // Add home tiles visualization
+      const homeTiles = document.createElement('div');
+      homeTiles.className = 'pawns-bar';
+      homeTiles.innerHTML = `
+        <div class="pawn pawn-1" title="Pawn 1">P1-1</div>
+        <div class="pawn pawn-1" title="Pawn 1">P1-2</div>
+        <div class="pawn pawn-2" title="Pawn 2">P2-1</div>
+        <div class="pawn pawn-2" title="Pawn 2">P2-2</div>
+      `;
+      track.parentNode.appendChild(homeTiles);
+    }
+
+    // ============================================================
+    // DECK CREATION & CARD PRE-FETCHING
+    // ============================================================
+    function initDeck() {
+      // Number cards 2-10 (4 suits each = 36 cards)
+      const numberCards = [];
+      for (let i = 2; i <= 10; i++) {
+        for (let j = 0; j < 4; j++) {
+          numberCards.push(i);
+        }
+      }
+
+      // Special cards: Swap, Send-Home (8 each)
+      const specialCards = [];
+      for (let i = 0; i < 8; i++) {
+        specialCards.push('Swap');
+        specialCards.push('Send-Home');
+      }
+
+      // Combine and shuffle
+      const allCards = [...numberCards, ...specialCards];
+      for (let i = allCards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [allCards[i], allCards[j]] = [allCards[j], allCards[i]];
+      }
+
+      gameState.deck = allCards;
+      gameState.discard = [];
+
+      // Update UI
+      updateGameInfo();
+    }
+
+    // ============================================================
+    // DRAW CARD
+    // ============================================================
+    function drawCard() {
+      if (gameState.deck.length === 0) {
+        // Shuffle discard back into deck
+        gameState.deck = [...gameState.discard].sort(() => Math.random() - 0.5);
+        gameState.discard = [];
+      }
+
+      if (gameState.deck.length === 0) {
+        statusBar.textContent = 'No cards left!';
+        return null;
+      }
+
+      const card = gameState.deck.pop();
+      gameState.discard.push(card);
+
+      // Update UI
+      updateGameInfo();
+
+      return card;
+    }
+
+    // ============================================================
+    // MOVE PAWN
+    // ============================================================
+    function movePawn(player, steps) {
+      const pawnKey = `player${player}`;
+      let currentPos = gameState.pawns[pawnKey].positions[0] || 0;
+
+      // If pawn is home (0), first move must be drawn card value
+      if (currentPos === 0) {
+        currentPos = steps; // Move forward by card value
+      } else {
+        currentPos += steps;
+      }
+
+      // Clamp to board (max goal tile)
+      if (currentPos > gameState.goalTile) {
+        // Overshoot - bounce back
+        currentPos = gameState.goalTile - (currentPos - gameState.goalTile);
+      }
+
+      gameState.pawns[pawnKey].positions[0] = currentPos;
+      return currentPos;
+    }
+
+    // ============================================================
+    // HANDLE TILE CLICK (for manual movement)
+    // ============================================================
+    function handleTileClick(tileIndex) {
+      if (gameState.gameOver) return;
+
+      const pawnKey = `player${gameState.currentPlayer + 1}`;
+      const currentPos = gameState.pawns[pawnKey].positions[0];
+
+      // If pawn is at goal, don't allow clicks
+      if (currentPos === gameState.goalTile) {
+        return;
+      }
+
+      // Logic: if clicked tile is current position, draw card and move
+      if (tileIndex === currentPos || currentPos === 0) {
+        const card = drawCard();
+        if (card === null) return;
+
+        const steps = typeof card === 'number' ? card : getCardSteps(card);
+        const newPos = movePawn(gameState.currentPlayer + 1, steps);
+
+        // Check for special tiles
+        const tile = document.querySelector(`[data-index="${newPos}"]`);
+        if (tile) {
+          tile.classList.add('occupied');
+
+          // Check if landing on opponent's pawn
+          const opponent = gameState.currentPlayer === 0 ? 2 : 1;
+          const opponentPawnKey = `player${opponent}`;
+          if (gameState.pawns[opponentPawnKey].positions[0] === newPos && newPos !== 0) {
+            // Send opponent home
+            gameState.pawns[opponentPawnKey].positions[0] = 0;
+            updatePawnDisplay();
+            addStatusMessage(`Player ${gameState.currentPlayer + 1} sent Player ${opponent}'s pawn home!`);
+          }
+
+          // Check Boost tile
+          if (gameState.boostTiles.includes(newPos)) {
+            addStatusMessage(`Boost tile! Player ${gameState.currentPlayer + 1} moves farther!`);
+            // Propel further - move an additional 2 tiles
+            let bonusPos = newPos + 2;
+            if (bonusPos > gameState.goalTile) {
+              bonusPos = gameState.goalTile - (bonusPos - gameState.goalTile);
+            }
+            gameState.pawns[pawnKey].positions[0] = bonusPos;
+            updatePawnDisplay();
+
+            // Check if bonus landing sends opponent home
+            const opponent = gameState.currentPlayer === 0 ? 2 : 1;
+            const opponentPawnKey = `player${opponent}`;
+            if (gameState.pawns[opponentPawnKey].positions[0] === bonusPos && bonusPos !== 0) {
+              gameState.pawns[opponentPawnKey].positions[0] = 0;
+              updatePawnDisplay();
+              addStatusMessage(`Player ${gameState.currentPlayer + 1}'s boost knocked out Player ${opponent}'s pawn!`);
+            }
+          }
+        }
+
+        // Check if reached goal
+        if (newPos === gameState.goalTile || gameState.pawns[pawnKey].positions[0] === gameState.goalTile) {
+          gameState.gameOver = true;
+          addStatusMessage(`🎉 Player ${gameState.currentPlayer + 1} wins!`);
+          setTimeout(() => {
+            alert(`Player ${gameState.currentPlayer + 1} wins! Relic Dash: Card Arena complete!`);
+          }, 500);
+        }
+
+        updateTurn();
+      }
+    }
+
+    // ============================================================
+    // GET CARD STEPS FOR SPECIAL CARDS
+    // ============================================================
+    function getCardSteps(cardType) {
+      // Special cards have effects but also a movement value
+      const stepMap = {
+        'Swap': 3,
+        'Send-Home': 5
+      };
+      return stepMap[cardType] || 3;
+    }
+
+    // ============================================================
+    // UPDATE PAWN DISPLAY
+    // ============================================================
+    function updatePawnDisplay() {
+      const pawnsBar = document.querySelector('.pawns-bar');
+      if (!pawnsBar) return;
+
+      // Reset all pawn positions
+      pawnsBar.innerHTML = '';
+
+      // Add pawns at their current positions
+      for (let p = 1; p <= 2; p++) {
+        const pawnKey = `player${p}`;
+        const pos = gameState.pawns[pawnKey].positions[0] || 0;
+
+        const pawn = document.createElement('div');
+        pawn.className = `pawn ${p === 1 ? 'pawn-1' : 'pawn-2'}`;
+        pawn.title = `Pawn ${p}`;
+        pawn.textContent = `P${p}-${pos || 'H'}`;
+
+        // Position pawn based on where it is on the board
+        // Home pawns show "H", on-board pawns show position
+        if (pos === 0) {
+          pawn.textContent = `P${p}-H`;
+        } else if (pos >= 1 && pos <= 80) {
+          pawn.textContent = `P${p}-${pos}`;
+        }
+
+        // Add click handler for manual gameplay
+        pawn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          // Could implement pawn-specific actions
+        });
+
+        pawnsBar.appendChild(pawn);
+      }
+    }
+
+    // ============================================================
+    // UPDATE GAME INFO UI
+    // ============================================================
+    function updateGameInfo() {
+      // Turn indicator
+      const turnPlayer = document.querySelector('.turn-player');
+      if (turnPlayer) {
+        turnPlayer.textContent = `Player ${gameState.currentPlayer + 1}`;
+      }
+
+      // Status bar
+      updateStatusMessage();
+
+      // Pawn display
+      updatePawnDisplay();
+
+      // Draw button state
+      const drawBtn = document.getElementById('drawCardBtn');
+      if (drawBtn) {
+        drawBtn.disabled = gameState.gameOver;
+      }
+    }
+
+    // ============================================================
+    // ADD STATUS MESSAGE
+    // ============================================================
+    function addStatusMessage(msg) {
+      const statusBar = document.getElementById('statusBar');
+      if (statusBar) {
+        statusBar.textContent = msg;
+      }
+    }
+
+    // ============================================================
+    // UPDATE STATUS MESSAGE (with fade/timeout)
+    // ============================================================
+    function updateStatusMessage() {
+      // Could implement message stacking here
+    }
+
+    // ============================================================
+    // UPDATE TURN
+    // ============================================================
+    function updateTurn() {
+      // Switch player
+      gameState.currentPlayer = gameState.currentPlayer === 0 ? 1 : 0;
+
+      // Check if game over
+      if (gameState.gameOver) return;
+
+      // Update UI
+      updateGameInfo();
+
+      // Auto-draw for next player if in Bot mode
+      // (In real implementation, would check mode selection)
+      if (document.querySelector('.mode-btn.active')?.dataset.mode === 'bot') {
+        setTimeout(() => {
+          const card = drawCard();
+          if (card) {
+            const steps = typeof card === 'number' ? card : getCardSteps(card);
+            movePawn(gameState.currentPlayer + 1, steps);
+            updatePawnDisplay();
+            updateGameInfo();
+          }
+        }, 800);
+      }
+    }
+
+    // ============================================================
+    // EVENT LISTENERS
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      initBoard();
+      initDeck();
+      updateGameInfo();
+
+      // Draw card button
+      const drawBtn = document.getElementById('drawCardBtn');
+      if (drawBtn) {
+        drawBtn.addEventListener('click', () => {
+          const card = drawCard();
+          if (card === null) return;
+
+          const steps = typeof card === 'number' ? card : getCardSteps(card);
+          const pawnKey = `player${gameState.currentPlayer + 1}`;
+          const currentPos = gameState.pawns[pawnKey].positions[0] || 0;
+
+          // Move pawn
+          const newPos = movePawn(gameState.currentPlayer + 1, steps);
+
+          // Check tile effects
+          const tile = document.querySelector(`[data-index="${newPos}"]`);
+          if (tile) {
+            tile.classList.add('occupied');
+
+            // Check opponent pawn
+            const opponent = gameState.currentPlayer === 0 ? 2 : 1;
+            const opponentPawnKey = `player${opponent}`;
+            if (gameState.pawns[opponentPawnKey].positions[0] === newPos && newPos !== 0) {
+              gameState.pawns[opponentPawnKey].positions[0] = 0;
+              updatePawnDisplay();
+              addStatusMessage(`Player ${gameState.currentPlayer + 1} sent Player ${opponent}'s pawn home!`);
+            }
+
+            // Check Boost tile
+            if (gameState.boostTiles.includes(newPos)) {
+              addStatusMessage(`Boost tile! Player ${gameState.currentPlayer + 1} moves farther!`);
+              let bonusPos = newPos + 2;
+              if (bonusPos > gameState.goalTile) {
+                bonusPos = gameState.goalTile - (bonusPos - gameState.goalTile);
+              }
+              gameState.pawns[pawnKey].positions[0] = bonusPos;
+              updatePawnDisplay();
+
+              // Check if bonus landing sends opponent home
+              const opponent = gameState.currentPlayer === 0 ? 2 : 1;
+              const opponentPawnKey = `player${opponent}`;
+              if (gameState.pawns[opponentPawnKey].positions[0] === bonusPos && bonusPos !== 0) {
+                gameState.pawns[opponentPawnKey].positions[0] = 0;
+                updatePawnDisplay();
+                addStatusMessage(`Player ${gameState.currentPlayer + 1}'s boost knocked out Player ${opponent}'s pawn!`);
+              }
+            }
+          }
+
+          // Check goal
+          if (gameState.pawns[pawnKey].positions[0] === gameState.goalTile) {
+            gameState.gameOver = true;
+            addStatusMessage(`🎉 Player ${gameState.currentPlayer + 1} wins!`);
+            setTimeout(() => {
+              alert(`Player ${gameState.currentPlayer + 1} wins! Relic Dash: Card Arena complete!`);
+            }, 500);
+          }
+
+          updateTurn();
+        });
+      }
+
+      // End turn button
+      const endTurnBtn = document.getElementById('endTurnBtn');
+      if (endTurnBtn) {
+        endTurnBtn.addEventListener('click', () => {
+          updateTurn();
+        });
+      }
+
+      // Mode selectors
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      // Help button
+      const helpBtn = document.querySelector('.help-btn');
+      const modalOverlay = document.getElementById('modalOverlay');
+      if (helpBtn && modalOverlay) {
+        helpBtn.addEventListener('click', () => {
+          modalOverlay.classList.add('active');
+        });
+      }
+
+      // Close modal
+      function closeModal() {
+        modalOverlay.classList.remove('active');
+      }
+
+      document.querySelector('.close-modal').addEventListener('click', closeModal);
+
+      // Close on overlay click
+      modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) {
+          closeModal();
+        }
+      });
+    });
+
+    // Preserve scroll position when exiting back to hub
+    window.addEventListener('beforeunload', () => {
+      const scrollPos = {
+        x: window.scrollX,
+        y: window.scrollY
+      };
+      localStorage.setItem('lastScrollPos', JSON.stringify(scrollPos));
+    });
+
+    // Restore scroll position on page load
+    window.addEventListener('load', () => {
+      const savedScroll = JSON.parse(localStorage.getItem('lastScrollPos') || '{}');
+      if (savedScroll.x !== undefined) {
+        window.scrollTo(savedScroll.x, savedScroll.y);
+      }
+    });
+  </script>
+</body>
+</html>
