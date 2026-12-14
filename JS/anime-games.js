@@ -3560,9 +3560,11 @@
             '♥ '.repeat(lives) + '| Time: <span id="agCipherTime">' + fmtTime(Date.now() - started) +
             '</span> | Highscore: ' + best + '</div><div class="ag-cipher-board">' + puzzle.map(function (row, r) {
               return row.map(function (n, c) {
-                return '<button class="ag-cipher-cell' + ((r + c) % 2 ? ' alt' : '') +
-                  '" data-cipher="' + (r * 9 + c) + '"' + (n ? ' disabled' : '') + '>' +
-                  (n || notes[r * 9 + c] || '') + '</button>';
+                var idx = r * 9 + c;
+                var cls = 'ag-cipher-cell' + ((r + c) % 2 ? ' alt' : '') +
+                  (!n && notes[idx] ? ' notes' : '') + (selected === idx ? ' selected' : '');
+                return '<button class="' + cls + '" data-cipher="' + idx + '"' + (n ? ' disabled' : '') + '>' +
+                  (n || notes[idx] || '') + '</button>';
               }).join('');
             }).join('') + '</div><div class="ag-cipher-keypad">' +
             [1,2,3,4,5,6,7,8,9].map(function (n) {
@@ -3591,11 +3593,13 @@
                 puzzle[r][c] = value; notes[selected] = '';
                 if (puzzle.every(function (row) { return row.every(Boolean); })) {
                   best = Math.max(best, Math.max(1, 3000 - Math.floor((Date.now() - started) / 100)));
+                  clearInterval(cipherTimer);
                   finish(best, 3000);
                 } else drawCipher();
               } else {
                 lives--;
-                if (lives <= 0) finish(0, 3000); else drawCipher();
+                if (lives <= 0) { clearInterval(cipherTimer); finish(0, 3000); }
+                else drawCipher();
               }
             };
           });
@@ -3611,9 +3615,17 @@
           };
           var hint = api.stage.querySelector('[data-cipher-hint]');
           if (hint) hint.onclick = function () {
-            if (selected == null) selected = puzzle.findIndex(function (row) { return row.indexOf(0) !== -1; }) * 9;
+            if (selected == null || puzzle[Math.floor(selected / 9)][selected % 9]) {
+              selected = -1;
+              for (var i = 0; i < 81; i++) {
+                if (!puzzle[Math.floor(i / 9)][i % 9]) { selected = i; break; }
+              }
+              if (selected < 0) return;
+            }
             var r = Math.floor(selected / 9), c = selected % 9;
-            puzzle[r][c] = solution[r][c]; lives = Math.max(0, lives - 1);
+            puzzle[r][c] = solution[r][c]; notes[selected] = '';
+            lives = Math.max(0, lives - 1);
+            if (lives <= 0) { clearInterval(cipherTimer); finish(0, 3000); return; }
             drawCipher();
           };
         }

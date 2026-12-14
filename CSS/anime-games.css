@@ -4689,3 +4689,23 @@ html, body {
   .body-games .ag-wrap:not(.ag-wrap--game) .ag-head { grid-template-columns: minmax(0, 1fr) auto; }
   .body-games .ag-wrap:not(.ag-wrap--game) .ag-head-actions { grid-column: 2; justify-self: end; justify-content: flex-end; }
 }
+/* ═══ Sudoku layout fixes ═══ */
+.ag-cipher-board { box-sizing: border-box; margin: 0 auto; overflow: hidden; }
+.ag-cipher-keypad { box-sizing: border-box; margin: 0 auto; }
+.ag-cipher-key {
+  font-size: clamp(10px, 3vw, 13px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+.ag-cipher-cell { box-sizing: border-box; display: grid; place-items: center; overflow: hidden; }
+.ag-cipher-cell.notes { font-size: clamp(7px, 1.9vw, 10px); letter-spacing: -.5px; color: #9fe8ff; }
+@media (max-width: 640px) {
+  .ag-cipher-board { border-width: 1px; }
+  .ag-cipher-keypad { gap: 2px; }
+  .ag-cipher-key { min-height: 34px; padding: 1px; }
+}
+@media (max-width: 360px) {
+  .ag-cipher-key { font-size: 9px; min-height: 30px; }
+}
