@@ -3335,15 +3335,6 @@ html, body {
   gap: 0.5rem;
 }
 
-.header h1 {
-  font-family: 'Orbitron', sans-serif;
-  font-weight: 700;
-  font-size: 1.25rem;
-  letter-spacing: 0.15em;
-  color: var(--accent-gold);
-  white-space: nowrap;
-}
-
 .mode-selector {
   display: flex;
   gap: 0.3rem;
@@ -3694,10 +3685,6 @@ html, body {
     font-size: 0.45rem;
     min-width: 1.4rem;
     min-height: 1.4rem;
-  }
-
-  .header h1 {
-    font-size: 1rem;
   }
 
   .mode-btn {
@@ -4270,15 +4257,6 @@ html, body {
   z-index: 100;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-.header h1 {
-  font-family: 'Orbitron', sans-serif;
-  font-weight: 700;
-  font-size: 1.25rem;
-  letter-spacing: 0.15em;
-  color: var(--accent-gold);
-  white-space: nowrap;
 }
 
 .mode-selector {
