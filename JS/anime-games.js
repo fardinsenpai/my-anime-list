@@ -990,15 +990,23 @@
     var m = el('div', 'ag-gate');
     m.id = 'agPinOverlay';
     m.innerHTML =
-      '<div class="ag-gate-box">' +
-        '<div class="ag-gate-title">BOARD KEEPER · ADMIN</div>' +
-        '<p class="ag-gate-note">Type the admin PIN to unlock the remove buttons on the leaderboards.</p>' +
-        '<label class="ag-gate-label">Admin PIN</label>' +
-        '<input class="ag-gate-input" id="agPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="······">' +
+      '<div class="ag-gate-box ag-pin-box">' +
+        '<div class="ag-pin-brand">BOARD KEEPER · ADMIN</div>' +
+        '<p class="ag-pin-sub">Type the admin PIN to unlock the remove buttons on the leaderboards.</p>' +
+        '<label class="ag-pin-label" for="agPinInput">Admin PIN</label>' +
+        '<div class="ag-pin-cells">' +
+          '<input class="ag-pin-cell" type="password" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit 1">' +
+          '<input class="ag-pin-cell" type="password" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit 2">' +
+          '<input class="ag-pin-cell" type="password" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit 3">' +
+          '<input class="ag-pin-cell" type="password" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit 4">' +
+          '<input class="ag-pin-cell" type="password" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit 5">' +
+          '<input class="ag-pin-cell" type="password" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit 6">' +
+        '</div>' +
+        '<input class="ag-gate-input" id="agPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="······" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none">' +
         '<div class="ag-pin-err" id="agPinErr"></div>' +
-        '<div class="ag-gate-actions">' +
-          '<button class="ag-btn ag-btn--go" id="agPinOk">Unlock</button>' +
-          '<button class="ag-btn ag-btn--ghost" id="agPinCancel">Cancel</button>' +
+        '<div class="ag-pin-actions">' +
+          '<button class="ag-pin-unlock" id="agPinOk">Unlock</button>' +
+          '<button class="ag-pin-cancel" id="agPinCancel">Cancel</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(m);
@@ -1006,28 +1014,49 @@
     var err = m.querySelector('#agPinErr');
     var ok = m.querySelector('#agPinOk');
     var cancel = m.querySelector('#agPinCancel');
+    var cells = Array.prototype.slice.call(m.querySelectorAll('.ag-pin-cell'));
     function close() { if (m.parentNode) m.remove(); }
+    function collect() { return cells.map(function (c) { return c.value || ''; }).join(''); }
+    function sync(cellsCount) {
+      var v = collect();
+      input.value = v;
+      cells.forEach(function (c, i) {
+        c.classList.toggle('ag-pin-cell--filled', i < v.length);
+        if (i === cellsCount && cellsCount < 6) c.classList.add('ag-pin-cell--active');
+        else c.classList.remove('ag-pin-cell--active');
+      });
+      return v;
+    }
     function submit() {
-      var v = String(input.value || '').replace(/\D/g, '');
+      var v = collect();
       if (v === AG_ADMIN_PIN) {
         close();
         try { onOk(); } catch (e) { if (window.console) console.error('board keeper:', e); }
         return;
       }
       err.textContent = v ? 'WRONG PIN - TRY AGAIN' : 'ENTER THE 6-DIGIT PIN';
-      input.value = '';
-      input.focus();
+      cells.forEach(function (c) { c.value = ''; c.classList.remove('ag-pin-cell--filled'); });
+      sync(0);
+      if (cells[0]) cells[0].focus();
     }
     ok.onclick = submit;
     cancel.onclick = close;
+    cells.forEach(function (cell, idx) {
+      cell.addEventListener('input', function () {
+        cell.value = cell.value.replace(/\D/g, '').slice(-1);
+        if (cell.value && idx < 5) cells[idx + 1].focus();
+        sync(idx + 1);
+        if (collect().length === 6) setTimeout(submit, 80);
+      });
+      cell.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); submit(); }
+        if (e.key === 'Backspace' && !cell.value && idx > 0) { cells[idx - 1].focus(); }
+      });
+      cell.addEventListener('focus', function () { sync(idx); });
+    });
     input.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
-    input.oninput = function () {
-      err.textContent = '';
-      input.value = input.value.replace(/\D/g, '').slice(0, 6);
-      if (input.value.length === 6) submit();
-    };
     m.addEventListener('click', function (e) { if (e.target === m) close(); });
-    setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
+    setTimeout(function () { try { if (cells[0]) cells[0].focus(); } catch (e) {} }, 60);
   }
 
   function setAgAdmin(on) {

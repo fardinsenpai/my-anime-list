@@ -479,6 +479,75 @@
 .ag-gate-input:focus { border-color: #00f2fe; box-shadow: 0 0 0 3px rgba(0, 242, 254, .12); }
 .ag-gate-actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
 
+/* ═══ Premium PIN modal — board keeper ═══ */
+.ag-pin-box {
+  width: min(460px, 92vw);
+  padding: 26px 28px 24px;
+  border-radius: 22px;
+  border: 1px solid rgba(0, 242, 254, .28);
+  background: linear-gradient(180deg, #151832, #0a0d1f);
+  box-shadow: 0 24px 60px -20px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.08);
+  text-align: center;
+}
+.ag-pin-brand {
+  font-family: 'Orbitron','Exo 2',sans-serif;
+  font-size: 17px; font-weight: 800; letter-spacing: 3px;
+  color: #00f2fe;
+  text-shadow: 0 0 14px rgba(0,242,254,.45);
+  margin-bottom: 8px;
+}
+.ag-pin-sub { font-size: 13px; line-height: 1.6; color: rgba(255,255,255,.55); margin: 0 0 18px; }
+.ag-pin-label {
+  display: block; text-align: left;
+  font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: rgba(255,255,255,.4); margin-bottom: 10px;
+}
+.ag-pin-cells { display: flex; gap: 10px; justify-content: center; margin: 4px 0 6px; }
+.ag-pin-cell {
+  width: 56px; height: 64px;
+  text-align: center; font-size: 22px; font-weight: 700;
+  color: #fff; background: rgba(0,242,254,.06);
+  border: 1px solid rgba(0,242,254,.22); border-radius: 14px;
+  outline: none; caret-color: #00f2fe;
+  transition: border-color .18s, box-shadow .18s, background .18s, transform .12s;
+}
+.ag-pin-cell:focus, .ag-pin-cell--active {
+  border-color: #00f2fe;
+  background: rgba(0,242,254,.10);
+  box-shadow: 0 0 0 3px rgba(0,242,254,.18), 0 0 18px rgba(0,242,254,.25);
+}
+.ag-pin-cell--filled { border-color: rgba(0,242,254,.55); background: rgba(0,242,254,.12); }
+.ag-pin-cell:active { transform: scale(.97); }
+.ag-pin-err { min-height: 18px; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; color: #ff6b9d; }
+.ag-pin-actions { display: flex; gap: 12px; justify-content: space-between; margin-top: 14px; }
+.ag-pin-unlock {
+  flex: 0 0 auto;
+  padding: 12px 28px; border-radius: 14px; border: none; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+  color: #04121a;
+  background: linear-gradient(135deg, #00f2fe, #0a8cff);
+  box-shadow: 0 12px 30px -14px rgba(0,242,254,.9), inset 0 1px 0 rgba(255,255,255,.35);
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+.ag-pin-unlock:hover { transform: translateY(-1px); filter: brightness(1.08); }
+.ag-pin-unlock:active { transform: scale(.98); }
+.ag-pin-cancel {
+  padding: 11px 22px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+  color: #ffb3cc; background: rgba(255,45,120,.06);
+  border: 1px solid rgba(255,45,120,.45);
+  box-shadow: 0 0 0 3px rgba(255,45,120,.08), inset 0 1px 0 rgba(255,255,255,.06);
+  transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.ag-pin-cancel:hover { background: rgba(255,45,120,.14); transform: translateY(-1px); }
+.ag-pin-cancel:active { transform: scale(.97); }
+@media (max-width: 640px) {
+  .ag-pin-box { padding: 22px 18px 20px; border-radius: 20px; }
+  .ag-pin-cell { width: 44px; height: 56px; font-size: 19px; border-radius: 12px; }
+  .ag-pin-actions { flex-direction: column; }
+  .ag-pin-unlock, .ag-pin-cancel { width: 100%; }
+}
+
 @media (max-width: 640px) {
   .ag-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
   .ag-game-desc { display: none; }
