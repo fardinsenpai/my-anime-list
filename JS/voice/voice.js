@@ -103,12 +103,41 @@
   function say(txt) {
     try {
       if (!('speechSynthesis' in window)) return;
+      loadVoices();
       var u = new SpeechSynthesisUtterance(txt);
       u.lang = 'en-US';
-      u.rate = 1.05;
+      u.rate = 1.08;
+      u.pitch = 1.3;
+      u.volume = 1;
+      var v = pickCuteVoice();
+      if (v) u.voice = v;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     } catch (e) {}
+  }
+
+  /* ── Cute spoken voice (female, slightly higher pitch) ─────── */
+  var _voices = [];
+  function loadVoices() {
+    try { _voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+  }
+  if ('speechSynthesis' in window) {
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+  function pickCuteVoice() {
+    var prefs = ['female','woman','girl','samantha','karen','ava','emma','olivia','sophia','isabella','mia','zira','hazel','heather','salli','joanna','ivy','kimberly'];
+    var match = function (v) { return ((v.name || '') + ' ' + (v.lang || '')).toLowerCase(); };
+    for (var p = 0; p < prefs.length; p++) {
+      for (var i = 0; i < _voices.length; i++) {
+        var m = match(_voices[i]);
+        if (m.indexOf(prefs[p]) !== -1 && (/^en-/).test(_voices[i].lang || '')) return _voices[i];
+      }
+    }
+    for (var i = 0; i < _voices.length; i++) {
+      if ((/^en-/).test(_voices[i].lang || '')) return _voices[i];
+    }
+    return null;
   }
 
   /* ── Recognition lifecycle ─────────────────────────────────── */
@@ -118,24 +147,33 @@
     r.lang = lang;
     r.continuous = false;
     r.interimResults = true;
-    r.maxAlternatives = 1;
+    r.maxAlternatives = 5;
 
     r.onstart = function () {
       running = true;
       if (listening) setIsland('listening', 'Listening… speak now');
     };
     r.onresult = function (ev) {
-      var finalText = '', interimText = '';
+      var candidates = [];
+      var interimText = '';
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
         var res = ev.results[i];
-        if (res.isFinal) finalText += res[0].transcript;
-        else interimText += res[0].transcript;
+        if (res.isFinal) {
+          for (var a = 0; a < res.length; a++) {
+            var alt = res[a];
+            var t = alt && alt.transcript ? String(alt.transcript).trim() : '';
+            if (t) candidates.push({ text: t, confidence: typeof alt.confidence === 'number' ? alt.confidence : 0 });
+          }
+        } else {
+          interimText += res[0].transcript;
+        }
       }
       if (interimText.trim()) {
         heardEl.textContent = '“' + interimText.trim() + '”';
         setIsland('listening', interimText.trim().slice(0, 60));
       }
-      if (finalText.trim()) {
+      if (candidates.length) {
+        var finalText = pickBestCommandText(candidates);
         heardEl.textContent = '“' + finalText.trim() + '”';
         setIsland('working', 'Processing command…');
         executeCommand(finalText);
@@ -235,9 +273,6 @@
     return (s || '').toLowerCase()
       .replace(/[!?,;:'\"“”‘’()[\\]{}]/g, ' ')
       .replace(/\s+/g, ' ').trim();
-  }
-  function hasFuzzy(s, words) {
-    return words.some(function (w) { return s.indexOf(w) !== -1; });
   }
   function call(fn) { if (typeof fn === 'function') fn(); }
   function clickEl(sel) {
@@ -371,6 +406,66 @@
       }
       return true;
     });
+  }
+
+  /* ── Command vocabulary for best-transcript picking ────────── */
+  var commandVocabulary = [
+    ['tier list','tierlist','tier maker'],
+    ['wish list','wishlist'],
+    ['stickman','stickmen'],
+    ['go to card','card number','jump to card'],
+    ['game','games','games hub'],
+    ['tournament','bracket'],
+    ['home'],
+    ['waifu','waifus'],
+    ['random pick','random'],
+    ['top five','top 5'],
+    ['anime of the year','award','awards'],
+    ['hot take','hot takes'],
+    ['search','find','look for'],
+    ['genre','filter'],
+    ['light theme','light mode','dark theme','dark mode'],
+    ['ai chat','analysis','analytics','stats'],
+    ['anime quest','quest','trivia','tour guide'],
+    ['suggestion','feedback','top secrets','secrets','owner','about','profile'],
+    ['duel','vs','versus','battle'],
+    ['menu','sidebar','side menu'],
+    ['login','sign in','logout','sign out','account'],
+    ['install','pwa','app'],
+    ['reload','refresh','restart'],
+    ['close'],
+    ['voice off','voice on','voice control'],
+    ['swing'],
+    ['leaderboard'],
+    ['add custom','new tier','export png','download png']
+  ];
+  function pickBestCommandText(candidates) {
+    if (!candidates || !candidates.length) return '';
+    var best = null, bestScore = -1;
+    candidates.forEach(function (c) {
+      var t = norm(c.text);
+      var score = 0;
+      commandVocabulary.forEach(function (entry) {
+        entry.forEach(function (ph) {
+          var pn = norm(ph);
+          if (t.indexOf(pn) !== -1) score += 10;
+          else {
+            var toks = pn.split(' ');
+            var hit = toks.every(function (tok) { return fuzzyWordIn(t, tok); });
+            if (hit) score += 5;
+          }
+        });
+      });
+      score += (c.confidence || 0) * 3;
+      if (score > bestScore) { bestScore = score; best = c.text; }
+    });
+    if (bestScore <= 0) {
+      var confBest = candidates.reduce(function (b, c) {
+        return (c.confidence || 0) > (b.confidence || 0) ? c : b;
+      }, candidates[0]);
+      return confBest ? confBest.text : candidates[0].text;
+    }
+    return best;
   }
 
   /* ── Command execution ─────────────────────────────────────── */
