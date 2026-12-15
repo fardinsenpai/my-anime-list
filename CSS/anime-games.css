@@ -4649,35 +4649,25 @@
 @media (max-width: 360px) {
   .ag-cipher-key { font-size: 9px; min-height: 30px; }
 }
-/* ═══ Red stickman: right-hand head scratch + cool neon base ═══ */
-.ag-stick--skip .ag-stick-scratch {
-  transform-box: fill-box;
-  transform-origin: 0% 100%;
-  animation: agScratchArm 5s ease-in-out infinite;
-}
+/* ═══ Red stickman: right hand scratches the head (both hands stay visible) ═══ */
 .ag-stick--skip .ag-stick-arm-right {
   transform-box: fill-box;
   transform-origin: 0% 0%;
-  animation: agRightFold 5s ease-in-out infinite;
+  animation: agRightScratch 5s ease-in-out infinite;
 }
-@keyframes agScratchArm {
-  0%, 70%, 100% { opacity: 0; transform: rotate(0deg); }
-  74% { opacity: 1; transform: rotate(-14deg); }
-  79% { opacity: 1; transform: rotate(9deg); }
-  84% { opacity: 1; transform: rotate(-12deg); }
-  89% { opacity: 1; transform: rotate(6deg); }
-  93% { opacity: 0; transform: rotate(0deg); }
-}
-@keyframes agRightFold {
-  0%, 70%, 100% { opacity: 1; }
-  74%, 93% { opacity: 0; }
+@keyframes agRightScratch {
+  0%, 68%, 100% { transform: rotate(0deg); }
+  72% { transform: rotate(-105deg); }
+  77% { transform: rotate(-122deg); }
+  82% { transform: rotate(-110deg); }
+  87% { transform: rotate(-124deg); }
+  92% { transform: rotate(-112deg); }
+  96% { transform: rotate(0deg); }
 }
 .ag-ground-glow { filter: drop-shadow(0 0 6px currentColor); }
 .ag-ground-chevron { stroke-opacity: .8; }
 @media (prefers-reduced-motion: reduce) {
-  .ag-stick--skip .ag-stick-scratch,
   .ag-stick--skip .ag-stick-arm-right { animation: none !important; }
-  .ag-stick--skip .ag-stick-scratch { opacity: 0 !important; }
 }
 
 /* ═══ Game UI premium polish — neutral depth, existing colors untouched ═══ */

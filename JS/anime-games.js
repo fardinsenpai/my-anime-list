@@ -1768,12 +1768,11 @@
                   '<path class="ag-ground-ticks" d="M-24 14 L-24 18 M-12 14 L-12 18 M0 14 L0 18 M12 14 L12 18 M24 14 L24 18" fill="none" stroke="' + col + '" stroke-width="1" stroke-opacity=".5" stroke-linecap="round"/>';
       }
     } else if (!head) {
-      /* split arms so the right hand can scratch the head */
+      /* two visible arms; the right one swings up to scratch the head */
       body =
         '<path class="ag-stick-torso" d="M0 -29 L0 -8" stroke="' + col + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
         '<path class="ag-stick-arm-left" d="M0 -22 L-12 -16" stroke="' + col + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
         '<path class="ag-stick-arm-right" d="M0 -22 L12 -16" stroke="' + col + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
-        '<path class="ag-stick-scratch" d="M0 -22 Q8 -28 5 -37" fill="none" stroke="' + col + '" stroke-width="2.4" stroke-linecap="round" opacity="0"/>' +
         '<path class="ag-stick-legs" d="M0 -8 L-8 12 M0 -8 L8 12" stroke="' + col + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
       /* stylish neon tech-base instead of a plain line */
       if (mode === 'skip') {
