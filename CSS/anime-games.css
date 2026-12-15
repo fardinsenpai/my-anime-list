@@ -137,7 +137,23 @@
   border: 1px solid rgba(0, 242, 254, .3);
 }
 .ag-game-desc { font-size: 11.5px; line-height: 1.55; color: rgba(255, 255, 255, .55); min-height: 54px; }
-.ag-game-go { margin-top: 4px; font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #ffd700; }
+.ag-game-go {
+  margin-top: 10px;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-size: 11px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 215, 0, .15), rgba(255, 105, 180, .15));
+  border: 1px solid rgba(255, 215, 0, .4);
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.ag-game-go:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, rgba(255, 215, 0, .25), rgba(255, 105, 180, .25));
+  box-shadow: 0 6px 16px -6px rgba(255, 215, 0, .4);
+  border-color: #ffd700;
+}
 
 /* ── start screen ── */
 .ag-start { text-align: center; padding: 26px 10px 10px; }
