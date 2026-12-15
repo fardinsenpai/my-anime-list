@@ -23,8 +23,7 @@
   var OUTFITS = [
     { name: 'Cap',         hat: 'cap',  shades: false },
     { name: 'Cap + Shades', hat: 'cap',  shades: true  },
-    { name: 'Shades',      hat: 'none', shades: true  },
-    { name: 'Plain',       hat: 'none', shades: false }
+    { name: 'Shades',      hat: 'none', shades: true  }
   ];
   var BUBBLES = {
     happy: ['hi!', 'yay!', ':D', 'nice!', 'hello there!', 'howdy!', 'awesome!', 'yippie!'],
