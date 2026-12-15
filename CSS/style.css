@@ -8875,7 +8875,7 @@ body.duel-mode-active #nowStrip { display: none !important; }
   0%, 100% { transform: rotate(0deg); }
   50% { transform: rotate(1.6deg) translateY(-2px); }
 }
-.lg-card > *:not(.lg-branch) { position: relative; z-index: 1; }
+.lg-card > *:not(.lg-branch):not(.lg-x) { position: relative; z-index: 1; }
 
 /* anime search: close button */
 .as-close {
