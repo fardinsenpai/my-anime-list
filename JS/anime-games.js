@@ -38,6 +38,25 @@
   var roomGameAction = null;
   var miniGameTimeouts = [], miniGameIntervals = [];
   var agHubScrollY = 0;
+  var stickResumeTimer = null;
+  var GREEN_STICK_COLORS = ['#22ff88', '#00e5ff', '#ffd700', '#8a5cff', '#ff9f43', '#4da6ff'];
+  var greenStickColor = GREEN_STICK_COLORS[0];
+
+  /* Force an instant scroll even when a stylesheet sets scroll-behavior:smooth */
+  function jumpScroll(y) {
+    var root = document.documentElement;
+    var old = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    try { window.scrollTo(0, y); } catch (e) {}
+    root.style.scrollBehavior = old;
+  }
+  function resumeStickmenSoon() {
+    if (stickResumeTimer) clearTimeout(stickResumeTimer);
+    stickResumeTimer = setTimeout(function () {
+      stickResumeTimer = null;
+      try { if (window.Stickmen && window.Stickmen.resume) window.Stickmen.resume(); } catch (e) {}
+    }, 3000);
+  }
 
   function scheduleMiniTimeout(callback, delay) {
     var timer = setTimeout(function () {
@@ -1260,12 +1279,12 @@
     if (page) page.style.display = 'block';
     try { history.pushState(null, '', 'anime-games'); } catch (e) {}
     renderHub();
-    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
+    jumpScroll(0);
   }
 
   function closeGames() {
     agGameKey = '';
-    try { if (window.Stickmen && window.Stickmen.resume) window.Stickmen.resume(); } catch (e) {}
+    resumeStickmenSoon();
     /* opening the games hides the home content (the grid, the search, the
        counters). closing them has to put all of that back - goHome does
        exactly that, and it is the same road the sidebar's Home takes. */
@@ -1276,7 +1295,7 @@
     if (page) page.style.display = 'none';
     try { history.pushState(null, '', 'home'); } catch (e) {}
   }
-  function renderHub() {
+  function renderHub(keepScroll) {
     document.body.classList.remove('ag-playing');
     var gamesLink = document.getElementById('gamesHubLink');
     if (gamesLink) gamesLink.setAttribute('data-game-count', String(GAMES.length));
@@ -1286,10 +1305,9 @@
     if (page) page.style.display = 'block';
     var host = gamesHost();
     if (!host) return;
-    agHubScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-    /* back on the game list the wandering crowd comes back - only the game
-       screen itself parks them, because that is where the two live ones are */
-    try { if (window.Stickmen && window.Stickmen.resume) window.Stickmen.resume(); } catch (e) {}
+    if (!keepScroll) agHubScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    /* stickmen return to the main page after a calm 3s delay, never instantly */
+    resumeStickmenSoon();
     stopTimer();
     host.innerHTML = '';
     var wrap = el('div', 'ag-wrap');
@@ -1481,7 +1499,10 @@
     }, 700);
     wrap.querySelector('#agAgain').onclick = restartMatch;
     wrap.querySelector('#agBackHub').onclick = function () {
-      match = null; player = primaryPlayer || player; renderHub();
+      var returnScroll = agHubScrollY;
+      match = null; player = primaryPlayer || player;
+      renderHub(true);
+      jumpScroll(returnScroll);
     };
   }
 
@@ -1691,21 +1712,29 @@
     launchRoomSeriesGame();
   }
 
+  function ensureLocalPlayer(cb) {
+    var saved = readPlayer();
+    if (saved) { player = saved; cb(); return; }
+    player = { id: 'u-local', uid: '', name: profileName() || 'Player', avatar: profileAvatar() || '' };
+    writePlayer(player);
+    cb();
+  }
+
   function startGame(key) {
     var g = GAME_BY_KEY[key];
     if (!g) return;
-    askPlayerName(function () {
-      if (key === 'quest') {
-        var b = document.getElementById('animeQuestBtn');
-        if (b) b.click();
-        return;
-      }
-      if (key === 'tournament') {
+    if (key === 'quest' || key === 'tournament') {
+      askPlayerName(function () {
+        if (key === 'quest') {
+          var b = document.getElementById('animeQuestBtn');
+          if (b) b.click();
+          return;
+        }
         if (typeof window.openTournament === 'function') window.openTournament();
-        return;
-      }
-      openGameScreen(key);
-    });
+      });
+      return;
+    }
+    ensureLocalPlayer(function () { openGameScreen(key); });
   }
 
   /* A permanent stickman drawn as SVG so it can sit inside the layout at any
@@ -1714,7 +1743,7 @@
        mode 'sit'  -> the green one perched on a ledge above the score
        mode 'head' -> just the head, for the verdict on the result screen */
   function stickSvg(tone, extraCls, mode) {
-    var col = tone === 'red' ? '#ef4444' : tone === 'green' ? '#22ff88' : '#4dd4ac';
+    var col = tone === 'red' ? '#ef4444' : tone === 'green' ? greenStickColor : '#4dd4ac';
     var mouth = tone === 'red'
       ? 'M -4 -33 Q 0 -27 4 -33'      /* red one grins wide - it wants you to skip */
       : 'M -4 -35 Q 0 -29 4 -35';
@@ -1739,15 +1768,20 @@
                   '<path class="ag-ground-ticks" d="M-24 14 L-24 18 M-12 14 L-12 18 M0 14 L0 18 M12 14 L12 18 M24 14 L24 18" fill="none" stroke="' + col + '" stroke-width="1" stroke-opacity=".5" stroke-linecap="round"/>';
       }
     } else if (!head) {
+      /* split arms so the right hand can scratch the head */
       body =
         '<path class="ag-stick-torso" d="M0 -29 L0 -8" stroke="' + col + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
-        '<path class="ag-stick-arms" d="M0 -22 L-12 -16 M0 -22 L12 -16" stroke="' + col + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+        '<path class="ag-stick-arm-left" d="M0 -22 L-12 -16" stroke="' + col + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+        '<path class="ag-stick-arm-right" d="M0 -22 L12 -16" stroke="' + col + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+        '<path class="ag-stick-scratch" d="M0 -22 Q8 -28 5 -37" fill="none" stroke="' + col + '" stroke-width="2.4" stroke-linecap="round" opacity="0"/>' +
         '<path class="ag-stick-legs" d="M0 -8 L-8 12 M0 -8 L8 12" stroke="' + col + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
-      /* a solid digital ground line so the standing stickman doesn't float */
+      /* stylish neon tech-base instead of a plain line */
       if (mode === 'skip') {
         ledge =
-          '<path class="ag-ground" d="M-24 14 L24 14" fill="none" stroke="' + col + '" stroke-width="2" stroke-opacity=".9" stroke-linecap="round"/>' +
-          '<path class="ag-ground-ticks" d="M-24 14 L-24 18 M-12 14 L-12 18 M0 14 L0 18 M12 14 L12 18 M24 14 L24 18" fill="none" stroke="' + col + '" stroke-width="1" stroke-opacity=".5" stroke-linecap="round"/>';
+          '<path class="ag-ground-glow" d="M-28 15 Q0 23 28 15" fill="none" stroke="' + col + '" stroke-width="7" stroke-opacity=".14" stroke-linecap="round"/>' +
+          '<path class="ag-ground" d="M-26 14 L26 14" fill="none" stroke="' + col + '" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<path class="ag-ground-ticks" d="M-24 14 L-24 18 M-12 14 L-12 18 M0 14 L0 18 M12 14 L12 18 M24 14 L24 18" fill="none" stroke="' + col + '" stroke-width="1" stroke-opacity=".55" stroke-linecap="round"/>' +
+          '<path class="ag-ground-chevron" d="M-31 14 l4 -4 M31 14 l-4 -4" fill="none" stroke="' + col + '" stroke-width="2" stroke-linecap="round"/>';
       }
     }
     return '<svg class="ag-stick ' + (extraCls || '') + '" viewBox="' + vb + '" role="img" aria-hidden="true" focusable="false">' +
@@ -1769,10 +1803,11 @@
     var host = gamesHost();
     if (!host) return;
     agGameKey = key;
+    greenStickColor = pick(GREEN_STICK_COLORS);
     document.body.classList.add('ag-playing');
     try { history.pushState({game:key}, '', '/my-anime-list/games/' + encodeURIComponent(key)); } catch (e) {}
-    /* scroll to top so game starts at the top */
-    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
+    /* scroll to top so game starts at the top - instant, no inherited offset */
+    jumpScroll(0);
     /* the two permanent stickmen below replace the wandering crowd here */
     try { if (window.Stickmen && window.Stickmen.suppress) window.Stickmen.suppress(); } catch (e) {}
     /* fresh colours for the two permanent stickmen on every new game */
@@ -1835,8 +1870,8 @@
       roomSeries = null;
       if (match) { match = null; player = primaryPlayer || player; }
       var returnScroll = agHubScrollY;
-      renderHub();
-      try { window.scrollTo({ top: returnScroll, behavior: 'auto' }); } catch (e) { window.scrollTo(0, returnScroll); }
+      renderHub(true);
+      jumpScroll(returnScroll);
     };
     paintTurn(wrap);
     var stage = wrap.querySelector('#agStage');
@@ -2063,30 +2098,40 @@
         '</div>' +
         howToBlock(key) +
       '</div>';
+    function playAction(fn) {
+      jumpScroll(0);
+      askPlayerName(function () { fn(); });
+    }
     var b = api.stage.querySelector('#' + btnId);
     if (b) b.onclick = function () {
-      var keepMatch = preserveMatchOnStart;
-      preserveMatchOnStart = false;
-      if (match && !keepMatch) { match = null; player = primaryPlayer || player; }
-      onStart();
+      playAction(function () {
+        var keepMatch = preserveMatchOnStart;
+        preserveMatchOnStart = false;
+        if (match && !keepMatch) { match = null; player = primaryPlayer || player; }
+        onStart();
+      });
     };
     var f = api.stage.querySelector('#agFriendsBtn');
     if (f) {
       f.onclick = function () {
-        if (!window.GameUid) return;
-        window.GameUid.friendsModal(function (p2, localP1) {
-          if (localP1) player = localP1;
-          beginMatch(key, p2);
+        playAction(function () {
+          if (!window.GameUid) return;
+          window.GameUid.friendsModal(function (p2, localP1) {
+            if (localP1) player = localP1;
+            beginMatch(key, p2);
+          });
         });
       };
     }
     var online = api.stage.querySelector('#agOnlineBtn');
     if (online) online.onclick = function () {
-      if (window.GameRooms) window.GameRooms.open();
+      playAction(function () { if (window.GameRooms) window.GameRooms.open(); });
     };
     var lan = api.stage.querySelector('#agLanBtn');
     if (lan) lan.onclick = function () {
-      if (window.GameRooms && typeof window.GameRooms.lan === 'function') window.GameRooms.lan();
+      playAction(function () {
+        if (window.GameRooms && typeof window.GameRooms.lan === 'function') window.GameRooms.lan();
+      });
     };
   }
   /* the answer box: no auto focus, tap or click to open the keyboard, empty
@@ -3106,7 +3151,11 @@
         if (s) s.click();
       });
     };
-    wrap.querySelector('#agBackHub').onclick = function () { renderHub(); };
+    wrap.querySelector('#agBackHub').onclick = function () {
+      var returnScroll = agHubScrollY;
+      renderHub(true);
+      jumpScroll(returnScroll);
+    };
   }
 
   function rankOf(score, max) {
@@ -4462,7 +4511,7 @@
     boardHtml: boardHtml, readPlayer: readPlayer, buildDb: buildDb,
     openProfileSettings: openProfileSettings,
     _openGameScreen: function (key) {
-      askPlayerName(function () { openGameScreen(key); });
+      ensureLocalPlayer(function () { openGameScreen(key); });
     }, _startGame: startGame,
     _beginMatch: beginMatch, _finishGame: finishGame,
     ensurePlayer: function (done) {

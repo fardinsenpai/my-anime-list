@@ -3289,20 +3289,16 @@
   --border-subtle: #2a2a3a;
 }
 
-/* -- Reset & Base -- */
-* {
+/* -- Reset scoped to the mini-game widgets only (never the whole site) -- */
+.ag-playground, .ag-playground *,
+.board-container, .board-container *,
+.aura-wrap, .aura-wrap * {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
-html, body {
-  height: 100%;
-  background: var(--bg);
+.ag-playground, .board-container, .aura-wrap {
   color: var(--text);
-  overflow-x: hidden;
-  scroll-behavior: smooth;
-  font-family: 'Rajdhani', sans-serif, 'Arial';
+  font-family: 'Rajdhani', 'Arial', sans-serif;
 }
 
 /* -- Orbitron Import -- */
@@ -3318,21 +3314,6 @@ html, body {
   padding: 0.75rem;
   border-radius: 0.5rem;
   border: 1px solid var(--border-subtle);
-}
-
-/* -- Header -- */
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.875rem 1.25rem;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border-subtle);
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .mode-selector {
@@ -4213,20 +4194,16 @@ html, body {
   --border-subtle: #2a2a3a;
 }
 
-/* -- Reset & Base -- */
-* {
+/* -- Reset scoped to the mini-game widgets only (never the whole site) -- */
+.ag-playground, .ag-playground *,
+.board-container, .board-container *,
+.aura-wrap, .aura-wrap * {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
-html, body {
-  height: 100%;
-  background: var(--bg);
+.ag-playground, .board-container, .aura-wrap {
   color: var(--text);
-  overflow-x: hidden;
-  scroll-behavior: smooth;
-  font-family: 'Rajdhani', sans-serif, 'Arial';
+  font-family: 'Rajdhani', 'Arial', sans-serif;
 }
 
 /* -- Orbitron Import -- */
@@ -4242,21 +4219,6 @@ html, body {
   padding: 0.75rem;
   border-radius: 0.5rem;
   border: 1px solid var(--border-subtle);
-}
-
-/* -- Header -- */
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.875rem 1.25rem;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border-subtle);
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .mode-selector {
@@ -4686,4 +4648,34 @@ html, body {
 }
 @media (max-width: 360px) {
   .ag-cipher-key { font-size: 9px; min-height: 30px; }
+}
+/* ═══ Red stickman: right-hand head scratch + cool neon base ═══ */
+.ag-stick--skip .ag-stick-scratch {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: agScratchArm 5s ease-in-out infinite;
+}
+.ag-stick--skip .ag-stick-arm-right {
+  transform-box: fill-box;
+  transform-origin: 0% 0%;
+  animation: agRightFold 5s ease-in-out infinite;
+}
+@keyframes agScratchArm {
+  0%, 70%, 100% { opacity: 0; transform: rotate(0deg); }
+  74% { opacity: 1; transform: rotate(-14deg); }
+  79% { opacity: 1; transform: rotate(9deg); }
+  84% { opacity: 1; transform: rotate(-12deg); }
+  89% { opacity: 1; transform: rotate(6deg); }
+  93% { opacity: 0; transform: rotate(0deg); }
+}
+@keyframes agRightFold {
+  0%, 70%, 100% { opacity: 1; }
+  74%, 93% { opacity: 0; }
+}
+.ag-ground-glow { filter: drop-shadow(0 0 6px currentColor); }
+.ag-ground-chevron { stroke-opacity: .8; }
+@media (prefers-reduced-motion: reduce) {
+  .ag-stick--skip .ag-stick-scratch,
+  .ag-stick--skip .ag-stick-arm-right { animation: none !important; }
+  .ag-stick--skip .ag-stick-scratch { opacity: 0 !important; }
 }

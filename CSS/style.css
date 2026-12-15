@@ -9105,3 +9105,40 @@ body.ag-playing .site-footer { display: none !important; }
   transform: rotate(-6deg) scale(1.06);
   filter: drop-shadow(0 0 10px rgba(0,229,255,.85));
 }
+
+/* ═══ Sign-in modal: game-section theme (Sakura theme removed) ═══ */
+.lg-overlay {
+  background: rgba(5,5,12,.94) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  backdrop-filter: blur(8px) !important;
+  overflow-x: hidden !important;
+}
+.lg-overlay::before, .lg-overlay::after,
+.lg-branch, .lg-brand::before, .lg-card::before {
+  display: none !important;
+}
+.lg-card {
+  border: 1px solid rgba(0,242,254,.34) !important;
+  background:
+    radial-gradient(600px 280px at 15% -10%, rgba(0,242,254,.12), transparent 60%),
+    radial-gradient(600px 280px at 85% 110%, rgba(138,92,255,.14), transparent 60%),
+    linear-gradient(170deg, #12142a, #080810) !important;
+  box-shadow: 0 30px 80px -30px rgba(0,0,0,.95), 0 0 34px -14px rgba(0,242,254,.55) !important;
+  overflow: hidden !important;
+  font-family: 'Exo 2', sans-serif !important;
+}
+.lg-brand { color: #00f2fe !important; text-shadow: 0 0 14px rgba(0,242,254,.4) !important; }
+.lg-title { color: #fff !important; text-shadow: none !important; }
+.lg-sub, .lg-note { color: rgba(220,240,255,.66) !important; }
+.lg-tab { border-color: rgba(0,242,254,.22) !important; color: rgba(220,240,255,.7) !important; background: rgba(0,242,254,.05) !important; }
+.lg-tab.on { color: #04121a !important; background: linear-gradient(135deg, #00f2fe, #0a8cff) !important; border-color: transparent !important; }
+.lg-lab { color: #9fe8ff !important; }
+.lg-field input { border-color: rgba(0,242,254,.3) !important; background: rgba(0,242,254,.06) !important; color: #eaffff !important; }
+.lg-field input:focus { border-color: #00f2fe !important; box-shadow: 0 0 0 3px rgba(0,242,254,.12) !important; }
+.lg-field input::placeholder { color: rgba(180,220,240,.45) !important; }
+.lg-submit { background: linear-gradient(135deg, #00f2fe, #0a8cff) !important; color: #04121a !important; box-shadow: 0 12px 30px -14px rgba(0,242,254,.9) !important; }
+.lg-submit:hover { filter: brightness(1.12) !important; }
+.lg-google { border-color: rgba(138,92,255,.45) !important; background: rgba(138,92,255,.1) !important; color: #e9e0ff !important; }
+.lg-x { border-color: rgba(0,242,254,.28) !important; color: #9fe8ff !important; }
+.lg-msg.bad { border-color: rgba(255,45,120,.5) !important; color: #ffb3cc !important; }
+.lg-msg.good { border-color: rgba(34,255,136,.5) !important; color: #a8ffd0 !important; }
