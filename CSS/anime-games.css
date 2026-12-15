@@ -4679,3 +4679,52 @@
   .ag-stick--skip .ag-stick-arm-right { animation: none !important; }
   .ag-stick--skip .ag-stick-scratch { opacity: 0 !important; }
 }
+
+/* ═══ Game UI premium polish — neutral depth, existing colors untouched ═══ */
+:where(.ag-game, .ag-board, .ag-howto, .ag-gate-box, .ag-result, .ag-start,
+       .ag-playground, .ag-room-box, .ag-profile-box) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .055),
+    0 14px 34px -24px rgba(0, 0, 0, .95),
+    0 2px 8px -4px rgba(0, 0, 0, .7);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+:where(.ag-btn, .ag-diff-pill, .ag-room-opt, .ag-room-go, .ag-room-toggle,
+       .ag-mood-btn, .ag-aura-button, .ag-twin-item, .ag-rune-piece,
+       .ag-cipher-key, .ag-ten-cell, .ag-die, .ag-dice-combo,
+       .ag-barrier-block, .ag-quad-drop, .ag-rl-cell) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .06),
+    0 6px 16px -12px rgba(0, 0, 0, .85);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+:where(.ag-btn, .ag-diff-pill, .ag-room-opt, .ag-room-go, .ag-room-toggle,
+       .ag-cipher-key, .ag-die, .ag-dice-combo, .ag-quad-drop):active {
+  transform: translateY(0) scale(.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .04),
+    0 3px 10px -7px rgba(0, 0, 0, .9);
+}
+:where(.ag-game-title, .ag-start-title, .ag-head-title, .ag-section-title) {
+  font-weight: 800;
+  letter-spacing: .3px;
+  line-height: 1.25;
+}
+:where(.ag-game-tag, .ag-head-badge, .ag-board-rank, .ag-game-go) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 4px 10px -6px rgba(0, 0, 0, .8);
+}
+@media (max-width: 640px) {
+  :where(.ag-game, .ag-board, .ag-howto, .ag-gate-box, .ag-result,
+         .ag-start, .ag-playground, .ag-room-box, .ag-profile-box) {
+    padding-left: min(14px, 4vw);
+    padding-right: min(14px, 4vw);
+  }
+}

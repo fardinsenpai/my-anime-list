@@ -9142,3 +9142,72 @@ body.ag-playing .site-footer { display: none !important; }
 .lg-x { border-color: rgba(0,242,254,.28) !important; color: #9fe8ff !important; }
 .lg-msg.bad { border-color: rgba(255,45,120,.5) !important; color: #ffb3cc !important; }
 .lg-msg.good { border-color: rgba(34,255,136,.5) !important; color: #a8ffd0 !important; }
+
+/* ═══ Premium polish — neutral depth only, no color/background changes ═══ */
+:where(.card-front, .card-back, .ag-gate-box, .ag-howto, .ag-board,
+       .stats-bar-card, .wl-panel, .waifu-card, .owner-panel,
+       .suggestion-panel, .chat-sidebar, .lg-card) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .055),
+    0 14px 34px -24px rgba(0, 0, 0, .95),
+    0 2px 8px -4px rgba(0, 0, 0, .7);
+}
+
+:where(.pill, .ag-btn, .action-button, .lg-submit, .lg-google,
+       .admin-g-btn, .wl-tab, .perf-mode-btn, .tour-btn,
+       .ag-room-opt, .ag-room-go, .ag-diff-pill, .mood-btn) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 8px 20px -14px rgba(0, 0, 0, .9);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.pill, .ag-btn, .lg-submit, .lg-google, .admin-g-btn,
+         .wl-tab, .perf-mode-btn, .tour-btn, .ag-room-opt,
+         .ag-room-go, .ag-diff-pill, .mood-btn):hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .09),
+      0 12px 26px -16px rgba(0, 0, 0, .95),
+      0 3px 10px -5px rgba(0, 0, 0, .7);
+  }
+  .action-button:hover {
+    transform: translateY(-1px) rotate(var(--action-rotate, 0deg));
+  }
+}
+:where(.pill, .ag-btn, .lg-submit, .lg-google, .admin-g-btn,
+       .wl-tab, .perf-mode-btn, .tour-btn, .ag-room-opt,
+       .ag-room-go, .ag-diff-pill, .mood-btn):active {
+  transform: translateY(0) scale(.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .04),
+    0 4px 12px -8px rgba(0, 0, 0, .9);
+}
+.action-button:active {
+  transform: translateY(0) rotate(var(--action-rotate, 0deg)) scale(.97);
+}
+
+:where(.badge, .pill-count, .ag-game-tag, .ag-head-badge, .qc-badge) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 4px 10px -6px rgba(0, 0, 0, .8);
+}
+
+:where(.card-front .title, .ag-game-title, .ag-head-title, .heading-text, .lg-title) {
+  font-weight: 800;
+  letter-spacing: .3px;
+  line-height: 1.25;
+}
+:where(.ag-game-desc, .ag-head-sub, .lg-sub, .anime-quote) {
+  line-height: 1.5;
+}
+:where(.card-front, .card-back, .ag-game, .ag-howto, .ag-gate-box,
+       .stats-bar-card, .wl-panel, .waifu-card) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
