@@ -353,26 +353,66 @@
     return true;
   }
 
+  var gameAliases = {
+    'quest': 'quest', 'anime quest': 'quest', 'trivia': 'quest',
+    'tournament': 'tournament', 'bracket': 'tournament', 'anime tournament': 'tournament',
+    'guess the anime': 'card', 'guess anime': 'card', 'guess': 'card', 'clues': 'card',
+    'guess the character': 'character', 'character': 'character', 'shadow': 'character',
+    'emoji': 'emoji', 'emoji anime': 'emoji',
+    'true or false': 'truefalse', 'truefalse': 'truefalse', 'facts': 'truefalse',
+    'title scramble': 'scramble', 'scramble': 'scramble',
+    'initials': 'initials', 'initials challenge': 'initials',
+    'memory': 'memory', 'anime memory': 'memory',
+    'timeline': 'timeline', 'timeline rush': 'timeline',
+    'duel rush': 'fight', 'anime duel rush': 'fight', 'fight': 'fight', 'duel game': 'fight',
+    'strongest': 'power', 'strongest round': 'power', 'power': 'power', 'power fight': 'power',
+    'genre rush': 'genre', 'genre game': 'genre',
+    'arcade': 'arcade', 'action arcade': 'arcade',
+    'relic hunt': 'relic', 'relic': 'relic',
+    'chakra tug of war': 'tug', 'tug of war': 'tug', 'tug': 'tug',
+    'kunai': 'kunai', 'kunai reflex duel': 'kunai',
+    'tic tac toe': 'ttt', 'tic tac': 'ttt', 'tictac': 'ttt', 'ttt': 'ttt',
+    'emoji quote duel': 'quote', 'quote duel': 'quote', 'quote': 'quote',
+    'relic dash': 'relicdash', 'relicdash': 'relicdash',
+    'aura seal': 'auraseal', 'auraseal': 'auraseal',
+    'twin orb': 'twinorb', 'twinorb': 'twinorb',
+    'rune grid': 'runegrid', 'runegrid': 'runegrid', 'rune': 'runegrid',
+    'sudoku': 'ciphergrid', 'cipher grid': 'ciphergrid', 'ciphergrid': 'ciphergrid', 'anime sudoku': 'ciphergrid',
+    'tenfold': 'tenfold', 'fate dice': 'fatedice', 'fatedice': 'fatedice', 'dice': 'fatedice',
+    'stampede': 'stampede', 'triple seal': 'tripleseal', 'tripleseal': 'tripleseal',
+    'frame shift': 'frameshift', 'frameshift': 'frameshift', 'slide puzzle': 'frameshift',
+    'barrier clash': 'barrierclash', 'barrierclash': 'barrierclash',
+    'quad seal': 'quadseal', 'quadseal': 'quadseal',
+    'wordle': 'wordle', 'word game': 'wordle'
+  };
+  function gameKeyFromText(txt) {
+    var t = norm(txt);
+    if (!t) return null;
+    var compact = t.replace(/\s+/g, '');
+    var keys = Object.keys(gameAliases);
+    var i, k;
+    for (i = 0; i < keys.length; i++) {
+      k = keys[i];
+      if (t === k || compact === k.replace(/\s+/g, '')) return gameAliases[k];
+    }
+    for (i = 0; i < keys.length; i++) {
+      k = keys[i];
+      if ((' ' + t + ' ').indexOf(' ' + k + ' ') !== -1) return gameAliases[k];
+    }
+    for (i = 0; i < keys.length; i++) {
+      k = keys[i];
+      var toks = k.split(' ');
+      var all = toks.every(function (tok) { return hasWord(t, tok); });
+      if (all) return gameAliases[k];
+    }
+    return null;
+  }
   function openGameByName(q) {
-    var hub = document.getElementById('gamesHubContainer');
+    var key = gameKeyFromText(q);
     call(window.openGamesHub);
-    setTimeout(function () {
-      var tiles = hub ? hub.querySelectorAll('button, a, [onclick], .ag-game-tile, .ag-card') : [];
-      var qn = norm(q);
-      for (var i = 0; i < tiles.length; i++) {
-        var t = norm(tiles[i].textContent || tiles[i].getAttribute('aria-label') || '');
-        if (t && qn && (t.indexOf(qn) !== -1 || qn.indexOf(t) !== -1)) { tiles[i].click(); return; }
-      }
-      var names = ['sudoku', 'memory', 'emoji', 'quiz', 'word', 'snake', '2048', 'tictac', 'tic tac'];
-      for (var j = 0; j < names.length; j++) {
-        if (norm(q).indexOf(names[j]) !== -1 && hub) {
-          var btns = hub.querySelectorAll('button, a');
-          for (var k = 0; k < btns.length; k++) {
-            if (norm(btns[k].textContent || '').indexOf(names[j]) !== -1) { btns[k].click(); return; }
-          }
-        }
-      }
-    }, 450);
+    if (key && window.AnimeGames && typeof window.AnimeGames._openGameScreen === 'function') {
+      setTimeout(function () { window.AnimeGames._openGameScreen(key); }, 450);
+    }
   }
 
   /* ── fuzzy / typo-tolerant matching ────────────────────────── */
@@ -388,12 +428,22 @@
     }
     return d[m][n];
   }
+  function hasWord(s, word) {
+    var toks = s.split(' ').filter(Boolean), i;
+    for (i = 0; i < toks.length; i++) {
+      if (toks[i] === word) return true;
+    }
+    return false;
+  }
   function fuzzyWordIn(s, word) {
+    if (word.length < 3) return hasWord(s, word);
     var toks = s.split(' ').filter(Boolean), i, t, allow;
     for (i = 0; i < toks.length; i++) {
       t = toks[i];
-      if (Math.abs(t.length - word.length) > 2) continue;
-      allow = Math.max(1, Math.floor(word.length * 0.5));
+      if (t.length < 3) continue;
+      if (t.charAt(0) !== word.charAt(0)) continue;
+      if (Math.abs(t.length - word.length) > 1) continue;
+      allow = word.length >= 7 ? 2 : 1;
       if (lev(t, word) <= allow) return true;
     }
     return false;
@@ -402,75 +452,135 @@
     return words.some(function (entry) {
       var parts = entry.split(' '), k;
       for (k = 0; k < parts.length; k++) {
-        if (s.indexOf(parts[k]) === -1 && !fuzzyWordIn(s, parts[k])) return false;
+        if (!hasWord(s, parts[k]) && !fuzzyWordIn(s, parts[k])) return false;
       }
       return true;
     });
   }
+  function phraseScore(s, phrase) {
+    var p = norm(phrase);
+    if (!p) return 0;
+    var toks = s.split(' ').filter(Boolean);
+    var ptoks = p.split(' ').filter(Boolean);
+    var i, ok;
+    if ((' ' + s + ' ').indexOf(' ' + p + ' ') !== -1) return 100 + ptoks.length * 10;
+    ok = 0;
+    for (i = 0; i < ptoks.length; i++) {
+      if (toks.indexOf(ptoks[i]) !== -1) ok++;
+    }
+    if (ptoks.length && ok === ptoks.length) return 80 + ptoks.length * 10;
+    ok = 0;
+    for (i = 0; i < ptoks.length; i++) {
+      if (hasWord(s, ptoks[i]) || fuzzyWordIn(s, ptoks[i])) ok++;
+    }
+    if (ptoks.length && ok === ptoks.length) return 45 + ptoks.length * 5;
+    return 0;
+  }
+  function numberWordsToDigits(s) {
+    var words = {
+      'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
+      'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
+      'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14, 'fifteen': 15,
+      'sixteen': 16, 'seventeen': 17, 'eighteen': 18, 'nineteen': 19,
+      'twenty': 20, 'thirty': 30, 'forty': 40, 'fifty': 50, 'sixty': 60,
+      'seventy': 70, 'eighty': 80, 'ninety': 90, 'hundred': 100
+    };
+    if (!/[a-z]/.test(s)) return s;
+    var parts = s.split(' ');
+    var out = [], i = 0;
+    var isNumWord = function (w) { return Object.prototype.hasOwnProperty.call(words, w); };
+    while (i < parts.length) {
+      if (!isNumWord(parts[i])) { out.push(parts[i]); i++; continue; }
+      var j = i, current = 0;
+      while (j < parts.length && isNumWord(parts[j])) {
+        if (parts[j] === 'hundred') current = (current || 1) * 100;
+        else current += words[parts[j]];
+        j++;
+      }
+      var prev = i > 0 ? parts[i - 1] : '';
+      var next = j < parts.length ? parts[j] : '';
+      var inCardContext = prev === 'card' || prev === 'number' || next === 'card' || next === 'number';
+      if (inCardContext) out.push(String(current));
+      else for (var k = i; k < j; k++) out.push(parts[k]);
+      i = j;
+    }
+    return out.join(' ');
+  }
 
   /* ── Command vocabulary for best-transcript picking ────────── */
   var commandVocabulary = [
-    ['tier list','tierlist','tier maker'],
-    ['wish list','wishlist'],
-    ['stickman','stickmen'],
-    ['go to card','card number','jump to card'],
-    ['game','games','games hub'],
-    ['tournament','bracket'],
-    ['home'],
-    ['waifu','waifus'],
-    ['random pick','random'],
-    ['top five','top 5'],
-    ['anime of the year','award','awards'],
-    ['hot take','hot takes'],
-    ['search','find','look for'],
-    ['genre','filter'],
-    ['light theme','light mode','dark theme','dark mode'],
-    ['ai chat','analysis','analytics','stats'],
-    ['anime quest','quest','trivia','tour guide'],
-    ['suggestion','feedback','top secrets','secrets','owner','about','profile'],
-    ['duel','vs','versus','battle'],
-    ['menu','sidebar','side menu'],
-    ['login','sign in','logout','sign out','account'],
-    ['install','pwa','app'],
-    ['reload','refresh','restart'],
-    ['close'],
-    ['voice off','voice on','voice control'],
-    ['swing'],
-    ['leaderboard'],
-    ['add custom','new tier','export png','download png']
+    'voice off', 'voice on', 'voice control', 'stop voice', 'start voice',
+    'wish list', 'wishlist',
+    'tier list', 'tierlist', 'tier maker', 'export png', 'download png', 'new tier', 'add tier',
+    'stickman', 'stickmen', 'stick men',
+    'go to card', 'go to card', 'card number', 'jump to card',
+    'games hub', 'open games',
+    'tournament', 'bracket',
+    'anime of the year', 'award', 'awards',
+    'top five', 'top 5',
+    'hot takes', 'hot take',
+    'random pick', 'use random pick',
+    'ai chat', 'chat with ai',
+    'anime quest', 'tour guide', 'top secrets',
+    'duel leaderboard', 'leaderboard',
+    'light theme', 'light mode', 'dark theme', 'dark mode',
+    'side menu', 'sidebar', 'menu',
+    'sign in', 'signin', 'login', 'sign out', 'signout', 'logout', 'account',
+    'suggestion box', 'suggestion', 'feedback',
+    'analysis', 'analytics', 'charts', 'stats',
+    'install app', 'install', 'pwa',
+    'search', 'find', 'look for',
+    'waifu', 'waifus',
+    'home',
+    'quest', 'trivia', 'guide', 'walkthrough',
+    'owner', 'about', 'trivia',
+    'reload', 'refresh', 'restart',
+    'scroll top', 'go to top', 'go top', 'scroll bottom', 'go to bottom', 'go bottom',
+    'close menu', 'close sidebar', 'close modal',
+    'close',
+    'swing',
+    'duel', 'battle', 'versus', 'vs',
+    'random'
   ];
-  function pickBestCommandText(candidates) {
-    if (!candidates || !candidates.length) return '';
-    var best = null, bestScore = -1;
-    candidates.forEach(function (c) {
-      var t = norm(c.text);
-      var score = 0;
-      commandVocabulary.forEach(function (entry) {
-        entry.forEach(function (ph) {
-          var pn = norm(ph);
-          if (t.indexOf(pn) !== -1) score += 10;
-          else {
-            var toks = pn.split(' ');
-            var hit = toks.every(function (tok) { return fuzzyWordIn(t, tok); });
-            if (hit) score += 5;
-          }
-        });
+  (function () {
+    if (window.AnimeGames && Array.isArray(window.AnimeGames.games)) {
+      window.AnimeGames.games.forEach(function (g) {
+        if (g && g.title) commandVocabulary.push(norm(g.title));
+        if (g && g.key) commandVocabulary.push(norm(g.key));
       });
-      score += (c.confidence || 0) * 3;
-      if (score > bestScore) { bestScore = score; best = c.text; }
-    });
-    if (bestScore <= 0) {
-      var confBest = candidates.reduce(function (b, c) {
-        return (c.confidence || 0) > (b.confidence || 0) ? c : b;
-      }, candidates[0]);
-      return confBest ? confBest.text : candidates[0].text;
+    }
+    Object.keys(gameAliases).forEach(function (a) { commandVocabulary.push(norm(a)); });
+  })();
+  function topPhraseScore(t) {
+    var best = 0, i, sc;
+    for (i = 0; i < commandVocabulary.length; i++) {
+      sc = phraseScore(t, commandVocabulary[i]);
+      if (sc > best) best = sc;
     }
     return best;
+  }
+  function pickBestCommandText(candidates) {
+    if (!candidates || !candidates.length) return '';
+    var first = candidates[0];
+    var firstT = norm(first.text);
+    var firstPhrase = topPhraseScore(firstT);
+    var firstScore = firstPhrase + (first.confidence || 0) * 20;
+    var best = first, bestScore = firstScore;
+    var i, c, t, ph, sc;
+    for (i = 1; i < candidates.length; i++) {
+      c = candidates[i];
+      t = norm(c.text);
+      ph = topPhraseScore(t);
+      if (ph <= 0) continue;
+      sc = ph + (c.confidence || 0) * 20 + (firstPhrase >= 100 ? 0 : (i === 1 ? 2 : 0));
+      if (sc > bestScore) { bestScore = sc; best = c; }
+    }
+    return best.text;
   }
 
   /* ── Command execution ─────────────────────────────────────── */
   function executeCommand(raw) {
-    var s = norm(raw);
+    var s = numberWordsToDigits(norm(raw));
     /* split duel keyword when glued to a card name: "ghostvs blue" → "ghost vs blue" */
     s = s
       .replace(/(\w)(vs|versus)(?=\s|$)/gi, '$1 $2')
@@ -533,22 +643,28 @@
 
     /* go to card number */
     var cardMatch = s.match(/(\d+)\s*(?:number|card)/) || s.match(/card\s*(\d+)/);
-    if (cardMatch && hasFuzzy(s, ['go', 'jump', 'scroll', 'show', 'open', 'to'])) {
+    if (cardMatch && (hasFuzzy(s, ['card']) && hasFuzzy(s, ['go', 'jump', 'scroll', 'show', 'open', 'to']) || hasFuzzy(s, ['card number']))) {
       var n = parseInt(cardMatch[1], 10);
       if (goToCard(n)) ok('Jumped to card #' + n);
       else fail('Card #' + n + ' not found');
       return true;
     }
 
+    /* direct game name ("open sudoku") — wins even without the word game */
+    var directGame = gameKeyFromText(s);
+    if (directGame && directGame !== 'tournament' && directGame !== 'quest') {
+      openGameByName(s); ok('Opening ' + directGame + '…'); return true;
+    }
+
     /* games */
-    if (hasFuzzy(s, ['game', 'games', 'games hub'])) {
-      if (hasFuzzy(s, ['hub']) && !/(sudoku|memory|emoji|quiz|word|snake|2048|tic|fight|power|relic|tug|kunai|cipher|barrier|stampede|triple|frame|quad|tenfold|fate|rune|twin|aura|arcade|guess|character|initial|scramble|timeline|genre|quote|tournament|quest)/.test(s)) {
-        call(window.openGamesHub); ok('Games Hub opened');
-      } else {
-        var gname = s.replace(/.*?(?:open|play)\s*/, '').replace(/\b(game|the)\b/g, '').trim();
-        if (!gname || gname === s) gname = s;
-        openGameByName(gname); ok((gname || 'Game') + ' opening…');
-      }
+    if (hasFuzzy(s, ['games hub']) || ((hasWord(s, 'game') || hasWord(s, 'games')) && !directGame)) {
+      call(window.openGamesHub); ok('Games Hub opened');
+      return true;
+    }
+    if (hasWord(s, 'game') || hasWord(s, 'games')) {
+      var gname = s.replace(/.*?(?:open|play)\s*/, '').replace(/\b(games?|the)\b/g, '').trim();
+      if (!gname || gname === s) gname = s;
+      openGameByName(gname); ok((gname || 'Game') + ' opening…');
       return true;
     }
 
@@ -560,26 +676,27 @@
       return true;
     }
 
-    /* navigation */
-    if (hasFuzzy(s, ['home']) && hasFuzzy(s, ['go', 'open', 'show'])) { call(window.goHome); ok('Went home'); return true; }
-    if (hasFuzzy(s, ['waifu', 'waifus'])) { call(window.openWaifus); ok('Waifu gallery opened'); return true; }
+    /* navigation — most specific first, so nothing matches an earlier
+       command by accident */
     if (hasFuzzy(s, ['duel leaderboard', 'leaderboard'])) { call(window.showDuelLeaderboard); ok('Duel Leaderboard opened'); return true; }
-    if (hasFuzzy(s, ['random pick', 'random'])) {
+    if (hasFuzzy(s, ['top five', 'top 5'])) { if (clickEl('#topFiveSideBtn')) ok('Top 5 Picks opened'); else fail('Top 5 not found'); return true; }
+    if (hasFuzzy(s, ['anime of the year', 'award', 'awards'])) { call(window.showAllAwardWinners); ok('Anime of the Year opened'); return true; }
+    if (hasFuzzy(s, ['hot takes', 'hot take'])) { if (clickEl('#hotTakesBtn')) ok('Hot Takes opened'); else fail('Hot Takes not found'); return true; }
+    if (hasFuzzy(s, ['random pick']) || (hasWord(s, 'random') && hasFuzzy(s, ['pick', 'anime', 'start']))) {
       var mood = s.match(/\b(happy|sad|action|romance|comedy|exciting|chill|any)\b/);
       if (mood && typeof window.pickByMood === 'function') window.pickByMood(mood[1]);
       else call(window.openRandomPick);
       ok('Random Pick started'); return true;
     }
-    if (hasFuzzy(s, ['top five', 'top 5'])) { if (clickEl('#topFiveSideBtn')) ok('Top 5 Picks opened'); else fail('Top 5 not found'); return true; }
-    if (hasFuzzy(s, ['anime of the year', 'award', 'awards'])) { call(window.showAllAwardWinners); ok('Anime of the Year opened'); return true; }
-    if (hasFuzzy(s, ['hot takes', 'hot take'])) { if (clickEl('#hotTakesBtn')) ok('Hot Takes opened'); else fail('Hot Takes not found'); return true; }
+    if (hasFuzzy(s, ['home']) && hasFuzzy(s, ['go', 'open', 'show', 'take', 'back'])) { call(window.goHome); ok('Went home'); return true; }
+    if (hasFuzzy(s, ['waifu', 'waifus'])) { call(window.openWaifus); ok('Waifu gallery opened'); return true; }
     if (hasFuzzy(s, ['tier list', 'tierlist', 'tier maker'])) {
       if (window.TierList && typeof window.TierList.open === 'function') { window.TierList.open(); ok('Tier List Maker opened'); }
       else if (clickEl('#tierNavBtn')) ok('Tier List Maker opened');
       else fail('Tier List not found');
       return true;
     }
-    var tierAddMatch = s.match(/(?:add|ad|put|place)\s+(.+?)\s+(?:on|to|in)\s+(?:tier\s+)?([s|a|b|c|d|e|f]|\w+)/i);
+    var tierAddMatch = s.match(/(?:add|put|place)\s+(.+?)\s+(?:on|to|in)\s+(?:tier\s+)?([sabcdef]|\w+)/i);
     if (tierAddMatch && (hasFuzzy(s, ['tier']) || window.TierList)) {
       var animeTitle = tierAddMatch[1].replace(/^(?:anime|card)\s*/, '').trim();
       var tierName = tierAddMatch[2].toUpperCase().trim();
@@ -647,7 +764,7 @@
       else fail('Add tier button not found — open Tier List first');
       return true;
     }
-    var tierRemoveMatch = s.match(/(?:remove|delete)\s+(.+?)\s+(?:from\s+)?tier\s*([s|a|b|c|d|e|f])/i) || s.match(/(?:remove|delete)\s+(.+?)\s+from\s+([s|a|b|c|d|e|f])\s+tier/i);
+    var tierRemoveMatch = s.match(/(?:remove|delete)\s+(.+?)\s+(?:from\s+)?tier\s*([sabcdef])/i) || s.match(/(?:remove|delete)\s+(.+?)\s+from\s+([sabcdef])\s+tier/i);
     if (tierRemoveMatch) {
       var remTitle = tierRemoveMatch[1].trim();
       var remTier = (tierRemoveMatch[2] || '').toUpperCase().trim();
@@ -662,13 +779,13 @@
       } else fail('Tier List not available');
       return true;
     }
-    if (hasFuzzy(s, ['ai chat', 'chat', 'ai'])) { if (clickEl('#aiChatMenuBtn')) ok('AI Chat opened'); else fail('AI Chat not found'); return true; }
+    if (hasFuzzy(s, ['ai chat', 'chat with ai', 'open chat', 'show chat'])) { if (clickEl('#aiChatMenuBtn')) ok('AI Chat opened'); else fail('AI Chat not found'); return true; }
     if (hasFuzzy(s, ['analysis', 'analytics', 'charts', 'stats'])) { if (clickEl('#analysisSideBtn')) ok('Analysis opened'); else fail('Analysis not found'); return true; }
-    if (hasFuzzy(s, ['anime quest', 'quest', 'trivia'])) { if (clickEl('#animeQuestBtn')) ok('Anime Quest opened'); else fail('Anime Quest not found'); return true; }
-    if (hasFuzzy(s, ['tour guide', 'tour', 'walkthrough'])) { if (clickEl('#tourGuideBtn')) ok('Tour Guide started'); else fail('Tour Guide not found'); return true; }
+    if (hasFuzzy(s, ['anime quest', 'quest']) || (hasWord(s, 'trivia') && hasFuzzy(s, ['open', 'play', 'start', 'anime']))) { if (clickEl('#animeQuestBtn')) ok('Anime Quest opened'); else fail('Anime Quest not found'); return true; }
+    if (hasFuzzy(s, ['tour guide', 'walkthrough']) || (hasWord(s, 'tour') && hasFuzzy(s, ['guide', 'start', 'open', 'show']))) { if (clickEl('#tourGuideBtn')) ok('Tour Guide started'); else fail('Tour Guide not found'); return true; }
     if (hasFuzzy(s, ['suggestion', 'suggest', 'feedback'])) { call(window.openSuggestion); ok('Suggestion Box opened'); return true; }
     if (hasFuzzy(s, ['top secrets', 'secrets'])) { if (clickEl('#topSecretsBtn')) ok('Top Secrets opened'); else fail('Top Secrets not found'); return true; }
-    if (hasFuzzy(s, ['owner', 'about', 'profile', 'info'])) { call(window.openOwnerInfo); ok('Owner info opened'); return true; }
+    if (hasFuzzy(s, ['owner info', 'about the owner', 'owner']) || (hasWord(s, 'about') && hasFuzzy(s, ['owner', 'fardin', 'site']))) { call(window.openOwnerInfo); ok('Owner info opened'); return true; }
     if (hasFuzzy(s, ['duel'])) {
       var DS2 = window.DuelSystem;
       if (DS2 && DS2.state && DS2.state.isActive) { DS2.toggle(); ok('Duel closed'); }
@@ -692,7 +809,7 @@
     }
 
     /* genre filters */
-    if (hasFuzzy(s, ['filter', 'show', 'genre']) && (hasFuzzy(s, ['action', 'adventure', 'comedy', 'isekai', 'sports', 'romcom', 'romance', 'sci-fi', 'sci fi', 'historical', 'history', 'dark', 'horror', 'slice', 'life', 'psychological', 'movie']))) {
+    if ((hasFuzzy(s, ['filter', 'genre']) || (hasWord(s, 'show') && hasFuzzy(s, ['movies', 'filter']))) && (hasFuzzy(s, ['action', 'adventure', 'comedy', 'isekai', 'sports', 'romcom', 'romance', 'sci-fi', 'sci fi', 'historical', 'history', 'dark', 'horror', 'slice', 'life', 'psychological', 'movie']))) {
       var genres = ['Action', 'Adventure', 'Comedy', 'Isekai', 'Sports', 'Romcom', 'Slice of Life', 'Psychological', 'Movie', 'Sci-Fi', 'Historical', 'Dark / Horror'];
       for (var g = 0; g < genres.length; g++) {
         if (s.indexOf(norm(genres[g])) !== -1) {
@@ -716,7 +833,14 @@
     }
     if (hasFuzzy(s, ['scroll top', 'scroll up', 'top', 'go top'])) { window.scrollTo({ top: 0, behavior: 'smooth' }); ok('Scrolled to top'); return true; }
     if (hasFuzzy(s, ['scroll bottom', 'scroll down', 'bottom', 'go bottom'])) { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); ok('Scrolled to bottom'); return true; }
-    if (hasFuzzy(s, ['close']) && !hasFuzzy(s, ['voice', 'stickman'])) {
+    /* close menu / sidebar / modal — specific before generic close */
+    if ((hasFuzzy(s, ['close menu', 'close sidebar']) || (hasWord(s, 'close') && hasFuzzy(s, ['menu', 'sidebar'])))) {
+      call(window.closeMenu); ok('Menu closed'); return true;
+    }
+    if ((hasFuzzy(s, ['close modal']) || (hasWord(s, 'close') && (hasFuzzy(s, ['modal', 'random', 'popup'])))) && typeof window.closeRandomPick === 'function' && document.getElementById('randomModal') && document.getElementById('randomModal').classList.contains('open')) {
+      window.closeRandomPick(); ok('Closed'); return true;
+    }
+    if (hasFuzzy(s, ['close']) && !hasFuzzy(s, ['voice', 'stickman', 'menu', 'sidebar'])) {
       if (typeof window.closeRandomPick === 'function' && document.getElementById('randomModal') && document.getElementById('randomModal').classList.contains('open')) {
         window.closeRandomPick(); ok('Closed'); return true;
       }
