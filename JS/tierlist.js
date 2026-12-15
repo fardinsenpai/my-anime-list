@@ -629,5 +629,5 @@
     }
   }
 
-  window.TierList = { open: open, close: close, state: function () { return state; } };
+  window.TierList = { open: open, close: close, state: function () { return state; }, assign: assign, addCustom: addCustom, cards: cards, exportPng: exportPng };
 })();

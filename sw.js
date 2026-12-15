@@ -5,7 +5,7 @@
    the first time they are seen. API calls (the AI chat, Supabase, AniList)
    always go to the network - when there is none, the site still runs.
    ══════════════════════════════════════════════════════════════════════ */
-var VERSION = 'fardin-hub-v131';
+var VERSION = 'fardin-hub-v133';
 var IMG_VERSION = 'fardin-img-v1';
 var CORE = [
   './',
@@ -16,6 +16,7 @@ var CORE = [
   './CSS/duel-system.css',
   './CSS/tournament.css',
   './CSS/anime-games.css',
+ './CSS/voice/voice.css',
   './CSS/login-otp.css',
   './CSS/search-suggest.css',
   './JS/script.js',
@@ -34,6 +35,7 @@ var CORE = [
   './JS/rooms-system.js',
   './JS/chat-cloud.js',
   './JS/wishlist.js',
+ './JS/voice/voice.js',
   './JS/anime-fetch.js',
   './JS/quest-data.js',
   './JS/guide-mascot.js',
