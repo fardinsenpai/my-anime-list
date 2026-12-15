@@ -8771,6 +8771,15 @@ document.addEventListener('click', function(e) {
   }
 
   // Wire up the Graphics Mode UI
+  function applyTheme(theme) {
+    theme = theme === 'light' ? 'light' : 'dark';
+    try { localStorage.setItem('themeMode', theme); } catch (e) {}
+    document.body.classList.toggle('theme-light', theme === 'light');
+    var popup = document.getElementById('perfPopup');
+    if (popup) popup.querySelectorAll('.perf-theme-btn').forEach(function (b) {
+      b.classList.toggle('perf-theme-btn--active', b.getAttribute('data-theme') === theme);
+    });
+  }
   function wirePerfUI() {
     var toggle = document.getElementById('perfToggle');
     var popup = document.getElementById('perfPopup');
@@ -8785,6 +8794,15 @@ document.addEventListener('click', function(e) {
       popup.querySelectorAll('.perf-mode-btn').forEach(function (b) {
         b.classList.toggle('perf-mode-btn--active', b.getAttribute('data-mode') === saved);
       });
+    }
+
+    // Restore saved theme
+    var savedTheme;
+    try { savedTheme = localStorage.getItem('themeMode'); } catch (e) {}
+    if (savedTheme === 'light' || savedTheme === 'dark') {
+      applyTheme(savedTheme);
+    } else {
+      applyTheme('dark');
     }
 
     toggle.addEventListener('click', function (e) {
@@ -8810,6 +8828,14 @@ document.addEventListener('click', function(e) {
         });
         this.classList.add('perf-mode-btn--active');
         setTimeout(function () { isPerfOpen = false; popup.classList.remove('perf-popup--open'); }, 400);
+      });
+    });
+
+    popup.querySelectorAll('.perf-theme-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var theme = this.getAttribute('data-theme');
+        if (!theme) return;
+        applyTheme(theme);
       });
     });
 

@@ -1,0 +1,14 @@
+/* ═══ Light/Dark theme toggle (body.theme-light) ═══ */
+body.theme-light { background: #f3f4f8 !important; color: #111827 !important; }
+body.theme-light .card-front { background: #ffffff !important; color: #111827 !important; }
+body.theme-light .card-back { background: linear-gradient(135deg,#f8f9ff,#eef1ff) !important; color:#111827 !important; }
+body.theme-light .ag-game { background: linear-gradient(180deg, rgba(0,0,0,.04), rgba(0,0,0,.01)) !important; color:#111827 !important; border-color: rgba(0,0,0,.12) !important; }
+body.theme-light .ag-btn { background: rgba(0,0,0,.05) !important; color:#111827 !important; border-color: rgba(0,0,0,.15) !important; }
+body.theme-light .lg-card { background: #ffffff !important; color:#111827 !important; }
+body.theme-light .pill { background: rgba(0,0,0,.04) !important; color:#374151 !important; }
+body.theme-light .perf-popup { background:#ffffff !important; color:#111827 !important; }
+body.theme-light .perf-popup__header, body.theme-light .perf-popup__desc { color:#111827 !important; }
+body.theme-light .perf-mode-btn { background: rgba(0,0,0,.04) !important; color:#111827 !important; border-color: rgba(0,0,0,.12) !important; }
+body.theme-light .perf-theme-btn { background: rgba(0,0,0,.04) !important; color:#111827 !important; border:1px solid rgba(0,0,0,.12) !important; }
+body.theme-light .perf-theme-btn--active { background: rgba(0,242,254,.15) !important; color:#0a8cff !important; }
+/* keep background override only in light mode */
