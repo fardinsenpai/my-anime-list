@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════
-   VOICE CONTROL SYSTEM — English Only (Fardin's Anime Hub)
+   VOICE CONTROL SYSTEM — Multilingual Bangla/English (Fardin's Anime Hub)
    Isolated, additive, hands-free site navigation and action control.
    ══════════════════════════════════════════════════════════════════ */
 (function () {
@@ -9,25 +9,62 @@
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var supported = !!SR;
-  var lang = 'en-US';
+  var lang = localStorage.getItem('voiceLang') || 'bn-BD'; /* Default to bn-BD for multilingual support */
 
   var rec = null;
   var listening = false;
   var running = false;
+  var isPaused = false;
   var restartTimer = null;
+  var silenceTimer = null;
   var stopRequested = false;
+
+  /* ── Context Memory ────────────────────────────────────────── */
+  var context = {
+    lastCommand: '',
+    lastTarget: null,
+    activeView: 'home',
+    history: []
+  };
+
+  /* ── Phonetic / Fuzzy Matcher & Constraints (Injected) ── */
+  (function() {
+    var s1 = document.createElement('script');
+    s1.src = 'JS/voice/voice-fuzzy.js?v=202612170001';
+    document.head.appendChild(s1);
+    var s2 = document.createElement('script');
+    s2.src = 'JS/voice/voice-constraints.js?v=202612170001';
+    document.head.appendChild(s2);
+  })();
+
+  /* ── Voice Control settings state ── */
+  var settingsState = JSON.parse(localStorage.getItem('voiceSettings') || '{}');
+  settingsState = Object.assign({
+    voiceName: 'Default',
+    avatarIndex: 0,
+    avatarSrc: null,
+    avatarKind: 'default', /* default | waifu | anilist */
+    customName: '',
+    voiceIndex: 0,
+    islandPreset: 'cyan',
+    savedAt: null
+  }, settingsState);
 
   /* ── DOM ───────────────────────────────────────────────────── */
   var island = document.createElement('div');
   island.className = 'voice-island';
+  island.id = 'voiceIsland';
   island.setAttribute('role', 'status');
   island.setAttribute('aria-live', 'polite');
   island.innerHTML =
-    '<span class=\"voice-island-wave\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i><i></i></span>' +
-    '<span class=\"voice-island-dot\" aria-hidden=\"true\"></span>' +
-    '<span id=\"voiceIslandText\">Voice off</span>' +
-    '<button type=\"button\" class=\"voice-island-close\" id=\"voiceIslandClose\" aria-label=\"Close voice\">&times;</button>';
+    '<span class="voice-island-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' +
+    '<span class="voice-island-dot" aria-hidden="true"></span>' +
+    '<span id="voiceIslandText">Voice off</span>' +
+    '<button type="button" class="voice-island-close" id="voiceIslandClose" aria-label="Close voice">&times;</button>';
   document.body.appendChild(island);
+
+  /* Dragging state */
+  var drag = { active: false, x: 0, y: 0, offX: 0, offY: 0 };
 
   var panel = document.createElement('div');
   panel.id = 'voiceAvatarPanel';
@@ -60,6 +97,7 @@
         '<div class=\"vc-sub\" id=\"vcSub\">Listening…</div>' +
       '</div>' +
       '<button type=\"button\" class=\"vc-close\" id=\"vcClose\" aria-label=\"Close\">&times;</button>' +
+      '<button type=\"button\" class=\"vc-settings-btn\" id=\"vcSettingsBtn\" title=\"Live Graphic Mode\" aria-label=\"Live Graphic Mode\">⚙</button>' +
     '</div>' +
     '<div class=\"vc-heard\" id=\"vcHeard\"></div>' +
     '<div class=\"vc-actions\">' +
@@ -72,23 +110,159 @@
     '</form>' +
     '<div class=\"vc-hints\">' +
       '<b>Try saying:</b> “Open Wish List” · “Go to card 177” · “Hide Stickman” · “Toggle Duel Mode” · “Duel Blue Lock vs MF Ghost” · “Open Sudoku” · “Go Home” · “Light theme” · “Search One Piece” · “Voice off”' +
+    '</div>' +
+    '<div class=\"vc-lang-row\">' +
+      '<span>Language:</span>' +
+      '<button type=\"button\" class=\"vc-lang-btn' + (lang === 'bn-BD' ? ' is-active' : '') + '\" data-lang=\"bn-BD\">Bangla/English (bn-BD)</button>' +
+      '<button type=\"button\" class=\"vc-lang-btn' + (lang === 'en-US' ? ' is-active' : '') + '\" data-lang=\"en-US\">English (en-US)</button>' +
     '</div>';
   document.body.appendChild(panel);
+  /* ── Settings pop-up (Live Graphic Mode) ──
+  var settings = document.createElement('div');
+  settings.className = 'vc-settings-overlay';
+  settings.innerHTML =
+    '<div class="vc-settings-pop">'
+    + '<div class="vc-settings-header">'
+    + '<div class="vc-settings-title">Customize Your Voice Control</div>'
+    + '<button type="button" class="vc-settings-close" id="vcSettingsClose" aria-label="Close settings">&times;</button>'
+    + '</div>'
+    + '<div class="vc-section" id="vcSecAvatar">'
+    + '<div class="vc-section-title">Voice Name & Avatar</div>'
+    + '<div class="vc-name-row">'
+    + '<span class="vc-name-label">Voice name:</span>'
+    + '<input type="text" class="vc-name-input" id="vcNameInput" placeholder="Custom voice name">'
+    + '</div>'
+    + '<div class="vc-section-note">Pick an avatar · Default shown underneath each.</div>'
+    + '<div class="vc-avatars" id="vcAvatars"></div>'
+    + '<div class="vc-opt-row" style="margin-top:10px">'
+    + '<button type="button" class="vc-opt-btn" id="vcOptWaifu">Choose from Waifu List</button>'
+    + '<button type="button" class="vc-opt-btn" id="vcOptAniList">AniList Avatar Fetch</button>'
+    + '</div>'
+    + '<div class="vc-name-row" style="margin-top:10px">'
+    + '<span class="vc-name-label">Custom name:</span>'
+    + '<input type="text" class="vc-name-input" id="vcCustomNameInput" placeholder="e.g. Gojo, Madara">'
+    + '</div>'
+    + '</div>'
+    + '<div class="vc-section" id="vcSecVoice">'
+    + '<div class="vc-section-title">Voice Selection</div>'
+    + '<div class="vc-section-note">Each voice speaks \'This is my voice! Nice to meet you.\' Anime-character-mapped. Test all plays them one by one.</div>'
+    + '<div class="vc-voices" id="vcVoices"></div>'
+    + '<button type="button" class="vc-test-all" id="vcTestAll">Test all voices</button>'
+    + '</div>'
+    + '<div class="vc-section" id="vcSecIsland">'
+    + '<div class="vc-section-title">Dynamic Island Preset</div>'
+    + '<div class="vc-island-intro">Pick a preset. Each has a distinct glow color.</div>'
+    + '<div class="vc-island-grid" id="vcIslandGrid"></div>'
+    + '</div>'
+    + '<div class="vc-save-row">'
+    + '<button type="button" class="vc-save-btn" id="vcSaveBtn">Save</button>'
+    + '</div>'
+    + '</div>';
+  document.body.appendChild(settings);
+
 
   var islandText = island.querySelector('#voiceIslandText');
   var subEl = panel.querySelector('#vcSub');
   var heardEl = panel.querySelector('#vcHeard');
   var micBtn = panel.querySelector('#vcMicBtn');
 
-  /* ── Island status ─────────────────────────────────────────── */
+  /* ── Island Drag & Click to Pause/Resume ─────────────────────── */
+  function initIslandEvents() {
+    island.addEventListener('click', function (e) {
+      if (e.target.closest('#voiceIslandClose')) return;
+      if (!listening && !isPaused) return;
+      if (isPaused) {
+        resumeVoice();
+      } else {
+        pauseVoice();
+      }
+    });
+
+    /* Touch & Mouse Dragging */
+    function onStart(e) {
+      if (e.target.closest('#voiceIslandClose')) return;
+      drag.active = true;
+      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      var rect = island.getBoundingClientRect();
+      drag.offX = clientX - rect.left;
+      drag.offY = clientY - rect.top;
+      island.style.transition = 'none';
+    }
+
+    function onMove(e) {
+      if (!drag.active) return;
+      e.preventDefault();
+      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      var x = clientX - drag.offX;
+      var y = clientY - drag.offY;
+      /* Constrain to screen */
+      x = Math.max(10, Math.min(window.innerWidth - island.offsetWidth - 10, x));
+      y = Math.max(10, Math.min(window.innerHeight - island.offsetHeight - 10, y));
+      island.style.left = x + 'px';
+      island.style.top = y + 'px';
+      island.style.transform = 'none';
+    }
+
+    function onEnd() {
+      if (!drag.active) return;
+      drag.active = false;
+      island.style.transition = '';
+    }
+
+    island.addEventListener('mousedown', onStart);
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onEnd);
+
+    island.addEventListener('touchstart', onStart, { passive: false });
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchend', onEnd);
+  }
+
+  function pauseVoice() {
+    isPaused = true;
+    listening = false;
+    if (rec && running) { try { rec.stop(); } catch (e) {} }
+    running = false;
+    clearSilenceTimer();
+    setIsland('paused', 'Paused (Tap to resume)');
+    say('Voice control paused.');
+  }
+
+  function resumeVoice() {
+    isPaused = false;
+    startVoice(false);
+  }
+
+  function resetSilenceTimer() {
+    clearSilenceTimer();
+    if (!listening || isPaused) return;
+    silenceTimer = setTimeout(function () {
+      if (listening && !isPaused) {
+        pauseVoice();
+      }
+    }, 15000); /* 15s idle timeout */
+  }
+
+  function clearSilenceTimer() {
+    if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+  }
   var islandHideTimer = null;
   function setIsland(state, text) {
     island.className = 'voice-island is-show' + (state ? ' is-' + state : '');
     if (text) islandText.textContent = text;
     if (subEl) subEl.textContent = text || '';
     panel.classList.toggle('is-listening', state === 'listening');
+    panel.classList.toggle('is-paused', state === 'paused');
     micBtn.classList.toggle('is-live', listening);
     micBtn.textContent = listening ? '⏹️ Stop Listening' : '🎙️ Start Listening';
+    /* apply chosen island preset glow + dot color */
+    island.classList.remove('vc-island-glow-cyan','vc-island-glow-magenta','vc-island-glow-gold','vc-island-glow-green','vc-island-glow-purple','vc-island-glow-blue','vc-island-glow-red','vc-island-glow-indigo','vc-island-glow-teal','vc-island-glow-pink','vc-island-glow-orange','vc-island-glow-rose','vc-island-glow-amber','vc-island-glow-emerald','vc-island-glow-sky','vc-island-glow-violet','vc-island-glow-fuchsia','vc-island-glow-lime','vc-island-glow-slate','vc-island-glow-stone','vc-island-glow-neutral');
+    var preset = islandPresets.find(function (p) { return p.key === settingsState.islandPreset; });
+    if (preset) island.classList.add(preset.cls);
+    var dot = island.querySelector('.voice-island-dot');
+    if (dot) dot.style.background = dotColor(settingsState.islandPreset);
     if (islandHideTimer) { clearTimeout(islandHideTimer); islandHideTimer = null; }
     if (state === 'success') {
       islandHideTimer = setTimeout(function () {
@@ -100,6 +274,23 @@
     island.classList.remove('is-show');
     island.className = 'voice-island';
   }
+
+  /* apply chosen avatar to the main Voice Control pop-up header */
+  function applyAvatar() {
+    var av = panel.querySelector('.vc-avatar');
+    if (!av) return;
+    if (settingsState.avatarKind === 'anilist' && settingsState.avatarSrc) {
+      av.innerHTML = '<img src="' + settingsState.avatarSrc + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+      return;
+    }
+    if (settingsState.avatarKind === 'waifu' && settingsState.avatarSrc) {
+      av.innerHTML = '<img src="' + settingsState.avatarSrc + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+      return;
+    }
+    var p = avatarPresets[settingsState.avatarIndex];
+    if (p) av.innerHTML = p.svg;
+  }
+
   function say(txt) {
     try {
       if (!('speechSynthesis' in window)) return;
@@ -149,11 +340,16 @@
     r.interimResults = true;
     r.maxAlternatives = 5;
 
+    var lastWasNoSpeech = false;
     r.onstart = function () {
       running = true;
-      if (listening) setIsland('listening', 'Listening… speak now');
+      lastWasNoSpeech = false;
+      resetSilenceTimer();
+      if (listening && !isPaused) setIsland('listening', 'Listening… speak now');
     };
     r.onresult = function (ev) {
+      lastWasNoSpeech = false;
+      resetSilenceTimer();
       var candidates = [];
       var interimText = '';
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
@@ -192,17 +388,25 @@
         panel.classList.add('is-open');
         setIsland('error', 'No microphone found — use text fallback');
       } else if (err === 'no-speech') {
-        if (listening) setIsland('listening', 'Listening again…');
+        /* Don't loop: let the 15s silence timer pause the mic instead of
+           restarting every ~3 seconds (causes the Pip loop on mobile). */
+        lastWasNoSpeech = true;
+        running = false;
       } else if (err === 'aborted') {
         /* intentional */
-      } else if (listening && !stopRequested) {
+      } else if (listening && !isPaused && !stopRequested) {
         scheduleRestart();
       }
     };
     r.onend = function () {
       running = false;
-      if (listening && !stopRequested) scheduleRestart();
-      else if (!listening) { micBtn.textContent = '🎙️ Start Listening'; micBtn.classList.remove('is-live'); }
+      if (listening && !isPaused && !stopRequested && !lastWasNoSpeech) {
+        scheduleRestart();
+      } else if (!listening) {
+        micBtn.textContent = '🎙️ Start Listening';
+        micBtn.classList.remove('is-live');
+      }
+      lastWasNoSpeech = false;
     };
     return r;
   }
@@ -218,7 +422,8 @@
   function startCapture() {
     if (!supported) return;
     if (!rec) rec = buildRecognition();
-    try { rec.lang = lang; rec.start(); }
+    rec.lang = lang; /* dynamic language per settings */
+    try { rec.start(); }
     catch (e) {}
   }
 
@@ -231,6 +436,7 @@
     }
     listening = true;
     stopRequested = false;
+    isPaused = false;
     panel.classList.remove('is-open');
     setIsland('listening', 'Listening… speak now');
     startCapture();
@@ -239,8 +445,10 @@
 
   function stopVoice(announce) {
     listening = false;
+    isPaused = false;
     stopRequested = true;
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    clearSilenceTimer();
     if (rec && running) { try { rec.stop(); } catch (e) {} }
     running = false;
     micBtn.classList.remove('is-live');
@@ -507,7 +715,103 @@
     return out.join(' ');
   }
 
-  /* ── Command vocabulary for best-transcript picking ────────── */
+  /* ── Dynamic Element Recognition ───────────────────────────── */
+  function discoverActionableElements() {
+    var selectors = 'button, a, input, select, textarea, [onclick], [role="button"], .card, .ag-game-tile';
+    var els = Array.from(document.querySelectorAll(selectors));
+    var actionables = [];
+
+    els.forEach(function (el) {
+      if (el.offsetParent === null) return; /* hidden */
+      var text = (el.textContent || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.value || '').trim();
+      if (!text || text.length > 50) return;
+      actionables.push({
+        element: el,
+        text: norm(text),
+        rawText: text
+      });
+    });
+
+    return actionables;
+  }
+
+  function matchDynamicElement(query) {
+    var actionables = discoverActionableElements();
+    var q = norm(query);
+    if (!q) return null;
+
+    /* Direct match or includes */
+    for (var i = 0; i < actionables.length; i++) {
+      var item = actionables[i];
+      if (item.text === q || (item.text.length > 3 && q.indexOf(item.text) !== -1)) {
+        return item;
+      }
+    }
+
+    /* Fuzzy match */
+    for (var j = 0; j < actionables.length; j++) {
+      var item2 = actionables[j];
+      if (hasFuzzy(q, [item2.text])) {
+        return item2;
+      }
+    }
+
+    return null;
+  }
+
+  /* ── Groq / AI Fallback for Casual Talk & Unmatched Commands ── */
+  async function fallbackToAI(rawText) {
+    setIsland('working', 'Thinking…');
+    try {
+      /* Try to use site's existing proxy or direct Groq call */
+      var prompt = 'You are the assistant for Fardin\'s Anime Hub. User said: "' + rawText + '".\n' +
+        'Recent context: ' + (context.lastCommand || 'none') + ' on ' + context.activeView + ' page.\n' +
+        'If this is casual conversation (e.g. hello, how are you, greeting), reply nicely and briefly in the same language (English or Bangla). ' +
+        'If it sounds like a site command, explain briefly what to say or perform it.';
+
+      var resText = '';
+      if (typeof proxyCall === 'function') {
+        var res = await proxyCall('groq', 'chat', {
+          messages: [{ role: 'system', content: prompt }]
+        });
+        if (res && res.ok && res.data && res.data.choices && res.data.choices[0]) {
+          resText = res.data.choices[0].message.content;
+        }
+      }
+
+      /* Fallback to direct fetch if proxy unavailable or failed */
+      if (!resText && typeof GROQ_API_KEYS !== 'undefined' && GROQ_API_KEYS && GROQ_API_KEYS[0]) {
+        var resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + window.GROQ_API_KEYS[0]
+          },
+          body: JSON.stringify({
+            model: 'qwen/qwen3.8-27b',
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: 150
+          })
+        });
+        var data = await resp.json();
+        if (data && data.choices && data.choices[0]) {
+          resText = data.choices[0].message.content;
+        }
+      }
+
+      if (resText) {
+        setIsland('success', resText.slice(0, 60));
+        say(resText);
+        return true;
+      }
+    } catch (e) {
+      console.warn('AI Fallback error:', e);
+    }
+
+    setIsland('error', 'Command not recognized: "' + rawText.trim().slice(0, 40) + '"');
+    say('Sorry, I did not understand that command.');
+    return false;
+  }
   var commandVocabulary = [
     'voice off', 'voice on', 'voice control', 'stop voice', 'start voice',
     'wish list', 'wishlist',
@@ -586,6 +890,12 @@
       .replace(/(\w)(vs|versus)(?=\s|$)/gi, '$1 $2')
       .replace(/(^|\s)(vs|versus)(\w)/gi, '$1$2 $3');
     if (!s) return false;
+
+    /* Record context memory */
+    context.lastCommand = s;
+    context.history.push(s);
+    if (context.history.length > 20) context.history.shift();
+
     var ok = function (msg) { setIsland('success', msg); say(msg.replace(/[⚔🎙✨]/g, '').trim()); };
     var fail = function (msg) { setIsland('error', msg); };
 
@@ -681,17 +991,16 @@
     if (hasFuzzy(s, ['duel leaderboard', 'leaderboard'])) { call(window.showDuelLeaderboard); ok('Duel Leaderboard opened'); return true; }
     if (hasFuzzy(s, ['top five', 'top 5'])) { if (clickEl('#topFiveSideBtn')) ok('Top 5 Picks opened'); else fail('Top 5 not found'); return true; }
     if (hasFuzzy(s, ['anime of the year', 'award', 'awards'])) { call(window.showAllAwardWinners); ok('Anime of the Year opened'); return true; }
-    if (hasFuzzy(s, ['hot takes', 'hot take'])) { if (clickEl('#hotTakesBtn')) ok('Hot Takes opened'); else fail('Hot Takes not found'); return true; }
+    if (hasFuzzy(s, ['hot takes', 'hot take'])) { context.activeView = 'hot takes'; if (clickEl('#hotTakesBtn')) ok('Hot Takes opened'); else fail('Hot Takes not found'); return true; }
     if (hasFuzzy(s, ['random pick']) || (hasWord(s, 'random') && hasFuzzy(s, ['pick', 'anime', 'start']))) {
       var mood = s.match(/\b(happy|sad|action|romance|comedy|exciting|chill|any)\b/);
       if (mood && typeof window.pickByMood === 'function') window.pickByMood(mood[1]);
       else call(window.openRandomPick);
       ok('Random Pick started'); return true;
     }
-    if (hasFuzzy(s, ['home']) && hasFuzzy(s, ['go', 'open', 'show', 'take', 'back'])) { call(window.goHome); ok('Went home'); return true; }
-    if (hasFuzzy(s, ['waifu', 'waifus'])) { call(window.openWaifus); ok('Waifu gallery opened'); return true; }
-    if (hasFuzzy(s, ['tier list', 'tierlist', 'tier maker'])) {
-      if (window.TierList && typeof window.TierList.open === 'function') { window.TierList.open(); ok('Tier List Maker opened'); }
+    if (hasFuzzy(s, ['home']) && hasFuzzy(s, ['go', 'open', 'show', 'take', 'back'])) { context.activeView = 'home'; call(window.goHome); ok('Went home'); return true; }
+    if (hasFuzzy(s, ['waifu', 'waifus'])) { context.activeView = 'waifus'; call(window.openWaifus); ok('Waifu gallery opened'); return true; }
+    if (hasFuzzy(s, ['tier list', 'tierlist', 'tier maker'])) { context.activeView = 'tierlist'; if (window.TierList && typeof window.TierList.open === 'function') { window.TierList.open(); ok('Tier List Maker opened'); }
       else if (clickEl('#tierNavBtn')) ok('Tier List Maker opened');
       else fail('Tier List not found');
       return true;
@@ -893,24 +1202,77 @@
       return true;
     }
 
-    /* fallback */
-    setIsland('error', 'Command not recognized: "' + raw.trim().slice(0, 40) + '"');
-    say('Sorry, I did not understand that command.');
+    /* fallback — dynamic element recognition → context memory → AI → fail */
+    /* Fuzzy-enhanced command routing with confidence guard & confirmation prompt */
+    if (window.FuzzyMatcher) {
+      var matches = window.FuzzyMatcher.match(raw, commandVocabulary);
+      if (matches[0] && matches[0].score > 0.82) {
+        var best = matches[0].candidate;
+        if (executeCommand(best)) return true;
+      } else if (matches[0] && matches[0].score > 0.55 && window.VoiceConstraints) {
+        // Medium confidence / tie: non-blocking confirmation prompt in Dynamic Island
+        window.VoiceConstraints.confirmAction(matches[0].candidate, function() {
+          executeCommand(matches[0].candidate);
+        });
+        return true;
+      }
+    }
+
+    /* Context memory: follow-up like "Close it" on Hot Takes etc. */
+    if (hasFuzzy(s, ['close it', 'close this', 'back', 'go back', 'dismiss'])) {
+      if (typeof window.closeRandomPick === 'function' && document.getElementById('randomModal') && document.getElementById('randomModal').classList.contains('open')) {
+        window.closeRandomPick(); ok('Closed');
+      } else if (clickEl('#closeMenu, .side-nav-close, [data-close]') || typeof window.closeMenu === 'function') {
+        call(window.closeMenu); ok('Closed');
+      } else {
+        ok('Nothing to close');
+      }
+      return true;
+    }
+
+    if (hasFuzzy(s, ['hello', 'hi', 'hey', 'কেমন আছো', 'কেমন আছো?', 'আসো জানো আমার জন্য কোন কমান্ড', 'কমান্ড', 'greeting'])) {
+      var reply = lang === 'bn-BD' ? 'হ্যালো! আমি ফারদিনের অ্যানিমে হাব ভয়েস কন্ট্রোল। আমাকে কোন পেজ খোলা বা কমান্ড দিতে পারেন।' : 'Hello! I am the voice control for Fardin\'s Anime Hub. Tell me what to open or do.';
+      setIsland('success', reply.slice(0, 60));
+      say(reply);
+      return true;
+    }
+
+    /* AI fallback for casual / unmatched commands */
+    fallbackToAI(raw);
     return false;
   }
 
   /* ── Wiring ────────────────────────────────────────────────── */
+  initIslandEvents();
+
   panel.querySelector('#vcClose').addEventListener('click', closePanel);
   panel.querySelector('#vcOffBtn').addEventListener('click', function () { stopVoice(true); });
   micBtn.addEventListener('click', function () {
-    if (listening) {
-        stopVoice(true);
-        hideIsland();
+    if (listening && !isPaused) {
+      pauseVoice();
+    } else if (isPaused) {
+      resumeVoice();
     } else {
-        startVoice(false);
+      startVoice(false);
     }
   });
-  island.querySelector('#voiceIslandClose').addEventListener('click', function () { stopVoice(true); });
+  island.querySelector('#voiceIslandClose').addEventListener('click', function () {
+    if (listening && !isPaused) pauseVoice(); else if (isPaused) resumeVoice(); else stopVoice(true);
+  });
+
+  /* Language buttons */
+  panel.querySelectorAll('.vc-lang-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var l = btn.getAttribute('data-lang');
+      if (!l) return;
+      lang = l;
+      try { localStorage.setItem('voiceLang', l); } catch (e) {}
+      panel.querySelectorAll('.vc-lang-btn').forEach(function (b) {
+        b.classList.toggle('is-active', b.getAttribute('data-lang') === l);
+      });
+      say(l === 'bn-BD' ? 'ভাষা বদল করা হয়েছে,বাংলা/ইংলিশ।' : 'Language switched to English.');
+    });
+  });
 
   panel.querySelector('#vcTextForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -928,11 +1290,284 @@
   window.VoiceControl = {
     start: function () { startVoice(false); },
     stop: function () { stopVoice(true); },
+    pause: pauseVoice,
+    resume: resumeVoice,
     togglePanel: togglePanel,
     execute: executeCommand,
     isSupported: supported,
-    isListening: function () { return listening; }
+    isListening: function () { return listening; },
+    isPaused: function () { return isPaused; }
   };
+
+  /* ── Settings pop-up wiring ── */
+  var settingsOpen = false;
+
+  function openSettings() {
+    settings.classList.add('is-open');
+    settingsOpen = true;
+    document.getElementById('vcNameInput').value = settingsState.voiceName || '';
+    document.getElementById('vcCustomNameInput').value = settingsState.customName || '';
+    renderAvatars();
+    renderVoices();
+    renderIslandPresets();
+  }
+
+  function closeSettings() {
+    settings.classList.remove('is-open');
+    settingsOpen = false;
+    stopTestAll();
+  }
+
+  panel.querySelector('#vcSettingsBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    openSettings();
+  });
+  document.getElementById('vcSettingsClose').addEventListener('click', closeSettings);
+
+  /* save */
+  document.getElementById('vcSaveBtn').addEventListener('click', function () {
+    var btn = document.getElementById('vcSaveBtn');
+    settingsState.voiceName = document.getElementById('vcNameInput').value.trim() || 'Default';
+    settingsState.customName = document.getElementById('vcCustomNameInput').value.trim() || '';
+    settingsState.savedAt = Date.now();
+    try { localStorage.setItem('voiceSettings', JSON.stringify(settingsState)); } catch (e) {}
+    /* Supabase sync for logged-in devices */
+    syncSettingsToSupabase();
+    btn.textContent = 'Saved ✓'; btn.classList.add('is-saving');
+    setTimeout(function () { btn.textContent = 'Save'; btn.classList.remove('is-saving'); closeSettings(); }, 700);
+    /* reflect name on main panel */
+    var tag = document.getElementById('vcNameTag');
+    if (tag) tag.textContent = settingsState.customName || settingsState.voiceName || 'Default';
+    subEl.textContent = settingsState.customName || settingsState.voiceName || 'Default';
+    say('Settings saved.');
+  });
+
+  /* ── avatars (10-12 SVG presets + Default label) ──
+  var avatarPresets = [
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><ellipse cx=\"26\" cy=\"26\" rx=\"2.5\" ry=\"3\" fill=\"#3b82f6\"/><ellipse cx=\"38\" cy=\"26\" rx=\"2.5\" ry=\"3\" fill=\"#3b82f6\"/><path d=\"M22 32q6 4 12 0\" stroke=\"#ef4444\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><circle cx=\"26\" cy=\"26\" r=\"3\" fill=\"#3b82f6\"/><circle cx=\"38\" cy=\"26\" r=\"3\" fill=\"#3b82f6\"/><path d=\"M24 34q4 4 8 0\" stroke=\"#ef4444\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><path d=\"M26 22q2 0 4 2l4 4\" stroke=\"#3b82f6\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M34 22q-2 0 -4 2l-4 4\" stroke=\"#3b82f6\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M24 34q6 4 12 0\" stroke=\"#ef4444\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><ellipse cx=\"26\" cy=\"25\" rx=\"3\" ry=\"3.5\" fill=\"#ef4444\"/><ellipse cx=\"38\" cy=\"25\" rx=\"3\" ry=\"3.5\" fill=\"#ef4444\"/><path d=\"M22 32q6 4 12 0\" stroke=\"#3b82f6\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><circle cx=\"27\" cy=\"27\" r=\"3\" fill=\"#94a3b8\"/><circle cx=\"37\" cy=\"27\" r=\"3\" fill=\"#94a3b8\"/><path d=\"M24 34q4 4 8 0\" stroke=\"#ef4444\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><path d=\"M22 26q2 0 4 2l4 4\" stroke=\"#3b82f6\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M34 26q-2 0 -4 2l-4 4\" stroke=\"#3b82f6\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"32\" cy=\"34\" r=\"2\" fill=\"#ef4444\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><ellipse cx=\"25\" cy=\"25\" rx=\"3\" ry=\"4\" fill=\"#3b82f6\"/><ellipse cx=\"39\" cy=\"25\" rx=\"3\" ry=\"4\" fill=\"#3b82f6\"/><path d=\"M24 34q6 4 12 0\" stroke=\"#ef4444\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><circle cx=\"26\" cy=\"26\" r=\"2.5\" fill=\"#ef4444\"/><circle cx=\"38\" cy=\"26\" r=\"2.5\" fill=\"#ef4444\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#3b82f6\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><path d=\"M24 24q2 0 4 2l4 4\" stroke=\"#94a3b8\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M32 24q-2 0 -4 2l-4 4\" stroke=\"#94a3b8\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M24 34q6 4 12 0\" stroke=\"#3b82f6\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/></svg>' },
+    { name: 'Default', svg: '<svg width="44" height="44" viewBox="0 0 64 64"><circle cx="32" cy="28" r="14" fill=\"#fafafa\" stroke=\"#cbd5e1\" stroke-width=\"1\"/><ellipse cx=\"26\" cy=\"26\" rx=\"3\" ry=\"3\" fill=\"#ef4444\"/><ellipse cx=\"38\" cy=\"26\" rx=\"3\" ry=\"3\" fill=\"#ef4444\"/><circle cx=\"32\" cy=\"34\" r=\"2.5\" fill=\"#94a3b8\"/></svg>' }
+  ];
+
+  function renderAvatars() {
+    var grid = document.getElementById('vcAvatars');
+    grid.innerHTML = '';
+    avatarPresets.forEach(function (p, i) {
+      var tile = document.createElement('div');
+      tile.className = 'vc-avatar-tile' + (i === settingsState.avatarIndex ? ' is-selected' : '');
+      tile.innerHTML = p.svg + '<span class="vc-avatar-label">Default</span>';
+      tile.addEventListener('click', function () {
+        settingsState.avatarIndex = i;
+        settingsState.avatarSrc = null;
+        settingsState.avatarKind = 'default';
+        renderAvatars();
+        applyAvatar();
+      });
+      grid.appendChild(tile);
+    });
+  }
+
+  /* ── voices (10-12 anime-character-mapped) ── */
+  var voiceList = [
+    { name: 'Naruto (Male)',   char: 'Naruto Uzumaki',   voice: 'Google US English Male',   lang: 'en-US' },
+    { name: 'Hinata (Female)', char: 'Hinata Hyuga',     voice: 'Google US English Female', lang: 'en-US' },
+    { name: 'Gojo (Male)',     char: 'Satoru Gojo',      voice: 'Microsoft David',          lang: 'en-US' },
+    { name: 'Alya (Female)',   char: 'Alya',             voice: 'Google UK English Female', lang: 'en-GB' },
+    { name: 'Luffy (Male)',    char: 'Monkey D. Luffy',  voice: 'Google US English Male',   lang: 'en-US' },
+    { name: 'Madara (Male)',   char: 'Madara Uchiha',    voice: 'Microsoft David',          lang: 'en-US' },
+    { name: 'Sakura (Female)', char: 'Sakura Haruno',    voice: 'Google US English Female', lang: 'en-US' },
+    { name: 'Sasuke (Male)',   char: 'Sasuke Uchiha',    voice: 'Microsoft David',          lang: 'en-US' },
+    { name: 'Nami (Female)',   char: 'Nami',             voice: 'Google UK English Female', lang: 'en-GB' },
+    { name: 'Itachi (Male)',   char: 'Itachi Uchiha',    voice: 'Microsoft David',          lang: 'en-US' },
+    { name: 'Mikasa (Female)', char: 'Mikasa Ackerman',  voice: 'Google US English Female', lang: 'en-US' },
+    { name: 'Levi (Male)',     char: 'Levi Ackerman',    voice: 'Microsoft David',          lang: 'en-US' }
+  ];
+  var synthUtter = null;
+  var testQueue = [];
+  var testIdx = 0;
+  var testTimer = null;
+
+  function renderVoices() {
+    var grid = document.getElementById('vcVoices');
+    grid.innerHTML = '';
+    voiceList.forEach(function (v, i) {
+      var tile = document.createElement('div');
+      tile.className = 'vc-voice-tile' + (i === settingsState.voiceIndex ? ' is-selected' : '');
+      tile.innerHTML = '<div class="vc-voice-name">' + v.name + '</div>'
+        + '<div class="vc-voice-char">' + v.char + '</div>'
+        + '<button type="button" class="vc-voice-test" data-i="' + i + '">Test</button>';
+      tile.querySelector('.vc-voice-test').addEventListener('click', function (e) {
+        e.stopPropagation();
+        settingsState.voiceIndex = i;
+        renderVoices();
+        sayTestVoice(v);
+      });
+      tile.addEventListener('click', function () {
+        settingsState.voiceIndex = i;
+        renderVoices();
+      });
+      grid.appendChild(tile);
+    });
+  }
+
+  function sayTestVoice(v) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance('This is my voice! Nice to meet you.');
+    u.lang = v.lang || 'en-US';
+    u.pitch = 1.1; u.rate = 1.0; u.volume = 1;
+    var voices = window.speechSynthesis.getVoices() || [];
+    var match = voices.find(function (vo) { return vo.lang && vo.lang.indexOf(v.lang) === 0 && vo.name.indexOf(v.voice) !== -1; });
+    if (!match) match = voices.find(function (vo) { return vo.lang && vo.lang.indexOf(v.lang) === 0; });
+    if (match) u.voice = match;
+    synthUtter = u;
+    u.onend = function () { synthUtter = null; };
+    window.speechSynthesis.speak(u);
+  }
+
+  function stopTestAll() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    synthUtter = null;
+    clearTimeout(testTimer);
+    testQueue = []; testIdx = 0;
+  }
+
+  document.getElementById('vcTestAll').addEventListener('click', function () {
+    stopTestAll();
+    testQueue = voiceList.map(function (v, i) { return { v: v, i: i }; });
+    testIdx = 0;
+    playNextTest();
+  });
+
+  function playNextTest() {
+    if (testIdx >= testQueue.length) { testQueue = []; testIdx = 0; return; }
+    var item = testQueue[testIdx++];
+    settingsState.voiceIndex = item.i;
+    renderVoices();
+    sayTestVoice(item.v);
+    testTimer = setTimeout(playNextTest, 2600);
+  }
+
+  /* ── Waifu List / AniList avatar fetch ── */
+  document.getElementById('vcOptWaifu').addEventListener('click', function () {
+    /* Try to open existing waifu list UI if present on the page */
+    var opened = false;
+    if (typeof window.openWaifus === 'function') { window.openWaifus(); opened = true; }
+    if (!opened) {
+      say('Waifu list not found on this page.');
+    }
+  });
+  document.getElementById('vcOptAniList').addEventListener('click', function () {
+    /* GraphQL fetch an avatar image from AniList (popular anime character cover) */
+    fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ query: 'query { Page(perPage: 1) { media(type: ANIME, sort: POPULARITY_DESC) { coverImage { extraLarge } title { romaji } } } }', variables: {} })
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      var m = data && data.data && data.data.Page && data.data.Page.media && data.data.Page.media[0];
+      if (m && m.coverImage && m.coverImage.extraLarge) {
+        settingsState.avatarSrc = m.coverImage.extraLarge;
+        settingsState.avatarKind = 'anilist';
+        settingsState.avatarIndex = -1;
+        renderAvatars();
+        applyAvatar();
+        say('AniList avatar fetched: ' + m.title.romaji);
+      } else { say('AniList fetch returned no avatar.'); }
+    }).catch(function () { say('AniList fetch failed.'); });
+  });
+
+  /* ── island presets (24 anime-inspired glow designs) ── */
+  var islandPresets = [
+    { key: 'cyan',   label: 'Cyan Core',   cls: 'vc-island-glow-cyan' },
+    { key: 'magenta',label: 'Magenta Flare',cls: 'vc-island-glow-magenta' },
+    { key: 'gold',   label: 'Gold Aura',   cls: 'vc-island-glow-gold' },
+    { key: 'green',  label: 'Green Pulse', cls: 'vc-island-glow-green' },
+    { key: 'purple', label: 'Purple Haze', cls: 'vc-island-glow-purple' },
+    { key: 'blue',   label: 'Blue Stream', cls: 'vc-island-glow-blue' },
+    { key: 'red',    label: 'Red Blaze',   cls: 'vc-island-glow-red' },
+    { key: 'indigo', label: 'Indigo Veil', cls: 'vc-island-glow-indigo' },
+    { key: 'teal',   label: 'Teal Tide',   cls: 'vc-island-glow-teal' },
+    { key: 'pink',   label: 'Pink Bloom',  cls: 'vc-island-glow-pink' },
+    { key: 'orange', label: 'Orange Flash',cls: 'vc-island-glow-orange' },
+    { key: 'rose',   label: 'Rose Glow',   cls: 'vc-island-glow-rose' },
+    { key: 'amber',  label: 'Amber Shine', cls: 'vc-island-glow-amber' },
+    { key: 'emerald',label: 'Emerald',    cls: 'vc-island-glow-emerald' },
+    { key: 'sky',    label: 'Sky Light',   cls: 'vc-island-glow-sky' },
+    { key: 'violet', label: 'Violet Aura', cls: 'vc-island-glow-violet' },
+    { key: 'fuchsia',label: 'Fuchsia',     cls: 'vc-island-glow-fuchsia' },
+    { key: 'lime',   label: 'Lime Zap',    cls: 'vc-island-glow-lime' },
+    { key: 'slate',  label: 'Slate Mist',  cls: 'vc-island-glow-slate' },
+    { key: 'stone',  label: 'Stone',       cls: 'vc-island-glow-stone' },
+    { key: 'neutral',label: 'Neutral',    cls: 'vc-island-glow-neutral' },
+    { key: 'aura',   label: 'Aura White',  cls: 'vc-island-glow-neutral' },
+    { key: 'void',   label: 'Void Black',  cls: 'vc-island-glow-neutral' },
+    { key: 'prism',  label: 'Prism',       cls: 'vc-island-glow-purple' }
+  ];
+
+  function renderIslandPresets() {
+    var grid = document.getElementById('vcIslandGrid');
+    grid.innerHTML = '';
+    islandPresets.forEach(function (p) {
+      var tile = document.createElement('div');
+      tile.className = 'vc-island-tile' + (settingsState.islandPreset === p.key ? ' is-selected' : '');
+      var dotCls = p.cls.replace('vc-island-glow-', 'vc-island-dot');
+      tile.innerHTML = '<div class="vc-island-preview ' + p.cls + '">'
+        + '<span class="voice-island-dot" style="background:' + dotColor(p.key) + ';box-shadow:0 0 8px ' + dotColor(p.key) + ';"></span>'
+        + '<span style="font-size:10px;color:#00e6ff;">≣</span>'
+        + '</div>'
+        + '<span class="vc-island-label">' + p.label + '</span>';
+      tile.addEventListener('click', function () {
+        settingsState.islandPreset = p.key;
+        renderIslandPresets();
+      });
+      grid.appendChild(tile);
+    });
+  }
+
+  function dotColor(key) {
+    var m = { cyan:'#2ee6a8',magenta:'#ff2d78',gold:'#ffd700',green:'#2ee6a8',purple:'#a855f7',blue:'#00e6ff',red:'#ff5c7a',indigo:'#6366f1',teal:'#14b8a6',pink:'#f472b6',orange:'#fb923c',rose:'#f43f5e',amber:'#f59e0b',emerald:'#10b981',sky:'#0ea5e9',violet:'#8b5cf6',fuchsia:'#e879f9',lime:'#84cc16',slate:'#94a3b8',stone:'#78716c',neutral:'#ffffff',aura:'#ffffff',void:'#000000',prism:'#8b5cf6' };
+    return m[key] || '#00e6ff';
+  }
+
+  /* ── Supabase settings sync (logged-in devices) ──
+  function syncSettingsToSupabase() {
+    try {
+      var SB_URL = 'https://ldzlefdklcgvqcbqibtt.supabase.co';
+      var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxkemxlZmRrbGNndnFjYnFpYnR0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwMzk1OTAsImV4cCI6MjA5NjYxNTU5MH0.X3TGuLIpjrnPXMgCv4ZKIIjB6pItPgkdebf4JPdhuYs';
+      fetch(SB_URL + '/rest/v1/voice_settings?select=id', {
+        headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+      }).then(function (r) { return r.json(); }).then(function (rows) {
+        var payload = { voice_name: settingsState.voiceName, custom_name: settingsState.customName, voice_index: settingsState.voiceIndex, island_preset: settingsState.islandPreset, avatar_index: settingsState.avatarIndex, updated_at: new Date().toISOString() };
+        if (rows && rows.length) {
+          fetch(SB_URL + '/rest/v1/voice_settings?id=eq.' + rows[0].id, { method: 'PATCH', headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        } else {
+          fetch(SB_URL + '/rest/v1/voice_settings', { method: 'POST', headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  /* expose name tag id on main panel header meta */
+  (function () {
+    var meta = panel.querySelector('.vc-head-meta');
+    if (meta) {
+      var title = meta.querySelector('.vc-title');
+      if (title) {
+        var tag = document.createElement('span');
+        tag.id = 'vcNameTag';
+        tag.className = 'vc-name-tag';
+        tag.textContent = settingsState.customName || settingsState.voiceName || 'Default';
+        title.parentNode.insertBefore(tag, title.nextSibling);
+      }
+    }
+  })();
 
   var st = document.createElement('style');
   st.textContent = '.vc-card-flash{outline:3px solid #ffd700 !important;outline-offset:3px;box-shadow:0 0 28px rgba(255,215,0,.65) !important;}';
