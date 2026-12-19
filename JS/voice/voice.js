@@ -18,22 +18,55 @@
   var restartTimer = null;
   var silenceTimer = null;
   var stopRequested = false;
+  var captureHadSpeech = false;
+  var captureFinalHandled = false;
+  var engineIdle = false;
+  var lastProcessedText = '';
+  var lastProcessedAt = 0;
+  var listenRestoreTimer = null;
+  var aiRequestSeq = 0;
+  var standbyDeadKeys = {};
+  var lastStandbyInfo = '';
+
+  /* Speech settles briefly after the last final/interim event before a
+     command fires, so a partial final word can merge with its trailing tail. */
+  var pendingSpeechCandidates = null;
+  var pendingSpeechInterim = '';
+  var pendingSpeechTimer = null;
+  var pendingSpeechUpdatedAt = 0;
+  var SPEECH_SETTLE_MS = 190;
+  var SPEECH_TAIL_SETTLE_MS = 320;
+  var SPEECH_MAX_SETTLE_MS = 950;
+
+  /* Optional audio-stream constraint probe (never blocks the Web Speech API). */
+  var audioConstraintCheckedThisSession = false;
 
   /* ── Context Memory ────────────────────────────────────────── */
   var context = {
     lastCommand: '',
+    lastRaw: '',
     lastTarget: null,
+    lastAction: '',
+    lastResult: '',
+    lastOpened: null,
     activeView: 'home',
-    history: []
+    history: [],
+    chatHistory: [],
+    recentActions: [],
+    lastTierTitle: '',
+    lastTier: '',
+    lastFilled: null,
+    processing: false,
+    asyncPending: false
   };
 
   /* ── Phonetic / Fuzzy Matcher & Constraints (Injected) ── */
   (function() {
     var s1 = document.createElement('script');
-    s1.src = 'JS/voice/voice-fuzzy.js?v=202612170002';
+    s1.src = 'JS/voice/voice-fuzzy.js?v=202612190012';
     document.head.appendChild(s1);
     var s2 = document.createElement('script');
-    s2.src = 'JS/voice/voice-constraints.js?v=202612170002';
+    s2.src = 'JS/voice/voice-constraints.js?v=202612190012';
     document.head.appendChild(s2);
   })();
 
@@ -73,7 +106,11 @@
   document.body.appendChild(island);
 
   /* Dragging state */
-  var drag = { active: false, x: 0, y: 0, offX: 0, offY: 0 };
+  var drag = {
+    active: false, moved: false, pointerId: null,
+    startX: 0, startY: 0, offX: 0, offY: 0,
+    suppressClick: false, suppressTimer: null
+  };
 
   var panel = document.createElement('div');
   panel.id = 'voiceAvatarPanel';
@@ -260,67 +297,170 @@
   var offBtn = panel.querySelector('#vcOffBtn');
 
   /* ── Island Drag & Click to Pause/Resume ─────────────────────── */
+  function restoreIslandPosition() {
+    try {
+      var saved = JSON.parse(localStorage.getItem('voiceIslandPos') || 'null');
+      if (!saved || typeof saved.left !== 'number' || typeof saved.top !== 'number') return;
+      var w = island.offsetWidth || 240, h = island.offsetHeight || 44;
+      var x = Math.max(8, Math.min(window.innerWidth - w - 8, saved.left));
+      var y = Math.max(8, Math.min(window.innerHeight - h - 8, saved.top));
+      island.style.left = x + 'px';
+      island.style.top = y + 'px';
+      island.style.transform = 'none';
+    } catch (e) {}
+  }
+  function saveIslandPosition() {
+    try {
+      var r = island.getBoundingClientRect();
+      localStorage.setItem('voiceIslandPos', JSON.stringify({
+        left: Math.round(r.left), top: Math.round(r.top)
+      }));
+    } catch (e) {}
+  }
   function initIslandEvents() {
-    island.addEventListener('click', function (e) {
-      if (e.target.closest('#voiceIslandClose')) return;
-      if (!listening && !isPaused) return;
-      if (isPaused) {
-        resumeVoice();
-      } else {
-        pauseVoice();
-      }
+    restoreIslandPosition();
+    var clickBurst = { count: 0, first: 0, timer: null };
+    function clearClickBurst() {
+      clickBurst.count = 0;
+      clickBurst.first = 0;
+      if (clickBurst.timer) { clearTimeout(clickBurst.timer); clickBurst.timer = null; }
+    }
+    window.addEventListener('resize', function () {
+      if (!island.style.left || !island.style.top) return;
+      var w = island.offsetWidth || 240, h = island.offsetHeight || 44;
+      var x = Math.max(8, Math.min(window.innerWidth - w - 8, parseFloat(island.style.left) || 8));
+      var y = Math.max(8, Math.min(window.innerHeight - h - 8, parseFloat(island.style.top) || 8));
+      island.style.left = x + 'px';
+      island.style.top = y + 'px';
     });
 
-    /* Touch & Mouse Dragging */
+    island.addEventListener('click', function (e) {
+      if (e.target.closest('#voiceIslandClose')) return;
+      if (drag.suppressClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (island.dataset && island.dataset.vcConfirm === '1') return;
+      if (window.VoiceConstraints && typeof window.VoiceConstraints.isActive === 'function' && window.VoiceConstraints.isActive()) return;
+      // Triple tap/click reopens the Voice Control popup; normal clicks
+      // still pause/resume immediately so single-tap stays responsive.
+      var now = Date.now();
+      if (!clickBurst.first || now - clickBurst.first > 800) {
+        clickBurst.count = 0;
+        clickBurst.first = now;
+      }
+      clickBurst.count++;
+      if (clickBurst.timer) { clearTimeout(clickBurst.timer); clickBurst.timer = null; }
+      if (clickBurst.count >= 3) {
+        clearClickBurst();
+        openPanel();
+        return;
+      }
+      clickBurst.timer = setTimeout(function () {
+        clickBurst.count = 0;
+        clickBurst.first = 0;
+        clickBurst.timer = null;
+      }, 820);
+      if (!listening && !isPaused) return;
+      if (isPaused) resumeVoice();
+      else pauseVoice(true);
+    });
+
+    function pointFrom(e) {
+      if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      if (e.changedTouches && e.changedTouches.length) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+      return { x: e.clientX, y: e.clientY };
+    }
     function onStart(e) {
       if (e.target.closest('#voiceIslandClose')) return;
-      drag.active = true;
-      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      if (e.type === 'mousedown' && e.button !== undefined && e.button !== 0) return;
+      if (e.type === 'pointerdown' && e.pointerType === 'mouse' && e.button !== 0) return;
+      var p = pointFrom(e);
       var rect = island.getBoundingClientRect();
-      drag.offX = clientX - rect.left;
-      drag.offY = clientY - rect.top;
-      island.style.transition = 'none';
+      drag.active = true;
+      drag.moved = false;
+      drag.pointerId = e.pointerId != null ? e.pointerId : null;
+      drag.startX = p.x;
+      drag.startY = p.y;
+      drag.offX = p.x - rect.left;
+      drag.offY = p.y - rect.top;
     }
-
     function onMove(e) {
       if (!drag.active) return;
-      e.preventDefault();
-      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      var clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      var x = clientX - drag.offX;
-      var y = clientY - drag.offY;
-      /* Constrain to screen */
-      x = Math.max(10, Math.min(window.innerWidth - island.offsetWidth - 10, x));
-      y = Math.max(10, Math.min(window.innerHeight - island.offsetHeight - 10, y));
+      if (drag.pointerId != null && e.pointerId != null && e.pointerId !== drag.pointerId) return;
+      var p = pointFrom(e);
+      var dx = p.x - drag.startX;
+      var dy = p.y - drag.startY;
+      if (!drag.moved && Math.sqrt(dx * dx + dy * dy) < 6) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        island.style.transition = 'none';
+      }
+      if (e.cancelable) e.preventDefault();
+      var x = p.x - drag.offX;
+      var y = p.y - drag.offY;
+      var w = island.offsetWidth || 240;
+      var h = island.offsetHeight || 44;
+      x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
+      y = Math.max(8, Math.min(window.innerHeight - h - 8, y));
       island.style.left = x + 'px';
       island.style.top = y + 'px';
       island.style.transform = 'none';
     }
-
-    function onEnd() {
+    function onEnd(e) {
       if (!drag.active) return;
+      if (drag.pointerId != null && e && e.pointerId != null && e.pointerId !== drag.pointerId) return;
+      var moved = drag.moved;
       drag.active = false;
+      drag.moved = false;
+      drag.pointerId = null;
       island.style.transition = '';
+      if (moved) {
+        clearClickBurst();
+        saveIslandPosition();
+        // Swallow the click the browser fires after a drag gesture.
+        drag.suppressClick = true;
+        if (drag.suppressTimer) clearTimeout(drag.suppressTimer);
+        drag.suppressTimer = setTimeout(function () {
+          drag.suppressClick = false;
+          drag.suppressTimer = null;
+        }, 180);
+      }
     }
 
-    island.addEventListener('mousedown', onStart);
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onEnd);
-
-    island.addEventListener('touchstart', onStart, { passive: false });
-    document.addEventListener('touchmove', onMove, { passive: false });
-    document.addEventListener('touchend', onEnd);
+    if (window.PointerEvent) {
+      island.addEventListener('pointerdown', onStart);
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
+    } else {
+      island.addEventListener('mousedown', onStart);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onEnd);
+      island.addEventListener('touchstart', onStart, { passive: true });
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('touchend', onEnd);
+      window.addEventListener('touchcancel', onEnd);
+    }
   }
 
-  function pauseVoice() {
+  function pauseVoice(silent) {
+    if (window.VoiceConstraints && window.VoiceConstraints.isActive && window.VoiceConstraints.isActive()) {
+      window.VoiceConstraints.cancel();
+    }
+    clearPendingSpeech();
     isPaused = true;
     listening = false;
-    if (rec && running) { try { rec.stop(); } catch (e) {} }
+    engineIdle = false;
+    stopRequested = true;
+    if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    if (listenRestoreTimer) { clearTimeout(listenRestoreTimer); listenRestoreTimer = null; }
+    if (rec && running) { try { rec.abort ? rec.abort() : rec.stop(); } catch (e) {} }
     running = false;
     clearSilenceTimer();
-    setIsland('paused', 'Paused (Tap to resume)');
-    say('Voice control paused.');
+    setIsland('paused', 'Paused — tap island to resume');
+    if (!silent) say('Voice control paused.');
   }
 
   function resumeVoice() {
@@ -328,18 +468,36 @@
     startVoice(false);
   }
 
+  function idleTimeoutMs() {
+    var secs = parseInt(settingsState.idleTimeout, 10);
+    if (!secs || secs < 5) secs = 15;
+    return secs * 1000;
+  }
   function resetSilenceTimer() {
     clearSilenceTimer();
     if (!listening || isPaused) return;
     silenceTimer = setTimeout(function () {
+      silenceTimer = null;
       if (listening && !isPaused) {
-        pauseVoice();
+        // Idle silence: stop the mic once, switch to Paused, wait for a tap.
+        pauseVoice(true);
       }
-    }, Math.max(5, parseInt(settingsState.idleTimeout, 10) || 15) * 1000);
+    }, idleTimeoutMs());
   }
 
   function clearSilenceTimer() {
     if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+  }
+  function scheduleListenRestore(ms) {
+    if (listenRestoreTimer) { clearTimeout(listenRestoreTimer); listenRestoreTimer = null; }
+    if (!listening || isPaused) return;
+    listenRestoreTimer = setTimeout(function () {
+      listenRestoreTimer = null;
+      if (!listening || isPaused || context.processing) return;
+      if (island.dataset && island.dataset.vcConfirm === '1') return;
+      if (window.VoiceConstraints && typeof window.VoiceConstraints.isActive === 'function' && window.VoiceConstraints.isActive()) return;
+      setIsland('listening', 'Listening… speak now');
+    }, ms || 2200);
   }
   var islandHideTimer = null;
   function islandDotColor(state) {
@@ -460,24 +618,259 @@
     return null;
   }
 
+  /* ── Microphone audio constraints ─────────────────────────────
+     Web Speech API creates its own internal stream; there is no public API
+     to pass echoCancellation/noiseSuppression/autoGainControl into it.
+     When the browser already granted mic permission we can safely preflight
+     a constrained stream, verify/apply constraints, release it, and then let
+     SpeechRecognition use the same permission — without a second prompt or
+     breaking browsers that do not expose mediaDevices/permissions. */
+  var AUDIO_CONSTRAINT_OPTIONS = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true
+  };
+  var micPermissionState = 'unknown';
+
+  function refreshMicPermission() {
+    try {
+      if (!navigator.permissions || typeof navigator.permissions.query !== 'function') return;
+      Promise.resolve(navigator.permissions.query({ name: 'microphone' })).then(function (status) {
+        if (!status) return;
+        if (status.state) micPermissionState = status.state;
+        try {
+          status.onchange = function () {
+            if (status.state) micPermissionState = status.state;
+          };
+        } catch (e) {}
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function applyStreamAudioConstraints(stream) {
+    if (!stream || typeof stream.getAudioTracks !== 'function') return;
+    var tracks = stream.getAudioTracks() || [];
+    for (var i = 0; i < tracks.length; i++) {
+      var tr = tracks[i];
+      if (!tr || typeof tr.applyConstraints !== 'function') continue;
+      try {
+        var made = tr.applyConstraints(AUDIO_CONSTRAINT_OPTIONS);
+        if (made && typeof made.catch === 'function') made.catch(function () {});
+      } catch (e) {}
+    }
+  }
+  function prepareAudioConstraints(done) {
+    var finished = false;
+    var timer = setTimeout(finish, 420);
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (typeof done === 'function') done();
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      finish();
+      return;
+    }
+    var request;
+    try {
+      request = navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: AUDIO_CONSTRAINT_OPTIONS.echoCancellation,
+          noiseSuppression: AUDIO_CONSTRAINT_OPTIONS.noiseSuppression,
+          autoGainControl: AUDIO_CONSTRAINT_OPTIONS.autoGainControl,
+          channelCount: 1
+        },
+        video: false
+      });
+    } catch (e) {
+      finish();
+      return;
+    }
+    Promise.resolve(request).then(function (stream) {
+      try {
+        applyStreamAudioConstraints(stream);
+        var tracks = stream && stream.getTracks ? stream.getTracks() : [];
+        for (var i = 0; i < tracks.length; i++) {
+          try { tracks[i].stop(); } catch (e2) {}
+        }
+      } catch (e3) {}
+      setTimeout(finish, 20);
+    }).catch(finish);
+  }
+
   /* ── Recognition lifecycle ─────────────────────────────────── */
+  function buildSpeechGrammar() {
+    try {
+      var GrammarList = window.SpeechGrammarList || window.webkitSpeechGrammarList;
+      if (!GrammarList) return null;
+      var seen = {}, hints = [];
+      function addHint(txt) {
+        var t = norm(txt);
+        if (!t || t.length < 3 || t.length > 42) return;
+        if (!/^[a-z0-9 ]+$/.test(t)) return;
+        if (seen[t]) return;
+        seen[t] = true;
+        hints.push(t);
+      }
+      // Command phrases + page/sidebar labels + well-known routes.
+      (typeof commandVocabulary !== 'undefined' ? commandVocabulary : []).slice(0, 80).forEach(addHint);
+      ['go home', 'open wish list', 'open tier list', 'open hot takes', 'open sudoku', 'open games hub',
+       'add naruto on tier s', 'download the tier list', 'hide stickman', 'show stickman', 'voice off',
+       'voice on', 'light theme', 'dark theme', 'scroll down', 'close it', 'anime duel'].forEach(addHint);
+      var side = document.querySelectorAll('#sideMenu a, #sideMenu button');
+      for (var i = 0; i < side.length && i < 30; i++) addHint(side[i].textContent || side[i].getAttribute('aria-label') || '');
+      var live = document.querySelectorAll('button, a, summary');
+      for (var j = 0; j < live.length && hints.length < 110; j++) {
+        var el = live[j];
+        if (el.closest && el.closest('#voiceAvatarPanel, #voiceIsland, .vc-settings-overlay')) continue;
+        var txt = (el.textContent || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+        if (txt && txt.length <= 36) addHint(txt);
+      }
+      if (!hints.length) return null;
+      var grammar = '#JSGF V1.0; grammar animehub; public <command> = ' + hints.slice(0, 100).join(' | ') + ' ;';
+      var list = new GrammarList();
+      list.addFromString(grammar, 0.7);
+      return list;
+    } catch (e) { return null; }
+  }
+
+  function clearPendingSpeech() {
+    if (pendingSpeechTimer) { clearTimeout(pendingSpeechTimer); pendingSpeechTimer = null; }
+    pendingSpeechCandidates = null;
+    pendingSpeechInterim = '';
+    pendingSpeechUpdatedAt = 0;
+  }
+  function mergeSpeechText(base, tail) {
+    base = cleanLabelRaw(base);
+    tail = cleanLabelRaw(tail);
+    if (!base) return tail;
+    if (!tail) return base;
+    var nb = norm(base), nt = norm(tail);
+    if (!nt) return base;
+    if (!nb) return tail;
+    if (nb === nt || (' ' + nb + ' ').indexOf(' ' + nt + ' ') !== -1) return base;
+    if ((' ' + nt + ' ').indexOf(' ' + nb + ' ') !== -1) return tail;
+    var bt = base.split(' ').filter(Boolean), tt = tail.split(' ').filter(Boolean);
+    var maxOverlap = Math.min(bt.length, tt.length);
+    for (var overlap = maxOverlap; overlap > 0; overlap--) {
+      var a = norm(bt.slice(bt.length - overlap).join(' '));
+      var b = norm(tt.slice(0, overlap).join(' '));
+      if (a && a === b) return bt.concat(tt.slice(overlap)).join(' ');
+    }
+    return base + ' ' + tail;
+  }
+  function mergeCandidateSets(base, next) {
+    if (!base || !base.length) {
+      return (next || []).map(function (c) { return { text: c.text, confidence: c.confidence || 0 }; });
+    }
+    if (!next || !next.length) return base;
+    var out = [];
+    var count = Math.max(base.length, next.length);
+    for (var i = 0; i < count; i++) {
+      var b = base[i] || base[base.length - 1];
+      var n = next[i] || next[next.length - 1];
+      out.push({
+        text: mergeSpeechText(b.text, n.text),
+        confidence: Math.max(b.confidence || 0, n.confidence || 0)
+      });
+    }
+    return out;
+  }
+  function speechPreviewText() {
+    if (!pendingSpeechCandidates && !pendingSpeechInterim) return '';
+    var finalText = pendingSpeechCandidates && pendingSpeechCandidates.length
+      ? pickBestCommandText(pendingSpeechCandidates)
+      : '';
+    return mergeSpeechText(finalText, pendingSpeechInterim);
+  }
+  function isNoisySpeech(text, candidates) {
+    var t = cleanLabelRaw(text);
+    if (!t) return true;
+    var n = norm(t);
+    if (!n || n.length < 2) return true;
+    if (/^(?:u+h?|u+m+|h?m+|a+h?|e+h?|e+r+m?|o+h?|h+a+n?|h+a+a+n?|the|a|an|and|or|to|of|it|is|i|you|we|they|he|she|ok|okay|ও|হুম|আ|এই|ওই|না|হ্যাঁ)$/.test(n)) return true;
+    var maxConf = 0;
+    var list = candidates || pendingSpeechCandidates || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && typeof list[i].confidence === 'number' && list[i].confidence > maxConf) maxConf = list[i].confidence;
+    }
+    if (maxConf > 0 && maxConf < 0.24 && n.split(' ').length <= 2) {
+      var commandScore = commandScoreForTranscript(t);
+      if (commandScore < 65) return true;
+    }
+    return false;
+  }
+  function schedulePendingSpeechFlush() {
+    if (!pendingSpeechCandidates || !pendingSpeechCandidates.length) return;
+    if (pendingSpeechTimer) clearTimeout(pendingSpeechTimer);
+    var now = Date.now();
+    if (!pendingSpeechUpdatedAt) pendingSpeechUpdatedAt = now;
+    var delay = pendingSpeechInterim ? SPEECH_TAIL_SETTLE_MS : SPEECH_SETTLE_MS;
+    var remaining = SPEECH_MAX_SETTLE_MS - (now - pendingSpeechUpdatedAt);
+    if (remaining < 0) remaining = 0;
+    pendingSpeechTimer = setTimeout(function () {
+      pendingSpeechTimer = null;
+      flushPendingSpeech();
+    }, Math.min(delay, remaining));
+  }
+  function flushPendingSpeech() {
+    if (pendingSpeechTimer) { clearTimeout(pendingSpeechTimer); pendingSpeechTimer = null; }
+    var candidates = pendingSpeechCandidates || [];
+    var tail = cleanLabelRaw(pendingSpeechInterim || '');
+    pendingSpeechCandidates = null;
+    pendingSpeechInterim = '';
+    pendingSpeechUpdatedAt = 0;
+    if (!candidates.length) return false;
+    if (tail) {
+      candidates = candidates.map(function (c) {
+        return { text: mergeSpeechText(c.text, tail), confidence: c.confidence || 0 };
+      });
+    }
+    var finalText = pickBestCommandText(candidates);
+    if (!finalText || isNoisySpeech(finalText, candidates)) return false;
+    var normFinal = norm(finalText);
+    var now = Date.now();
+    // Ignore the exact same final fragment arriving twice from some engines.
+    if (normFinal === lastProcessedText && now - lastProcessedAt < 650) return false;
+    lastProcessedText = normFinal;
+    lastProcessedAt = now;
+    captureFinalHandled = true;
+    heardEl.textContent = '“' + finalText.trim() + '”';
+    context.processing = true;
+    if (island.dataset && island.dataset.vcConfirm === '1' && window.VoiceConstraints) {
+      try { window.VoiceConstraints.cancel(); } catch (e) {}
+    }
+    setIsland('working', 'Processing command…');
+    var result = executeCommand(finalText, { candidates: candidates, fromVoice: true });
+    if (!context.asyncPending) context.processing = false;
+    return result !== false || context.asyncPending;
+  }
+
   function buildRecognition() {
     if (!supported) return null;
     var r = new SR();
     r.lang = lang;
-    r.continuous = false;
+    r.continuous = true;
     r.interimResults = true;
     r.maxAlternatives = 5;
 
-    var lastWasNoSpeech = false;
+    var sawNoSpeech = false;
     r.onstart = function () {
       running = true;
-      lastWasNoSpeech = false;
-      resetSilenceTimer();
-      if (listening && !isPaused) setIsland('listening', 'Listening… speak now');
+      sawNoSpeech = false;
+      engineIdle = false;
+      refreshMicPermission();
+      // Important: do NOT reset the idle timer here. Auto restarts used to make
+      // the 15s idle limit restart forever (and cause the 3s Pip loop).
+      if (listening && !isPaused && !context.processing) {
+        var preview = speechPreviewText();
+        setIsland('listening', preview || 'Listening… speak now');
+      }
     };
     r.onresult = function (ev) {
-      lastWasNoSpeech = false;
+      captureHadSpeech = true;
+      sawNoSpeech = false;
+      engineIdle = false;
       resetSilenceTimer();
       var candidates = [];
       var interimText = '';
@@ -490,18 +883,27 @@
             if (t) candidates.push({ text: t, confidence: typeof alt.confidence === 'number' ? alt.confidence : 0 });
           }
         } else {
-          interimText += res[0].transcript;
+          var first = res && res[0] && res[0].transcript ? String(res[0].transcript) : '';
+          if (first) interimText += first;
         }
       }
-      if (interimText.trim()) {
-        heardEl.textContent = '“' + interimText.trim() + '”';
-        setIsland('listening', interimText.trim().slice(0, 60));
-      }
+      var tail = cleanLabelRaw(interimText);
       if (candidates.length) {
-        var finalText = pickBestCommandText(candidates);
-        heardEl.textContent = '“' + finalText.trim() + '”';
-        setIsland('working', 'Processing command…');
-        executeCommand(finalText);
+        pendingSpeechCandidates = mergeCandidateSets(pendingSpeechCandidates, candidates);
+        if (!pendingSpeechUpdatedAt) pendingSpeechUpdatedAt = Date.now();
+      }
+      pendingSpeechInterim = tail;
+      // Do not execute yet: wait for the phrase to settle so a noisy partial
+      // final fragment can merge with a trailing interim/final chunk.
+      var preview = speechPreviewText();
+      if (preview) {
+        heardEl.textContent = '“' + preview + '”';
+        if (!context.processing && !(island.dataset && island.dataset.vcConfirm === '1')) {
+          setIsland('listening', preview.slice(0, 60));
+        }
+      }
+      if (pendingSpeechCandidates && pendingSpeechCandidates.length) {
+        schedulePendingSpeechFlush();
       }
     };
     r.onerror = function (ev) {
@@ -517,43 +919,91 @@
         panel.classList.add('is-open');
         setIsland('error', 'No microphone found — use text fallback');
       } else if (err === 'no-speech') {
-        /* Don't loop: let the 15s silence timer pause the mic instead of
-           restarting every ~3 seconds (causes the Pip loop on mobile). */
-        lastWasNoSpeech = true;
-        running = false;
+        /* Silence is not an error. Do not auto-restart in a loop; the idle
+           timer will pause the mic once and wait for an Island tap. */
+        sawNoSpeech = true;
+        captureHadSpeech = false;
+        engineIdle = true;
+        clearPendingSpeech();
       } else if (err === 'aborted') {
-        /* intentional */
-      } else if (listening && !isPaused && !stopRequested) {
-        scheduleRestart();
+        /* intentional pause/stop */
+      } else if (err === 'network') {
+        // Keep the idle timer alive, but don't spin restarts.
+        engineIdle = true;
       }
     };
     r.onend = function () {
       running = false;
-      if (listening && !isPaused && !stopRequested && !lastWasNoSpeech) {
-        scheduleRestart();
+      // Engine finished: flush any settled final chunk immediately instead of
+      // waiting out the settle timer.
+      if (pendingSpeechCandidates && pendingSpeechCandidates.length) flushPendingSpeech();
+      if (listening && !isPaused && !stopRequested) {
+        // Restart only after an actual spoken command so the user can chain
+        // commands. A silent session must end quietly (no 3s Pip loop).
+        if (captureHadSpeech && captureFinalHandled && !sawNoSpeech) {
+          scheduleRestart(320);
+        } else {
+          engineIdle = true;
+        }
       } else if (!listening) {
         micBtn.textContent = isPaused ? '▶ Resume' : '▶ Start';
         micBtn.classList.remove('is-live');
       }
-      lastWasNoSpeech = false;
+      sawNoSpeech = false;
     };
     return r;
   }
 
-  function scheduleRestart() {
+  function scheduleRestart(delay) {
     if (restartTimer) return;
+    if (!listening || isPaused || stopRequested) return;
     restartTimer = setTimeout(function () {
       restartTimer = null;
-      if (listening && !stopRequested && !running) startCapture();
-    }, 300);
+      if (listening && !isPaused && !stopRequested && !running) startCapture();
+    }, delay || 320);
+  }
+
+  function startCaptureNow() {
+    if (!supported) return;
+    if (!listening || isPaused || stopRequested) return;
+    if (running) return;
+    if (!rec) rec = buildRecognition();
+    if (!rec) return;
+    rec.lang = lang; /* dynamic language per settings */
+    try {
+      var grammar = buildSpeechGrammar();
+      if (grammar) rec.grammars = grammar;
+    } catch (e) {}
+    captureHadSpeech = false;
+    captureFinalHandled = false;
+    try { rec.start(); }
+    catch (e) {
+      // InvalidStateError can happen on some mobile browsers right after end.
+      if (e && e.name === 'InvalidStateError') {
+        running = false;
+        scheduleRestart(450);
+      } else {
+        engineIdle = true;
+      }
+    }
   }
 
   function startCapture() {
     if (!supported) return;
+    if (!listening || isPaused || stopRequested || running) return;
     if (!rec) rec = buildRecognition();
-    rec.lang = lang; /* dynamic language per settings */
-    try { rec.start(); }
-    catch (e) {}
+    if (!rec) return;
+    // Only preflight the constrained mic stream when permission is already
+    // granted (no second prompt). Otherwise keep the original synchronous
+    // Web Speech API start flow untouched.
+    if (!audioConstraintCheckedThisSession) {
+      audioConstraintCheckedThisSession = true;
+      if (micPermissionState === 'granted' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        prepareAudioConstraints(startCaptureNow);
+        return;
+      }
+    }
+    startCaptureNow();
   }
 
   function startVoice(fromSidebar) {
@@ -563,22 +1013,39 @@
       try { document.getElementById('vcTextInput').focus(); } catch (e) {}
       return;
     }
+    if (listening && running && !isPaused) return;
     listening = true;
     stopRequested = false;
     isPaused = false;
+    engineIdle = false;
+    captureHadSpeech = false;
+    captureFinalHandled = false;
+    lastProcessedText = '';
+    lastProcessedAt = 0;
+    context.processing = false;
+    clearPendingSpeech();
+    audioConstraintCheckedThisSession = false;
+    if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     panel.classList.remove('is-open');
     setIsland('listening', 'Listening… speak now');
+    resetSilenceTimer(); /* one full idle window from the moment mic starts */
     startCapture();
     if (fromSidebar) say('Voice control active. Listening.');
   }
 
   function stopVoice(announce) {
+    if (window.VoiceConstraints && window.VoiceConstraints.isActive && window.VoiceConstraints.isActive()) {
+      window.VoiceConstraints.cancel();
+    }
     listening = false;
     isPaused = false;
     stopRequested = true;
+    engineIdle = false;
+    clearPendingSpeech();
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    if (listenRestoreTimer) { clearTimeout(listenRestoreTimer); listenRestoreTimer = null; }
     clearSilenceTimer();
-    if (rec && running) { try { rec.stop(); } catch (e) {} }
+    if (rec && running) { try { rec.abort ? rec.abort() : rec.stop(); } catch (e) {} }
     running = false;
     micBtn.classList.remove('is-live');
     micBtn.textContent = '▶ Start';
@@ -597,7 +1064,7 @@
   /* ── Panel open/close ──────────────────────────────────────── */
   function openPanel() {
     panel.classList.add('is-open');
-    if (!listening) setIsland('', 'Voice Control');
+    if (!listening && !isPaused) setIsland('', 'Voice Control');
     if (settingsState.autoListen && supported && !listening && !isPaused) {
       startVoice(false);
     }
@@ -613,11 +1080,108 @@
     openPanel();
   }
 
-  /* ── Command execution ─────────────────────────────────────── */
+  /* ── Text normalisation & ASR / Bangla/Banglish canonicalisation ── */
   function norm(s) {
-    return (s || '').toLowerCase()
-      .replace(/[!?,;:'\"“”‘’()[\\]{}]/g, ' ')
+    s = String(s == null ? '' : s).toLowerCase();
+    try { s = s.normalize('NFC'); } catch (e) {}
+    s = s.replace(/[\u0300-\u036f]/g, '');
+    return s
+      .replace(/[\u200c\u200d\ufeff]/g, '')
+      .replace(/[^a-z0-9\u0980-\u09FF]+/g, ' ')
       .replace(/\s+/g, ' ').trim();
+  }
+  function englishDigits(s) {
+    var map = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+    return String(s || '').replace(/[০-৯]/g, function (d) { return map[d] || d; });
+  }
+  function applyBanglaCommandMap(s) {
+    return String(s || '')
+      .replace(/হোম\s*পেজ|হোমপেজ/g, ' home page ')
+      .replace(/হোমে|হোম/g, ' home ')
+      .replace(/হট\s*টেকস|হট\s*টেক্স|হট\s*টেক/g, ' hot takes ')
+      .replace(/উইশ\s*লিস্ট|উইশলিস্ট/g, ' wish list ')
+      .replace(/টিয়ার\s*লিস্ট|টায়ার\s*লিস্ট|টিয়ারলিস্ট|টায়ারলিস্ট/g, ' tier list ')
+      .replace(/অ্যানিমে\s*ডুয়েল|এনিমে\s*ডুয়েল|অ্যানিমে\s*যুদ্ধ|এনিমে\s*যুদ্ধ/g, ' anime duel ')
+      .replace(/এর\s*মধ্যে|এর\s*ভিতর|মধ্যে/g, ' between ')
+      .replace(/ভয়েস\s*বন্ধ|ভয়েস\s*অফ/g, ' voice off ')
+      .replace(/ভয়েস\s*চালু|ভয়েস\s*অন/g, ' voice on ')
+      .replace(/নিয়ে\s*যাও|নিয়ে\s*চলো|চলে\s*যাও|নিয়ে\s*চল/g, ' go ')
+      .replace(/ডাউনলোড\s*করো|ডাউনলোড\s*কর|ডাউনলোড/g, ' download ')
+      .replace(/এক্সপোর্ট\s*করো|এক্সপোর্ট\s*কর|এক্সপোর্ট/g, ' download ')
+      .replace(/বন্ধ\s*করো|বন্ধ\s*কর|বন্ধ\s*করে\s*দাও|বন্ধ/g, ' close ')
+      .replace(/খুলে\s*দাও|খুলে\s*দে|খোলো|খুলো|ওপেন\s*করো|ওপেন\s*কর|ওপেন/g, ' open ')
+      .replace(/লুকিয়ে\s*ফেলো|লুকিয়ে\s*ফেল|লুকাও|লুকান|হাইড\s*করো|হাইড/g, ' hide ')
+      .replace(/দেখাও|দেখান|শো\s*করো|শো/g, ' show ')
+      .replace(/যোগ\s*করো|যোগ\s*কর|অ্যাড\s*করো|অ্যাড\s*কর|ঢোকাও|রাখো|রাখ/g, ' add ')
+      .replace(/মুছে\s*ফেলো|মুছে\s*ফেল|মুছো|রিমুভ\s*করো|রিমুভ|ডিলিট\s*করো|ডিলিট/g, ' remove ')
+      .replace(/খেলো|খেলতে|খেল/g, ' play ')
+      .replace(/খুঁজো|খোঁজো|সার্চ\s*করো|সার্চ/g, ' search ')
+      .replace(/পোস্ট\s*করো|পোস্ট\s*কর|পোস্ট/g, ' post ')
+      .replace(/সাবমিট\s*করো|সাবমিট/g, ' submit ')
+      .replace(/লেখো|লিখো|লিখুন/g, ' write ')
+      .replace(/বলো|বলুন/g, ' say ')
+      .replace(/কমাণ্ড|কমান্ড/g, ' command ')
+      .replace(/কার্ড/g, ' card ')
+      .replace(/নম্বর|নাম্বার/g, ' number ')
+      .replace(/স্টিকম্যান/g, ' stickman ')
+      .replace(/সুডোকু/g, ' sudoku ')
+      .replace(/টিয়ার|টায়ার/g, ' tier ')
+      .replace(/লিস্ট/g, ' list ')
+      .replace(/অ্যানিমে|এনিমে/g, ' anime ')
+      .replace(/ডুয়েল|যুদ্ধ|লড়াই/g, ' duel ')
+      .replace(/বনাম|ভার্সাস/g, ' vs ')
+      .replace(/এবং|আর/g, ' and ')
+      .replace(/(^|\s)ও(\s|$)/g, '$1 and $2')
+      .replace(/করো|কর|করা|করে|করুন/g, ' do ')
+      .replace(/যাও|যান|চলো/g, ' go ')
+      .replace(/নাম/g, ' name ')
+      .replace(/পেজ/g, ' page ')
+      .replace(/গেম/g, ' game ')
+      .replace(/ভয়েস\s*কন্ট্রোল|ভয়েস/g, ' voice ')
+      .replace(/\bঅফ\b/g, ' off ');
+  }
+  function applySpeechCorrections(s) {
+    return String(s || '')
+      .replace(/\bhomepage\b/g, 'home page')
+      .replace(/\bhome\s*(?:pact|pacte|peg|pej|pag|patch|pge|paje|paaj)\b/g, 'home page')
+      .replace(/\b(?:go|take|back|open|show)\s+(?:to\s+)?home\s+page\b/g, 'go home')
+      .replace(/\b(?:go|take|back|open|show)\s+homepage\b/g, 'go home')
+      .replace(/\bhot\s*(?:takes?|teks?|tex|taks?|tech|teck|tak)\b/g, 'hot takes')
+      .replace(/\b(?:tear|tire|teer|tier)\s*(?:list|lest|least)\b/g, 'tier list')
+      .replace(/\btierlist\b/g, 'tier list')
+      .replace(/\b(?:wish|wesh)\s*(?:list|lest|least)\b/g, 'wish list')
+      .replace(/\bwishlist\b/g, 'wish list')
+      .replace(/\banime\s+(?:jewel|jwell|duol|dual|deul)\b/g, 'anime duel')
+      .replace(/\b(?:suduko|sodoku|sudoko|sudokhu|suduku)\b/g, 'sudoku')
+      .replace(/\bstick\s*men\b|\bstick\s*man\b|\bstickmen\b/g, 'stickman')
+      .replace(/\b(?:downlod|downlaod|downlode|downlaud)\b/g, 'download')
+      .replace(/\b(?:opne|opn|opem|oppen)\b/g, 'open')
+      .replace(/\b(?:cloze|clos|clsoe)\b/g, 'close')
+      .replace(/\b(?:plz|pls|please)\b/g, ' ')
+      .replace(/\b(?:niye\s+jao|niye\s+ja|niye\s+cholo)\b/g, 'go')
+      .replace(/\b(?:bondho\s+koro|bondho\s+kor|bondho)\b/g, 'close')
+      .replace(/\b(?:khulo|kholo|khule\s+dao|kholo\s+do)\b/g, 'open')
+      .replace(/\b(?:chalao|chalan|chalu\s+koro)\b/g, 'play')
+      .replace(/\b(?:lukao|luka|hide\s+koro)\b/g, 'hide')
+      .replace(/\b(?:dekhao|dekha|dekhan)\b/g, 'show')
+      .replace(/\b(?:khojo|khujo|search\s+koro)\b/g, 'search')
+      .replace(/\b(?:likho|lekho|likh)\b/g, 'write')
+      .replace(/\b(?:bharo|bhor|fill\s+koro)\b/g, 'fill')
+      .replace(/\b(?:koro|kor|kro|karo|koren|kore)\b/g, 'do')
+      .replace(/\b(?:dao|de|den)\b/g, 'do')
+      .replace(/\b(?:jao|ja|jabo|cholo|chol)\b/g, 'go');
+  }
+  function canonicalizeCommand(raw) {
+    var s = norm(raw);
+    s = englishDigits(s);
+    s = applyBanglaCommandMap(s);
+    s = numberWordsToDigits(s);
+    s = applySpeechCorrections(s);
+    s = englishDigits(s)
+      .replace(/\bgo\s+to\s+home\s+page\b/g, 'go home')
+      .replace(/\bhome\s+page\b/g, 'home page')
+      .replace(/\s+/g, ' ').trim();
+    return s;
   }
   function call(fn) { if (typeof fn === 'function') fn(); }
   function clickEl(sel) {
@@ -625,34 +1189,62 @@
     if (el) { el.click(); return true; }
     return false;
   }
+  function rememberAction(action, label, extra) {
+    context.lastAction = action || '';
+    context.lastTarget = label || null;
+    if (action === 'open') context.lastOpened = label || null;
+    if (extra) {
+      Object.keys(extra).forEach(function (k) { context[k] = extra[k]; });
+    }
+    if (action) {
+      context.recentActions.push({ action: action, label: label || '', at: Date.now() });
+      if (context.recentActions.length > 12) context.recentActions.shift();
+    }
+  }
 
+  /* ── Anime card lookup & navigation ────────────────────────── */
+  function titleMatchScore(query, title) {
+    var q = norm(query), t = norm(title);
+    if (!q || !t) return 0;
+    var qc = q.replace(/\s+/g, ''), tc = t.replace(/\s+/g, '');
+    if (qc === tc) return 100;
+    if (tc.indexOf(qc) !== -1 || qc.indexOf(tc) !== -1) {
+      return qc.length >= 3 ? 86 : 0;
+    }
+    var qToks = q.split(' '), tToks = t.split(' ');
+    var hit = 0, phit = 0;
+    for (var i = 0; i < qToks.length; i++) {
+      if (qToks[i].length <= 1) continue;
+      var best = 0;
+      for (var j = 0; j < tToks.length; j++) {
+        var sim = window.FuzzyMatcher && window.FuzzyMatcher.tokenSimilarity
+          ? window.FuzzyMatcher.tokenSimilarity(qToks[i], tToks[j])
+          : (qToks[i] === tToks[j] ? 1 : 0);
+        if (sim > best) best = sim;
+      }
+      if (best >= 0.86) hit++;
+      if (best >= 0.7) phit++;
+    }
+    if (hit) return Math.round((hit / qToks.length) * 86 + (hit === qToks.length ? 4 : 0));
+    if (phit) return Math.round((phit / qToks.length) * 68);
+    var fuzzy = window.FuzzyMatcher ? window.FuzzyMatcher.phraseScore(q, t) : 0;
+    return fuzzy >= 0.7 ? Math.round(fuzzy * 75) : 0;
+  }
   function findCardByTitle(query) {
-    var q = norm(query).replace(/\s+/g, '');
+    var q = norm(query);
     if (!q) return null;
-    var cards = document.querySelectorAll('#grid .card');
+    var cards = document.querySelectorAll('#grid .card:not(.award-clone)');
     var best = null, bestScore = -1;
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i];
-      var t = (c.querySelector('.title') || {}).textContent ||
-               c.getAttribute('data-anime') || c.getAttribute('data-title') ||
-               (c.querySelector('[data-title]') || {}).getAttribute('data-title') ||
-               (c.querySelector('.card-title,.anime-title,h3') || {}).textContent || '';
-      var tn = norm(t).replace(/\s+/g, '');
-      if (!tn) continue;
-      var score = 0;
-      if (tn === q) score = 100;
-      else if (tn.indexOf(q) !== -1 || q.indexOf(tn) !== -1) score = 80;
-      else {
-        var words = norm(query).split(' ').filter(function (w) { return w.length > 2; });
-        var hit = 0;
-        words.forEach(function (w) { if (tn.indexOf(w) !== -1) hit++; });
-        score = words.length ? Math.round((hit / words.length) * 60) : 0;
-      }
+      var titleEl = c.querySelector('.title, .card-title, .anime-title, h3, h4, .card-front h3');
+      var t = (titleEl && (titleEl.getAttribute('data-title') || titleEl.textContent)) ||
+              c.getAttribute('data-anime') || c.getAttribute('data-title') || '';
+      var score = titleMatchScore(q, t);
       if (score > bestScore) { bestScore = score; best = c; }
     }
-    return bestScore >= 40 ? best : null;
+    return bestScore >= 58 ? best : null;
   }
-
   function goToCard(num) {
     if (typeof window.goHome === 'function') window.goHome();
     var cards = document.querySelectorAll('#grid .card');
@@ -660,79 +1252,126 @@
       var numEl = cards[i].querySelector('.number');
       var n = numEl ? parseInt((numEl.textContent || '').replace(/\D/g, ''), 10) : 0;
       if (n === num) {
-        cards[i].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        try { cards[i].scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
         cards[i].classList.add('vc-card-flash');
-        setTimeout(function (c) { c.classList.remove('vc-card-flash'); }, 2600, cards[i]);
+        (function (card) { setTimeout(function () { card.classList.remove('vc-card-flash'); }, 2600); })(cards[i]);
         return true;
       }
     }
     return false;
   }
 
+  /* ── Anime Duel parser / runner ────────────────────────────── */
+  function parseDuelRequest(raw, s) {
+    if (!s) return null;
+    var wants = /\b(?:duel|battle|versus|vs)\b/.test(s);
+    if (!wants) return null;
+    var t = ' ' + s + ' ';
+    t = t.replace(/^\s*(?:please\s+)?(?:open|start|play|begin|run|create|do|make|go\s+to|show)\s+/, ' ');
+    t = t.replace(/\b(?:anime\s+)?(?:duel|battle)\b/g, ' ');
+    t = t.replace(/\bbetween\b/g, ' ');
+    for (var k = 0; k < 4; k++) {
+      t = t.replace(/\s+(?:do|go|please|now|for\s+me)\s*$/, ' ');
+    }
+    t = t.replace(/\s+/g, ' ').trim();
+    if (!t) return null;
+    var parts = null;
+    var seps = [
+      /\s+(?:vs|versus)\s+/,
+      /\s+against\s+/,
+      /\s+with\s+/,
+      /\s+and\s+/
+    ];
+    for (var i = 0; i < seps.length; i++) {
+      var m = t.match(seps[i]);
+      if (m && m.index > 0) {
+        var a = t.slice(0, m.index).trim();
+        var b = t.slice(m.index + m[0].length).trim();
+        if (a && b) { parts = [a, b]; break; }
+      }
+    }
+    if (!parts) return null;
+    var cleanTitle = function (x) {
+      return x.replace(/^(?:the\s+)?(?:anime\s+)?/, '')
+        .replace(/\s+(?:anime|duel|battle|do|go|please|now)$/g, '')
+        .replace(/\s+/g, ' ').trim();
+    };
+    var titleA = cleanTitle(parts[0]);
+    var titleB = cleanTitle(parts[1]);
+    if (!titleA || !titleB) return null;
+    return { a: titleA, b: titleB };
+  }
   function runDuelBetween(a, b) {
     var DS = window.DuelSystem;
     if (!DS || typeof DS.toggle !== 'function' || !DS.state) {
-      setIsland('error', 'Duel system not found');
+      fail('Duel system not found');
       return false;
     }
     if (typeof window.goHome === 'function') window.goHome();
     if (!DS.state.isActive) {
       DS.toggle();
       if (!DS.state.isActive) {
-        setIsland('error', 'Duel only activates on Home page');
+        fail('Duel only activates on the Home page');
         return false;
       }
     }
     var c1 = findCardByTitle(a), c2 = findCardByTitle(b);
     if (!c1 || !c2) {
-      setIsland('error', 'Duel: "' + (c1 ? '' : a) + (c1 || c2 ? '' : ' / ') + (c2 ? '' : b) + '" card not found');
+      var missing = [];
+      if (!c1) missing.push(a);
+      if (!c2) missing.push(b);
+      fail('Duel: "' + missing.join('" and "') + '" card not found');
       return false;
     }
     [c1, c2].forEach(function (card, idx) {
       setTimeout(function () {
         card.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-      }, 350 + idx * 450);
+      }, 320 + idx * 430);
     });
-    setIsland('success', '⚔️ Duel: ' + a + ' vs ' + b);
-    say('Duel started.');
+    rememberAction('duel', a + ' vs ' + b, {
+      activeView: 'duel',
+      lastDuel: { a: a, b: b }
+    });
+    ok('⚔️ Duel: ' + a + ' vs ' + b);
     return true;
   }
 
+  /* ── Game name aliases ─────────────────────────────────────── */
   var gameAliases = {
     'quest': 'quest', 'anime quest': 'quest', 'trivia': 'quest',
-    'tournament': 'tournament', 'bracket': 'tournament', 'anime tournament': 'tournament',
-    'guess the anime': 'card', 'guess anime': 'card', 'guess': 'card', 'clues': 'card',
-    'guess the character': 'character', 'character': 'character', 'shadow': 'character',
-    'emoji': 'emoji', 'emoji anime': 'emoji',
-    'true or false': 'truefalse', 'truefalse': 'truefalse', 'facts': 'truefalse',
-    'title scramble': 'scramble', 'scramble': 'scramble',
-    'initials': 'initials', 'initials challenge': 'initials',
-    'memory': 'memory', 'anime memory': 'memory',
-    'timeline': 'timeline', 'timeline rush': 'timeline',
-    'duel rush': 'fight', 'anime duel rush': 'fight', 'fight': 'fight', 'duel game': 'fight',
-    'strongest': 'power', 'strongest round': 'power', 'power': 'power', 'power fight': 'power',
-    'genre rush': 'genre', 'genre game': 'genre',
-    'arcade': 'arcade', 'action arcade': 'arcade',
-    'relic hunt': 'relic', 'relic': 'relic',
-    'chakra tug of war': 'tug', 'tug of war': 'tug', 'tug': 'tug',
-    'kunai': 'kunai', 'kunai reflex duel': 'kunai',
-    'tic tac toe': 'ttt', 'tic tac': 'ttt', 'tictac': 'ttt', 'ttt': 'ttt',
-    'emoji quote duel': 'quote', 'quote duel': 'quote', 'quote': 'quote',
-    'relic dash': 'relicdash', 'relicdash': 'relicdash',
-    'aura seal': 'auraseal', 'auraseal': 'auraseal',
-    'twin orb': 'twinorb', 'twinorb': 'twinorb',
-    'rune grid': 'runegrid', 'runegrid': 'runegrid', 'rune': 'runegrid',
-    'sudoku': 'ciphergrid', 'cipher grid': 'ciphergrid', 'ciphergrid': 'ciphergrid', 'anime sudoku': 'ciphergrid',
-    'tenfold': 'tenfold', 'fate dice': 'fatedice', 'fatedice': 'fatedice', 'dice': 'fatedice',
-    'stampede': 'stampede', 'triple seal': 'tripleseal', 'tripleseal': 'tripleseal',
-    'frame shift': 'frameshift', 'frameshift': 'frameshift', 'slide puzzle': 'frameshift',
-    'barrier clash': 'barrierclash', 'barrierclash': 'barrierclash',
-    'quad seal': 'quadseal', 'quadseal': 'quadseal',
-    'wordle': 'wordle', 'word game': 'wordle'
+    'tournament': 'tournament', 'anime tournament': 'tournament', 'bracket': 'tournament',
+    'guess the anime': 'card', 'guess anime': 'card', 'clue game': 'card', 'clues game': 'card',
+    'guess the character': 'character', 'character guess': 'character', 'guess character': 'character',
+    'emoji anime': 'emoji', 'emoji game': 'emoji',
+    'true or false': 'truefalse', 'true false': 'truefalse', 'truefalse': 'truefalse',
+    'title scramble': 'scramble', 'scramble': 'scramble', 'title scramble game': 'scramble',
+    'initials challenge': 'initials', 'initials': 'initials', 'initial game': 'initials',
+    'anime memory': 'memory', 'memory game': 'memory', 'memory': 'memory',
+    'timeline rush': 'timeline', 'timeline': 'timeline', 'timeline game': 'timeline',
+    'anime duel rush': 'fight', 'duel rush': 'fight', 'fight game': 'fight', 'anime fight': 'fight',
+    'strongest round': 'power', 'power game': 'power',
+    'genre rush': 'genre', 'genre game': 'genre', 'guess genre': 'genre',
+    'action arcade': 'arcade', 'arcade': 'arcade', 'itch game': 'arcade', 'itch games': 'arcade',
+    'anime relic hunt': 'relic', 'relic hunt': 'relic', 'relic': 'relic',
+    'chakra tug of war': 'tug', 'tug of war': 'tug', 'tug': 'tug', 'chakra tug': 'tug',
+    'kunai reflex duel': 'kunai', 'kunai reflex': 'kunai', 'kunai': 'kunai', 'reflex duel': 'kunai',
+    'anime tic tac toe': 'ttt', 'tic tac toe': 'ttt', 'ttt': 'ttt',
+    'emoji and quote duel': 'quote', 'emoji quote duel': 'quote', 'quote duel': 'quote',
+    'relic dash': 'relicdash', 'card arena': 'relicdash', 'relicdash': 'relicdash',
+    'aura seal': 'auraseal', 'aura seal reflex': 'auraseal', 'auraseal': 'auraseal',
+    'twin orb': 'twinorb', 'twin orb relic hunt': 'twinorb', 'twinorb': 'twinorb',
+    'rune grid': 'runegrid', 'rune grid shatter': 'runegrid', 'runegrid': 'runegrid',
+    'tenfold': 'tenfold', 'pair seal': 'tenfold', 'tenfold pair seal': 'tenfold',
+    'fate dice': 'fatedice', 'fatedice': 'fatedice', 'dice game': 'fatedice',
+    'stampede': 'stampede', 'stampede surge': 'stampede', 'beast and blade': 'stampede',
+    'triple seal': 'tripleseal', 'relic triad': 'tripleseal', 'tripleseal': 'tripleseal',
+    'frame shift': 'frameshift', 'anime slide': 'frameshift', 'frameshift': 'frameshift', 'slide puzzle': 'frameshift',
+    'barrier clash': 'barrierclash', 'brick blast': 'barrierclash', 'barrierclash': 'barrierclash',
+    'quad seal': 'quadseal', 'connect four': 'quadseal', 'quadseal': 'quadseal', '4 in a row': 'quadseal',
+    'sudoku': 'ciphergrid', 'anime sudoku': 'ciphergrid', 'sudoku game': 'ciphergrid',
+    'cipher grid': 'ciphergrid', 'ciphergrid': 'ciphergrid', 'cipher grid anime sudoku': 'ciphergrid'
   };
-  function gameKeyFromText(txt) {
-    var t = norm(txt);
-    if (!t) return null;
+  function gameKeyFromText(t) {
     var compact = t.replace(/\s+/g, '');
     var keys = Object.keys(gameAliases);
     var i, k;
@@ -744,20 +1383,56 @@
       k = keys[i];
       if ((' ' + t + ' ').indexOf(' ' + k + ' ') !== -1) return gameAliases[k];
     }
+    if (window.AnimeGames && Array.isArray(window.AnimeGames.games)) {
+      for (i = 0; i < window.AnimeGames.games.length; i++) {
+        var g = window.AnimeGames.games[i];
+        if (!g || !g.title) continue;
+        var gt = norm(g.title);
+        if (t === gt || compact === gt.replace(/\s+/g, '') || (' ' + t + ' ').indexOf(' ' + gt + ' ') !== -1) return g.key;
+        var toks = gt.split(' ').filter(function (x) { return x.length > 2; });
+        if (toks.length >= 2 && toks.every(function (tok) { return hasWord(t, tok); })) return g.key;
+      }
+    }
     for (i = 0; i < keys.length; i++) {
       k = keys[i];
-      var toks = k.split(' ');
-      var all = toks.every(function (tok) { return hasWord(t, tok); });
-      if (all) return gameAliases[k];
+      var toks2 = k.split(' ');
+      if (toks2.length > 1 && toks2.every(function (tok) { return hasWord(t, tok); })) return gameAliases[k];
     }
     return null;
   }
   function openGameByName(q) {
     var key = gameKeyFromText(q);
-    call(window.openGamesHub);
-    if (key && window.AnimeGames && typeof window.AnimeGames._openGameScreen === 'function') {
-      setTimeout(function () { window.AnimeGames._openGameScreen(key); }, 450);
+    if (!key) {
+      if (typeof window.openGamesHub === 'function') window.openGamesHub();
+      return null;
     }
+    if (typeof window.openGamesHub === 'function') {
+      window.openGamesHub();
+    } else if (window.AnimeGames && typeof window.AnimeGames.open === 'function') {
+      window.AnimeGames.open();
+    }
+    if (key === 'quest') {
+      var qbtn = document.getElementById('animeQuestBtn');
+      if (qbtn) qbtn.click();
+      return key;
+    }
+    if (key === 'tournament' && typeof window.openTournament === 'function') {
+      window.openTournament();
+      return key;
+    }
+    var tries = 0;
+    function launch() {
+      if (window.AnimeGames && typeof window.AnimeGames._openGameScreen === 'function') {
+        try {
+          window.AnimeGames._openGameScreen(key);
+          return;
+        } catch (e) {}
+      }
+      tries++;
+      if (tries < 10) setTimeout(launch, 160);
+    }
+    setTimeout(launch, 260);
+    return key;
   }
 
   /* ── fuzzy / typo-tolerant matching ────────────────────────── */
@@ -852,146 +1527,2201 @@
     return out.join(' ');
   }
 
-  /* ── Dynamic Element Recognition ───────────────────────────── */
-  function discoverActionableElements() {
-    var selectors = 'button, a, input, select, textarea, [onclick], [role="button"], .card, .ag-game-tile';
-    var els = Array.from(document.querySelectorAll(selectors));
-    var actionables = [];
-
-    els.forEach(function (el) {
-      if (el.offsetParent === null) return; /* hidden */
-      var text = (el.textContent || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.value || '').trim();
-      if (!text || text.length > 50) return;
-      actionables.push({
-        element: el,
-        text: norm(text),
-        rawText: text
-      });
-    });
-
-    return actionables;
+  /* ── Dynamic Page Element & Context Recognition ───────────── */
+  function ok(msg) {
+    msg = String(msg == null ? '' : msg);
+    context.lastResult = msg;
+    setIsland('success', msg);
+    say(msg.replace(/[⚔🎙✨🔥]/g, '').trim());
+    scheduleListenRestore();
+  }
+  function fail(msg) {
+    msg = String(msg == null ? '' : msg);
+    context.lastResult = msg;
+    setIsland('error', msg);
   }
 
-  function matchDynamicElement(query) {
+  function isVisibleEl(el) {
+    if (!el || !el.isConnected) return false;
+    try {
+      if (el.getClientRects().length === 0) return false;
+      var node = el;
+      while (node && node.nodeType === 1) {
+        var cs = window.getComputedStyle ? window.getComputedStyle(node) : null;
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.pointerEvents === 'none' || parseFloat(cs.opacity || '1') <= 0.01)) return false;
+        if (node.hidden || (node.getAttribute && node.getAttribute('aria-hidden') === 'true')) return false;
+        if (node === document.body || node === document.documentElement) break;
+        node = node.parentElement;
+      }
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    } catch (e) { return false; }
+  }
+  function inVoiceUI(el) {
+    return !!(el && el.closest && el.closest('#voiceAvatarPanel, #voiceIsland, .vc-settings-overlay, .vc-waifu-banner, .vc-waifu-confirm'));
+  }
+  function cleanLabelRaw(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u200c\u200d\ufeff]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function rawLabelForElement(el) {
+    var raw = '';
+    if (el.matches && el.matches('.card')) {
+      var ctitle = el.querySelector('.title, .card-title, .anime-title, h3, h4, .card-front h3');
+      raw = (ctitle && (ctitle.getAttribute('data-title') || ctitle.textContent)) || el.getAttribute('data-anime') || el.getAttribute('data-title') || '';
+    } else if (el.matches && el.matches('.waifu-card')) {
+      var wt = el.querySelector('.waifu-info h3, h3');
+      raw = wt ? wt.textContent : '';
+    } else if (el.matches && (el.matches('.ag-game') || el.matches('.ag-game-tile'))) {
+      var gt = el.querySelector('.ag-game-title');
+      raw = gt ? gt.textContent : '';
+    } else if (el.matches && el.matches('.pill')) {
+      raw = el.getAttribute('data-genre') || el.textContent;
+    } else {
+      if (el.tagName === 'INPUT') {
+        raw = el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('value') || el.value || el.getAttribute('placeholder') || '';
+      } else {
+        raw = el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('data-title') || el.textContent || '';
+        if (!cleanLabelRaw(raw) || cleanLabelRaw(raw).length > 65) {
+          var img = el.querySelector && el.querySelector('img[alt]');
+          if (img && img.getAttribute('alt')) raw = img.getAttribute('alt');
+        }
+      }
+    }
+    raw = cleanLabelRaw(raw);
+    if (!raw) raw = cleanLabelRaw(el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('data-title') || el.id || '');
+    return raw;
+  }
+  function discoverActionableElements() {
+    var selectors = 'button, a, [role="button"], [onclick], input[type="button"], input[type="submit"], ' +
+                    '.card, .waifu-card, .ag-game, .ag-game-tile, .pill, .tl2-chip, .tl2-tag, summary, ' +
+                    '[data-cmd], [data-tier], [data-act], [tabindex]:not([tabindex="-1"])';
+    var els;
+    try { els = Array.prototype.slice.call(document.querySelectorAll(selectors)); } catch (e) { return []; }
+    var actionables = [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (inVoiceUI(el)) continue;
+      if (el.disabled) continue;
+      var fromMenu = !!(el.closest && el.closest('#sideMenu'));
+      var visible = isVisibleEl(el);
+      if (!visible && !fromMenu) continue;
+      var rawText = rawLabelForElement(el);
+      if (!rawText || rawText.length > 90) continue;
+      var labelCandidates = [
+        rawText,
+        el.getAttribute && el.getAttribute('aria-label'),
+        el.getAttribute && el.getAttribute('title'),
+        el.getAttribute && el.getAttribute('data-title'),
+        el.getAttribute && el.getAttribute('data-cmd'),
+        el.getAttribute && el.getAttribute('data-genre'),
+        el.getAttribute && el.getAttribute('placeholder'),
+        el.getAttribute && el.getAttribute('data-act'),
+        el.id || ''
+      ];
+      var labels = [];
+      for (var l = 0; l < labelCandidates.length; l++) {
+        var ln = norm(labelCandidates[l]);
+        if (ln && labels.indexOf(ln) === -1) labels.push(ln);
+      }
+      if (!labels.length) continue;
+      actionables.push({
+        element: el,
+        rawText: rawText,
+        text: labels[0],
+        labels: labels,
+        id: el.id || '',
+        tag: (el.tagName || '').toLowerCase(),
+        visible: visible,
+        fromMenu: fromMenu
+      });
+    }
+    return actionables;
+  }
+  function labelMatchScore(q, label) {
+    if (!q || !label) return 0;
+    if (q === label) return 100;
+    var qc = q.replace(/\s+/g, ''), lc = label.replace(/\s+/g, '');
+    if (qc && qc === lc) return 98;
+    if (label.length >= 3 && (' ' + q + ' ').indexOf(' ' + label + ' ') !== -1) {
+      return Math.min(95, 74 + Math.min(18, label.length));
+    }
+    if (q.length >= 3 && (' ' + label + ' ').indexOf(' ' + q + ' ') !== -1) {
+      return Math.min(93, 78 + Math.min(14, q.length) - Math.min(8, Math.max(0, label.length - q.length) / 3));
+    }
+    var phrase = window.FuzzyMatcher ? window.FuzzyMatcher.phraseScore(q, label) : phraseScore(q, label) / 100;
+    var score = Math.round(phrase * 86);
+    if (label.length <= 2) score -= 25;
+    return Math.max(0, score);
+  }
+  function cleanDynamicQuery(query) {
+    var t = norm(query);
+    t = t.replace(/^(?:the|a|an|on|to|at|in)\s+/, '')
+      .replace(/\s+(?:button|link|tab|option|item|field|box|input|textarea)$/g, '')
+      .replace(/^(?:the|a|an|on|to|at|in)\s+/, '')
+      .replace(/\s+/g, ' ').trim();
+    return t;
+  }
+  function matchDynamicElement(query, opts) {
+    opts = opts || {};
     var actionables = discoverActionableElements();
-    var q = norm(query);
+    var q = cleanDynamicQuery(query);
     if (!q) return null;
-
-    /* Direct match or includes */
+    var minScore = typeof opts.minScore === 'number' ? opts.minScore : 67;
+    var includeHidden = opts.includeHidden !== false;
+    var best = null, bestScore = -1;
     for (var i = 0; i < actionables.length; i++) {
       var item = actionables[i];
-      if (item.text === q || (item.text.length > 3 && q.indexOf(item.text) !== -1)) {
-        return item;
+      if (!includeHidden && !item.visible) continue;
+      var score = 0;
+      for (var j = 0; j < item.labels.length; j++) {
+        var sc = labelMatchScore(q, item.labels[j]);
+        if (sc > score) score = sc;
+      }
+      if (item.id) {
+        var idNorm = norm(item.id);
+        if (idNorm && (idNorm === q || idNorm.replace(/\s+/g, '') === q.replace(/\s+/g, ''))) score = Math.max(score, 99);
+      }
+      if (item.visible) score += 4;
+      else if (item.fromMenu) score += 1;
+      if (score > bestScore) { bestScore = score; best = item; }
+    }
+    if (best && bestScore >= minScore) {
+      return {
+        element: best.element,
+        rawText: best.rawText,
+        text: best.text,
+        id: best.id,
+        score: bestScore,
+        visible: best.visible,
+        fromMenu: best.fromMenu
+      };
+    }
+    return null;
+  }
+  function clickDynamicItem(item, raw) {
+    if (!item || !item.element) return false;
+    var el = item.element;
+    if (el.disabled) return false;
+    try {
+      if (typeof el.click === 'function') el.click();
+      else el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    } catch (e) {
+      try { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); } catch (e2) { return false; }
+    }
+    rememberAction('click', item.rawText || item.text || item.id);
+    return true;
+  }
+
+  /* ── Dynamic form field recognition + filling ─────────────── */
+  function fieldLabelText(el) {
+    var txt = '';
+    if (el.id) {
+      try {
+        var lab = document.querySelector('label[for="' + String(el.id).replace(/"/g, '\\"') + '"]');
+        if (lab) txt = lab.textContent || '';
+      } catch (e) {}
+    }
+    if (!txt) {
+      var parentLabel = el.closest && el.closest('label');
+      if (parentLabel) txt = parentLabel.textContent || '';
+    }
+    if (!txt && el.previousElementSibling) {
+      var prev = el.previousElementSibling;
+      if (prev.tagName === 'LABEL' || prev.classList.contains('label') || prev.classList.contains('field-label')) txt = prev.textContent || '';
+    }
+    return cleanLabelRaw(txt);
+  }
+  function discoverInputFields() {
+    var els;
+    try {
+      els = Array.prototype.slice.call(document.querySelectorAll('input, textarea, [contenteditable="true"]'));
+    } catch (e) { return []; }
+    var fields = [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (inVoiceUI(el)) continue;
+      if (el.disabled || el.readOnly) continue;
+      if (el.tagName === 'INPUT') {
+        var type = String(el.getAttribute('type') || 'text').toLowerCase();
+        if (/^(hidden|button|submit|reset|checkbox|radio|file|image|range|color)$/.test(type)) continue;
+      }
+      if (!isVisibleEl(el)) continue;
+      var label = fieldLabelText(el);
+      var placeholder = el.getAttribute('placeholder') || '';
+      var aria = el.getAttribute('aria-label') || '';
+      var title = el.getAttribute('title') || '';
+      var meta = [el.id, el.name, placeholder, aria, title, label, el.className].join(' ');
+      var metaNorm = norm(meta);
+      var friendly = placeholder || aria || label || title || el.id || el.name || 'field';
+      var isSearch = (el.tagName === 'INPUT' && String(el.getAttribute('type') || '').toLowerCase() === 'search') ||
+                     /\b(?:search|find|look for|query)\b/.test(metaNorm) ||
+                     /(^|\s)search/.test(norm(el.id || ''));
+      fields.push({
+        element: el,
+        id: el.id || '',
+        type: el.tagName === 'INPUT' ? String(el.getAttribute('type') || 'text').toLowerCase() : (el.tagName || '').toLowerCase(),
+        label: cleanLabelRaw(friendly).slice(0, 48),
+        metaNorm: metaNorm,
+        metaTokens: metaNorm.split(' ').filter(Boolean),
+        isSearch: isSearch,
+        value: function () { return this.element.isContentEditable ? (this.element.textContent || '') : (this.element.value || ''); }
+      });
+    }
+    return fields;
+  }
+  function matchInputField(target) {
+    var q = norm(target)
+      .replace(/\b(?:the|a|an|input|field|box|textarea|text|form|into|inside|in|on|to|for|of)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    if (!q) return null;
+    var fields = discoverInputFields();
+    var qTokens = q.split(' ').filter(Boolean);
+    var best = null, bestScore = 0;
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      var score = 0;
+      var idN = norm(f.id);
+      if (idN && (idN === q || idN.replace(/\s+/g, '') === q.replace(/\s+/g, ''))) score = 100;
+      if (score < 95 && norm(f.label) === q) score = Math.max(score, 94);
+      if (!score && f.metaNorm.indexOf(q) !== -1) score = 88;
+      if (!score && qTokens.length) {
+        var hit = 0;
+        for (var j = 0; j < qTokens.length; j++) {
+          var tok = qTokens[j];
+          if (tok.length < 2) continue;
+          if (f.metaNorm.indexOf(tok) !== -1) { hit++; continue; }
+          if (tok.length >= 4) {
+            var ftoks = f.metaTokens;
+            for (var k = 0; k < ftoks.length; k++) {
+              if (window.FuzzyMatcher && window.FuzzyMatcher.tokenSimilarity(tok, ftoks[k]) >= 0.84) { hit++; break; }
+            }
+          }
+        }
+        if (hit === qTokens.length) score = 76 + Math.min(10, q.length);
+        else if (hit > 0) score = Math.round(42 + 34 * (hit / qTokens.length));
+      }
+      if (score > bestScore) { bestScore = score; best = f; }
+    }
+    return bestScore >= 58 ? best : null;
+  }
+  function pickInputForValue(value, target) {
+    if (target) {
+      var byTarget = matchInputField(target);
+      if (byTarget) return byTarget;
+      return null;
+    }
+    var fields = discoverInputFields();
+    if (!fields.length) return null;
+    var active = document.activeElement;
+    if (active) {
+      for (var a = 0; a < fields.length; a++) {
+        if (fields[a].element === active || fields[a].element.contains(active)) {
+          var ar = {
+            w: active.getBoundingClientRect ? active.getBoundingClientRect().width : active.offsetWidth,
+            h: active.getBoundingClientRect ? active.getBoundingClientRect().height : active.offsetHeight,
+            r: active.getBoundingClientRect ? active.getBoundingClientRect() : null
+          };
+          var inView = ar.w > 0 && ar.h > 0 && (!ar.r || (ar.r.right > 0 && ar.r.bottom > 0 && ar.r.left < window.innerWidth && ar.r.top < window.innerHeight));
+          if (inView) return fields[a];
+        }
       }
     }
-
-    /* Fuzzy match */
-    for (var j = 0; j < actionables.length; j++) {
-      var item2 = actionables[j];
-      if (hasFuzzy(q, [item2.text])) {
-        return item2;
+    var ht = document.getElementById('hotTakesContainer');
+    if (ht && isVisibleEl(ht)) {
+      var nameEl = document.getElementById('htUserName');
+      var commentEl = document.getElementById('htComment');
+      var nameField = null, commentField = null;
+      fields.forEach(function (f) {
+        if (f.element === nameEl) nameField = f;
+        if (f.element === commentEl) commentField = f;
+      });
+      var val = String(value || '').trim();
+      var words = val ? val.split(/\s+/).filter(Boolean) : [];
+      var sentenceLike = /\b(?:is|are|was|were|am|be|been|best|worst|peak|overrated|underrated|mid|goat|fire|trash|love|hate|like|better|than|because|should|would|could|can|will|anime|manga|episode|ending|story|character|plot|season|movie|film|show|watched|watch|take|opinion)\b/i.test(val) ||
+        /[.!?]$/.test(val) || words.length > 4 || val.length > 26;
+      if (sentenceLike && commentField) return commentField;
+      if (nameField && (!String(nameField.value()).trim() || !sentenceLike)) return nameField;
+      if (commentField) return commentField;
+      if (nameField) return nameField;
+    }
+    var nonSearch = fields.filter(function (f) { return !f.isSearch; });
+    var inForm = nonSearch.filter(function (f) {
+      var el = f.element;
+      return !!(el.closest && el.closest('form, .modal, .overlay, [role="dialog"], .login, .auth, #loginPage, #chatBox, .chat-sidebar, .wl-overlay, #hotTakesContainer'));
+    });
+    var list = inForm.length ? inForm : nonSearch;
+    if (list.length === 1) return list[0];
+    var empty = list.filter(function (f) { return !String(f.value()).trim(); });
+    if (empty.length === 1) return empty[0];
+    return null;
+  }
+  function fillInputField(field, value) {
+    if (!field || !field.element) return false;
+    var el = field.element;
+    value = String(value == null ? '' : value);
+    try {
+      if (el.isContentEditable) {
+        el.textContent = value;
+      } else {
+        var proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+        var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+        if (desc && desc.set) desc.set.call(el, value);
+        else el.value = value;
+      }
+      try { el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value })); }
+      catch (e) { el.dispatchEvent(new Event('input', { bubbles: true })); }
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch (e) {
+      try { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e2) { return false; }
+    }
+    rememberAction('fill', field.label || field.id || 'field', {
+      lastFilled: { id: field.id, label: field.label, value: value.slice(0, 120) }
+    });
+    return true;
+  }
+  function trimQuotes(v) {
+    return String(v == null ? '' : v)
+      .replace(/^[\s"'“”‘’`]+/, '')
+      .replace(/[\s"'“”‘’`]+$/, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function parseFillIntent(raw, s) {
+    var rr = cleanLabelRaw(raw);
+    if (!rr) return null;
+    var m;
+    m = rr.match(/^(?:my\s+|amar\s+)?(?:name|naam)\s+(?:is|hobe|hocche|hoy|set\s+to|to|din|dao|daw|:)\s*(.+)$/i);
+    if (m && m[1]) return { target: 'name', value: trimQuotes(m[1]) };
+    m = rr.match(/^(?:my\s+|amar\s+)?(?:name|naam)\s+(.+)$/i);
+    if (m && m[1] && !/^(?:a|an|the|some|any|random|list|show|open|close|new)\b/i.test(m[1])) {
+      return { target: 'name', value: trimQuotes(m[1]) };
+    }
+    m = rr.match(/^(?:আমার\s+)?নাম\s+(?:হলো|হচ্ছে|হবে|দিন|দাও|:)?\s*(.+)$/);
+    if (m && m[1]) return { target: 'name', value: trimQuotes(m[1]) };
+    m = rr.match(/^(?:name|naam)\s+(?:field|box)?\s*(?:e|te|re|in|to)?\s+(.+?)\s+(?:write|likho|likh|lekho|fill|bharo|bhor|do)$/i);
+    if (m && m[1]) return { target: 'name', value: trimQuotes(m[1]) };
+    m = rr.match(/^(?:change|update|set)\s+(?:my\s+|the\s+)?(?:name|naam)\s+(?:to|as|with|:)?\s*(.+)$/i);
+    if (m && m[1]) return { target: 'name', value: trimQuotes(m[1]) };
+    m = rr.match(/^(?:enter|type|write|fill|put|likho|lekho)\s+(?:the\s+)?(?:name|naam)\s+(?:as|with|to|:)?\s*(.+)$/i);
+    if (m && m[1]) return { target: 'name', value: trimQuotes(m[1]) };
+    m = rr.match(/^(?:fill|set|type|enter|write|input|put|change|update)\s+(?:the\s+)?(.+?)\s+(?:with|to|as|:)\s+(.+)$/i);
+    if (m && m[1] && m[2]) return { target: m[1], value: trimQuotes(m[2]) };
+    m = rr.match(/^(?:type|enter|write|fill|input|put|likho|likh|lekho|bharo|bhor)\s+(.+?)\s+(?:in|into|on|inside|to)\s+(?:the\s+)?(.+?)(?:\s+(?:field|box|input|textarea))?$/i);
+    if (m && m[1] && m[2]) return { target: m[2], value: trimQuotes(m[1]) };
+    m = rr.match(/^(.+?)\s+(?:field|box)?\s*(?:e|te|re)\s+(.+?)\s+(?:write|likho|likh|lekho|fill|bharo|bhor)$/i);
+    if (m && m[1] && m[2]) return { target: m[1], value: trimQuotes(m[2]) };
+    m = rr.match(/^(?:type|enter|write|fill|likho|likh|lekho|bharo|bhor|post)\s+(?:a\s+|an\s+|the\s+)?(?:take|comment|message)\s+(?:that\s+)?(.+)$/i);
+    if (m && m[1]) return { target: 'comment', value: trimQuotes(m[1]) };
+    m = rr.match(/^(?:type|enter|write|fill|likho|likh|lekho|bharo|bhor)\s+(.+)$/i);
+    if (m && m[1]) return { target: '', value: trimQuotes(m[1]) };
+    // Bangla script: "নাম ফারদিন আহমেদ" / "কমেন্ট নারুতো সেরা"
+    m = rr.match(/^(?:নাম|নামে)\s+(.+)$/);
+    if (m && m[1]) return { target: 'name', value: trimQuotes(m[1]) };
+    return null;
+  }
+  function performFillIntent(intent) {
+    if (!intent || !intent.value) return false;
+    var field = pickInputForValue(intent.value, intent.target || '');
+    if (!field) {
+      if (intent.target) { fail('No matching input field found'); return true; }
+      return false;
+    }
+    if (!fillInputField(field, intent.value)) return false;
+    var nm = norm(field.label || '') + ' ' + norm(field.id || '');
+    if (/name/.test(nm) && field.type !== 'password' && !field.isSearch) {
+      ok('Name set to ' + intent.value.slice(0, 36));
+    } else if (/password/.test(nm) || field.type === 'password') {
+      ok('Filled ' + (field.label || 'field'));
+    } else {
+      ok('Entered text in ' + (field.label || 'field'));
+    }
+    return true;
+  }
+  function submitActiveForm() {
+    var ht = document.getElementById('hotTakesContainer');
+    if (ht && isVisibleEl(ht)) {
+      var nameI = document.getElementById('htUserName');
+      var comI = document.getElementById('htComment');
+      var btn = document.getElementById('htSubmitBtn');
+      if (!nameI || !comI || !btn) return false;
+      if (!String(nameI.value || '').trim()) {
+        fail('Tell me your name first — say “Name Fardin Ahmed”');
+        return true;
+      }
+      if (!String(comI.value || '').trim()) {
+        fail('Write your take first — say “Type Naruto is peak”');
+        return true;
+      }
+      btn.click();
+      rememberAction('submit', 'Hot Takes');
+      ok('Take posted');
+      return true;
+    }
+    var forms = Array.prototype.slice.call(document.querySelectorAll('form'));
+    for (var i = 0; i < forms.length; i++) {
+      var form = forms[i];
+      if (inVoiceUI(form) || !isVisibleEl(form)) continue;
+      var sb = form.querySelector('button[type="submit"], input[type="submit"], button:not([type])');
+      if (sb && isVisibleEl(sb) && !sb.disabled) {
+        sb.click();
+        rememberAction('submit', 'form');
+        ok('Submitted');
+        return true;
       }
     }
-
+    var btn2 = document.querySelector('#agSubmitBtn, .ht-submit');
+    if (btn2 && isVisibleEl(btn2)) {
+      btn2.click();
+      rememberAction('submit', cleanLabelRaw(btn2.textContent) || 'submit');
+      ok('Submitted');
+      return true;
+    }
+    return false;
+  }
+  function handleBareFill(raw) {
+    var value = trimQuotes(cleanLabelRaw(raw));
+    if (!value || value.length > 300) return false;
+    var field = pickInputForValue(value, '');
+    if (!field) return false;
+    var activeFill = field.element === document.activeElement;
+    var words = value.split(/\s+/).filter(Boolean);
+    // Bare speech (no "type/name/fill" verb) should only auto-fill short,
+    // value-like phrases such as "Fardin Ahmed". Longer sentences are left
+    // for fuzzy/AI resolution or explicit "Type ..." commands.
+    var conversational = /[?？]$/.test(String(raw || '').trim()) ||
+      /^(?:can|could|would|should|do|does|did|what|why|how|who|where|when|which|tell|show|give|find|help|please|let|make|bless|unleash|visit|open|close|click|press|go|take|play|start|stop|turn|toggle|download|hide|remove|delete|add|set|search|explain|talk|say|speak|list|suggest|recommend|remind|call|ask)\b/i.test(value) ||
+      /\b(?:koro|karo|kor|dao|cholo|kholo|khulo|bondho|lukao|dekhao|bolo|jano|paro|please)\b/i.test(value);
+    if (!activeFill && (words.length > 4 || conversational)) return false;
+    if (!field.isSearch && (activeFill || field.id === 'htUserName' || field.id === 'htComment' || field.id === 'chatInput' || field.label)) {
+      if (!fillInputField(field, value)) return false;
+      var nm = norm(field.label || '') + ' ' + norm(field.id || '');
+      if (/name/.test(nm) && field.type !== 'password') ok('Name set to ' + value.slice(0, 36));
+      else ok('Entered text in ' + (field.label || 'field'));
+      return true;
+    }
+    return false;
+  }
+  function extractClickTarget(s) {
+    var t = String(s || '').trim();
+    if (!t) return '';
+    var m = t.match(/^(?:open|click|tap|press|select|choose|pick|go\s+to|navigate\s+to|show|launch|play|start|toggle|activate|turn\s+on|turn\s+off|enable|disable)\s+(.+)$/);
+    if (!m) {
+      m = t.match(/^(.+?)\s+(?:ko\s+)?(?:open|click|press|select|choose|tap|play|launch|start|show|toggle)\s*(?:do|now)?$/);
+    }
+    if (!m) return '';
+    var target = m[1]
+      .replace(/^(?:the|a|an|on|to|at|in)\s+/, '')
+      .replace(/\s+(?:button|link|tab|option|item|field|box)$/g, '')
+      .replace(/\s+/g, ' ').trim();
+    return target;
+  }
+  function handleDynamicCommand(raw, s, opts) {
+    if (opts && opts._noDynamic) return false;
+    if (/^(?:open|kholo|khulo|khol|open\s+do|open\s+koro)$/.test(s)) {
+      if (typeof window.openMenu === 'function') {
+        window.openMenu();
+        rememberAction('open', 'Menu', { activeView: 'menu' });
+        ok('Menu opened — tell me what to open');
+        return true;
+      }
+    }
+    if (/^(?:post|submit|send|publish)(?:\s+(?:it|this|that|now|the\s+(?:take|post|comment)|take|comment))?$/.test(s) ||
+        hasFuzzy(s, ['post it', 'submit it', 'post take', 'submit form', 'post the take', 'submit the take'])) {
+      if (submitActiveForm()) return true;
+    }
+    var fill = parseFillIntent(raw, s);
+    if (fill) {
+      if (performFillIntent(fill)) return true;
+      if (fill.target) return true;
+    }
+    var target = extractClickTarget(s);
+    if (target) {
+      if (target.length > 1) {
+        var item = matchDynamicElement(target, { minScore: 66, includeHidden: true });
+        if (item) {
+          if (clickDynamicItem(item, raw)) {
+            ok('Clicked ' + (item.rawText || item.text || target).slice(0, 35));
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+  function closeActiveContext() {
+    if (settings && settings.classList.contains('is-open')) {
+      closeSettings();
+      return { label: 'Voice settings' };
+    }
+    if (typeof pendingWaifu !== 'undefined' && pendingWaifu) {
+      if (waifuConfirm) waifuConfirm.hidden = true;
+      pendingWaifu = null;
+      return { label: 'Avatar preview' };
+    }
+    var waifuOv = document.getElementById('waifuOverlay');
+    if (waifuOv && waifuOv.style.display === 'block') {
+      if (typeof cancelWaifuPick === 'function') cancelWaifuPick(false);
+      if (typeof window.closeWaifus === 'function') window.closeWaifus();
+      rememberAction('close', 'Waifu gallery');
+      return { label: 'Waifu gallery' };
+    }
+    var rm = document.getElementById('randomModal');
+    if (rm && rm.classList.contains('open')) {
+      if (typeof window.closeRandomPick === 'function') window.closeRandomPick();
+      rememberAction('close', 'Random Pick');
+      return { label: 'Random Pick' };
+    }
+    var sug = document.getElementById('suggestionPanel');
+    if (sug && sug.classList.contains('open')) {
+      if (typeof window.closeSuggestion === 'function') window.closeSuggestion();
+      else sug.classList.remove('open');
+      rememberAction('close', 'Suggestion Box');
+      return { label: 'Suggestion Box' };
+    }
+    var own = document.getElementById('ownerPanel');
+    if (own && own.classList.contains('open')) {
+      if (typeof window.closeOwnerInfo === 'function') window.closeOwnerInfo();
+      else own.classList.remove('open');
+      rememberAction('close', 'Owner Info');
+      return { label: 'Owner Info' };
+    }
+    var lb = document.getElementById('duel-lb-overlay');
+    if (lb) {
+      lb.remove();
+      rememberAction('close', 'Duel Leaderboard');
+      return { label: 'Duel Leaderboard' };
+    }
+    var cb = document.getElementById('chatBox');
+    if (cb && cb.classList.contains('open')) {
+      if (typeof window.setChatOpen === 'function') window.setChatOpen(false);
+      else if (typeof window.toggleChat === 'function') window.toggleChat();
+      rememberAction('close', 'AI Chat');
+      return { label: 'AI Chat' };
+    }
+    try {
+      if (window.__tourDebug && window.__tourDebug().active && window.__tour && typeof window.__tour.end === 'function') {
+        window.__tour.end();
+        rememberAction('close', 'Tour Guide');
+        return { label: 'Tour Guide' };
+      }
+    } catch (e) {}
+    if (/\/aoy\/?$/i.test(location.pathname) || document.querySelector('#grid .card.award-clone')) {
+      if (typeof window.goHome === 'function') window.goHome();
+      context.activeView = 'home';
+      rememberAction('close', 'Anime of the Year');
+      return { label: 'Anime of the Year' };
+    }
+    var duelOv = document.querySelector('.duel-overlay--visible');
+    if (duelOv) {
+      var db = duelOv.querySelector('#clash-close-btn, #duel-close-btn, .duel-close, [aria-label="Close"]');
+      if (db) { db.click(); rememberAction('close', 'Duel popup'); return { label: 'Duel popup' }; }
+    }
+    var tierOv = document.querySelector('.tl2-overlay.show, .tl-overlay.show');
+    if (tierOv && window.TierList && typeof window.TierList.close === 'function') {
+      window.TierList.close();
+      rememberAction('close', 'Tier List');
+      return { label: 'Tier List' };
+    }
+    var wl = document.getElementById('wlOverlay');
+    if (wl && !wl.hidden) {
+      if (window.__wishlist && typeof window.__wishlist.close === 'function') window.__wishlist.close();
+      else { var wlc = wl.querySelector('.wl-close'); if (wlc) wlc.click(); }
+      rememberAction('close', 'Wish List');
+      return { label: 'Wish List' };
+    }
+    var gh = document.getElementById('gamesHubContainer');
+    var playing = document.body.classList.contains('ag-playing');
+    if ((gh && isVisibleEl(gh)) || playing) {
+      var gLabel = playing ? 'Game' : 'Games Hub';
+      if (window.AnimeGames && typeof window.AnimeGames.close === 'function') {
+        window.AnimeGames.close();
+      } else if (typeof window.goHome === 'function') {
+        window.goHome();
+      }
+      context.activeView = 'home';
+      rememberAction('close', gLabel);
+      return { label: gLabel };
+    }
+    var sections = [
+      ['hotTakesContainer', 'Hot Takes'],
+      ['analysisContainer', 'Analysis'],
+      ['topSecretsContainer', 'Top Secrets'],
+      ['topFiveDropdown', 'Top 5 Picks'],
+      ['animeQuestContainer', 'Anime Quest']
+    ];
+    for (var i = 0; i < sections.length; i++) {
+      var sec = document.getElementById(sections[i][0]);
+      if (sec && isVisibleEl(sec)) {
+        if (typeof window.goHome === 'function') window.goHome();
+        context.activeView = 'home';
+        rememberAction('close', sections[i][1]);
+        return { label: sections[i][1] };
+      }
+    }
+    var sm = document.getElementById('sideMenu');
+    var mo = document.getElementById('menuOverlay');
+    if ((sm && sm.classList.contains('open')) || (mo && mo.classList.contains('open'))) {
+      if (typeof window.closeMenu === 'function') window.closeMenu();
+      rememberAction('close', 'Menu');
+      return { label: 'Menu' };
+    }
+    var closers = document.querySelectorAll('.modal-close, .close-btn, [data-close], .waifu-close-btn, .modal.show [aria-label="Close"], .modal.open [aria-label="Close"], [role="dialog"] [aria-label="Close"]');
+    for (var c = 0; c < closers.length; c++) {
+      var cl = closers[c];
+      if (inVoiceUI(cl) || !isVisibleEl(cl)) continue;
+      cl.click();
+      rememberAction('close', 'Popup');
+      return { label: 'Popup' };
+    }
+    if (/^\/(?:hot-takes|analysis|top-secrets|top-5|anime-quest)\/?$/.test(location.pathname) ||
+        /^hot takes?$|^analysis$|^top 5$|^top secrets$|^anime quest$/i.test(context.activeView || '')) {
+      if (typeof window.goHome === 'function') window.goHome();
+      context.activeView = 'home';
+      rememberAction('close', 'Section');
+      return { label: 'the open page' };
+    }
+    if (window.DuelSystem && window.DuelSystem.state && window.DuelSystem.state.isActive) {
+      window.DuelSystem.toggle();
+      rememberAction('close', 'Duel Mode');
+      return { label: 'Duel Mode' };
+    }
+    if (panel && panel.classList.contains('is-open')) {
+      closePanel();
+      return { label: 'Voice panel' };
+    }
     return null;
   }
 
-  /* ── Groq / AI Fallback for Casual Talk & Unmatched Commands ── */
-  async function fallbackToAI(rawText) {
-    setIsland('working', 'Thinking…');
-    try {
-      /* Try to use site's existing proxy or direct Groq call */
-      var prompt = 'You are the assistant for Fardin\'s Anime Hub. User said: "' + rawText + '".\n' +
-        'Recent context: ' + (context.lastCommand || 'none') + ' on ' + context.activeView + ' page.\n' +
-        'If this is casual conversation (e.g. hello, how are you, greeting), reply nicely and briefly in the same language (English or Bangla). ' +
-        'If it sounds like a site command, explain briefly what to say or perform it.';
-
-      var resText = '';
-      if (typeof proxyCall === 'function') {
-        var res = await proxyCall('groq', 'chat', {
-          messages: [{ role: 'system', content: prompt }]
-        });
-        if (res && res.ok && res.data && res.data.choices && res.data.choices[0]) {
-          resText = res.data.choices[0].message.content;
-        }
-      }
-
-      /* Fallback to direct fetch if proxy unavailable or failed */
-      if (!resText && typeof GROQ_API_KEYS !== 'undefined' && GROQ_API_KEYS && GROQ_API_KEYS[0]) {
-        var resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + window.GROQ_API_KEYS[0]
-          },
-          body: JSON.stringify({
-            model: 'qwen/qwen3.8-27b',
-            messages: [{ role: 'user', content: prompt }],
-            max_tokens: 150
-          })
-        });
-        var data = await resp.json();
-        if (data && data.choices && data.choices[0]) {
-          resText = data.choices[0].message.content;
-        }
-      }
-
-      if (resText) {
-        setIsland('success', resText.slice(0, 60));
-        say(resText);
-        return true;
-      }
-    } catch (e) {
-      console.warn('AI Fallback error:', e);
-    }
-
-    setIsland('error', 'Command not recognized: "' + rawText.trim().slice(0, 40) + '"');
-    say('Sorry, I did not understand that command.');
+  /* ── Tier List helpers (DOM-backed; TierList.cards can be stale) ── */
+  function tierContextActive() {
+    if (document.querySelector('.tl2-overlay.show, .tl-overlay.show')) return true;
+    if (norm(context.activeView) === 'tierlist') return true;
+    if (/tier-?list/i.test(location.pathname || '')) return true;
     return false;
   }
+  function normalizeTierLetter(v) {
+    v = String(v == null ? '' : v).toUpperCase().replace(/[^A-Z]/g, '');
+    return /^[SABCDEF]$/.test(v) ? v : '';
+  }
+  function collectGridTierCards() {
+    var out = [];
+    var cards = document.querySelectorAll('#grid .card:not(.award-clone)');
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      var num = c.querySelector('.number');
+      var titleEl = c.querySelector('.title');
+      if (!num || !titleEl) continue;
+      var id = String(num.textContent || '').replace(/\D/g, '');
+      var title = cleanLabelRaw(titleEl.textContent);
+      if (!id || !title) continue;
+      out.push({ id: id, title: title });
+    }
+    try {
+      var tl = window.TierList;
+      var st = tl && typeof tl.state === 'function' ? tl.state() : null;
+      if (st && st.custom) {
+        Object.keys(st.custom).forEach(function (key) {
+          var c = st.custom[key];
+          var ctitle = cleanLabelRaw(c && c.title);
+          if (ctitle) out.push({ id: String(key), title: ctitle });
+        });
+      }
+    } catch (e) {}
+    return out;
+  }
+  function findTierCardEntry(titleQuery) {
+    var list = collectGridTierCards();
+    var best = null, bestScore = 0;
+    for (var i = 0; i < list.length; i++) {
+      var score = titleMatchScore(titleQuery, list[i].title);
+      if (score > bestScore) { bestScore = score; best = list[i]; }
+    }
+    return bestScore >= 58 ? best : null;
+  }
+  function extractOriginalTitle(raw, canonTitle) {
+    var want = String(canonTitle || '').split(' ').filter(Boolean);
+    if (!want.length) return '';
+    var rawTokens = String(raw || '')
+      .replace(/[^\w\u0980-\u09FF'\-\s]/g, ' ')
+      .split(/\s+/).filter(Boolean);
+    for (var i = 0; i <= rawTokens.length - want.length; i++) {
+      var ok = true;
+      for (var j = 0; j < want.length; j++) {
+        if (norm(rawTokens[i + j]) !== want[j]) { ok = false; break; }
+      }
+      if (ok) {
+        var found = rawTokens.slice(i, i + want.length).join(' ').trim();
+        if (found && found === found.toLowerCase()) {
+          found = found.replace(/\b[a-z]/g, function (ch) { return ch.toUpperCase(); });
+        }
+        return found;
+      }
+    }
+    var fallback = want.join(' ');
+    if (fallback === fallback.toLowerCase()) {
+      fallback = fallback.replace(/\b[a-z]/g, function (ch) { return ch.toUpperCase(); });
+    }
+    return fallback;
+  }
+  function parseTierAdd(raw, s) {
+    if (!s) return null;
+    var ctx = tierContextActive() || /\btier\b/.test(s);
+    if (!ctx) return null;
+    if (/\b(?:download|export|remove|delete)\b/.test(s) && !/\b(?:add|put|place|move)\b/.test(s)) return null;
+    var t = s;
+    var tier = '';
+    var markers = [
+      /\b([sabcdf])\s+tier\b/,
+      /\btier\s+([sabcdf])\b/,
+      /\b(?:in|on|at|to|into|e|te)\s+(?:the\s+)?(?:tier\s+)?([sabcdf])(?:\s+tier)?\b/,
+      /\b([sabcdf])\s+(?:e|te)\b/
+    ];
+    for (var i = 0; i < markers.length; i++) {
+      var m = t.match(markers[i]);
+      if (m && normalizeTierLetter(m[1])) {
+        tier = normalizeTierLetter(m[1]);
+        t = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
+        break;
+      }
+    }
+    if (!tier) return null;
+    var tokens = t.split(' ').filter(Boolean);
+    var lead = ['add', 'put', 'place', 'move', 'send', 'insert', 'assign', 'set', 'tier', 'to', 'on', 'in', 'into', 'at', 'for', 'please', 'do', 'e', 'te', 're', 'ke'];
+    var trail = ['add', 'put', 'place', 'move', 'send', 'insert', 'assign', 'set', 'tier', 'to', 'on', 'in', 'into', 'at', 'for', 'please', 'do', 'now', 'ke', 'e', 'te', 're', 'rakho', 'dao', 'koro', 'kar', 'kro'];
+    while (tokens.length && lead.indexOf(tokens[0]) !== -1) tokens.shift();
+    while (tokens.length && trail.indexOf(tokens[tokens.length - 1]) !== -1) tokens.pop();
+    if (!tokens.length) return null;
+    var title = tokens.join(' ').trim();
+    if (!title || title.length > 90) return null;
+    return { title: title, tier: tier };
+  }
+  function parseTierRemove(s) {
+    var m = s.match(/(?:remove|delete|muc|muchi)\s+(.+?)\s+(?:from\s+)?(?:tier\s+)?([sabcdef])\b/);
+    if (!m) m = s.match(/(?:remove|delete|muc|muchi)\s+(.+?)\s+from\s+tier/);
+    if (!m) {
+      if (!tierContextActive()) return null;
+      m = s.match(/^(?:remove|delete|muc|muchi)\s+(?:the\s+)?(.+?)(?:\s+from\s+.*)?$/);
+    }
+    if (!m || !m[1]) return null;
+    var title = m[1].replace(/^(?:the|anime|card)\s+/, '').replace(/\s+/g, ' ').trim();
+    if (!title) return null;
+    return { title: title, tier: m[2] ? normalizeTierLetter(m[2]) : '' };
+  }
+  function addAnimeToTier(title, tier, raw) {
+    tier = normalizeTierLetter(tier);
+    if (!tier) { fail('Which tier? Say S, A, B, C or D.'); return false; }
+    var TL = window.TierList;
+    if (!TL || typeof TL.assign !== 'function') { fail('Tier List not available'); return false; }
+    if (typeof TL.open === 'function') TL.open();
+    context.activeView = 'tierlist';
+    var st = typeof TL.state === 'function' ? TL.state() : null;
+    if (st && st.order && st.order.indexOf(tier) === -1) {
+      fail('Tier ' + tier + ' does not exist. Available: ' + st.order.join(', '));
+      return false;
+    }
+    var display = extractOriginalTitle(raw, title);
+    var found = findTierCardEntry(title);
+    if (found) {
+      TL.assign(String(found.id), tier);
+      rememberAction('tier_add', display, { lastTierTitle: display, lastTier: tier, activeView: 'tierlist' });
+      ok('Added ' + found.title + ' to tier ' + tier);
+      return true;
+    }
+    if (typeof TL.addCustom !== 'function') {
+      fail('Anime "' + title + '" not found');
+      return false;
+    }
+    var before = st && st.custom ? Object.keys(st.custom) : [];
+    var added = TL.addCustom(display, '');
+    var st2 = typeof TL.state === 'function' ? TL.state() : null;
+    var newKey = null;
+    if (st2 && st2.custom) {
+      var keys = Object.keys(st2.custom);
+      for (var i = 0; i < keys.length; i++) {
+        if (before.indexOf(keys[i]) === -1) { newKey = keys[i]; break; }
+      }
+    }
+    if (!newKey && added && (typeof added === 'string' || typeof added === 'number')) newKey = String(added);
+    if (!newKey) {
+      found = findTierCardEntry(title);
+      if (found) {
+        TL.assign(String(found.id), tier);
+        rememberAction('tier_add', display, { lastTierTitle: display, lastTier: tier, activeView: 'tierlist' });
+        ok('Added ' + found.title + ' to tier ' + tier);
+        return true;
+      }
+      fail('Could not add "' + display + '" to tier ' + tier);
+      return false;
+    }
+    var topTier = st2 && st2.order && st2.order[0] ? st2.order[0] : 'S';
+    if (tier !== topTier) TL.assign(String(newKey), tier);
+    rememberAction('tier_add', display, { lastTierTitle: display, lastTier: tier, activeView: 'tierlist' });
+    ok('Added ' + display + ' to tier ' + tier);
+    return true;
+  }
+  function removeAnimeFromTier(title, raw) {
+    var TL = window.TierList;
+    if (!TL || typeof TL.assign !== 'function') { fail('Tier List not available'); return false; }
+    if (typeof TL.open === 'function') TL.open();
+    context.activeView = 'tierlist';
+    var found = findTierCardEntry(title);
+    if (!found) { fail('"' + title + '" not found in Tier List'); return false; }
+    TL.assign(String(found.id), null);
+    rememberAction('tier_remove', found.title, { activeView: 'tierlist' });
+    ok('Removed ' + found.title + ' from its tier');
+    return true;
+  }
+  function exportTierList() {
+    var TL = window.TierList;
+    if (!TL || typeof TL.exportPng !== 'function') { fail('Tier List export not available'); return false; }
+    if (typeof TL.open === 'function') TL.open();
+    context.activeView = 'tierlist';
+    try {
+      var p = TL.exportPng();
+      if (p && typeof p.catch === 'function') p.catch(function () { fail('Tier PNG export failed'); });
+    } catch (e) { fail('Tier PNG export failed'); return false; }
+    rememberAction('tier_export', 'Tier List PNG');
+    ok('Tier list PNG download started');
+    return true;
+  }
+
+  /* ── Groq API-2 standby + structured AI fallback ───────────── */
+  function getLexicalGroqKeys() {
+    try {
+      if (typeof GROQ_API_KEYS !== 'undefined' && Array.isArray(GROQ_API_KEYS)) return GROQ_API_KEYS.slice();
+    } catch (e) {}
+    return [];
+  }
+  function isUsableGroqKey(k) {
+    if (typeof k !== 'string') return false;
+    k = k.trim();
+    if (!k) return false;
+    if (/^(?:GROQ_KEY_\d*|YOUR_.*|PLACEHOLDER.*|XXX+)$/i.test(k)) return false;
+    return true;
+  }
+  function getGroqBaseKeys() {
+    var winKeys = Array.isArray(window.GROQ_API_KEYS) ? window.GROQ_API_KEYS.slice() : [];
+    var lexKeys = getLexicalGroqKeys();
+    winKeys = winKeys.filter(isUsableGroqKey);
+    lexKeys = lexKeys.filter(isUsableGroqKey);
+    return winKeys.length ? winKeys : lexKeys;
+  }
+  function getStandbyKeys() {
+    var keys = getGroqBaseKeys();
+    var out = [];
+    function add(k) {
+      if (!isUsableGroqKey(k)) return;
+      k = k.trim();
+      if (out.indexOf(k) === -1) out.push(k);
+    }
+    // API-2 key is the standby key. Keep the primary setup untouched;
+    // only use key #1 as a last resort if the standby keys are unavailable.
+    add(window.GROQ_STANDBY_KEY);
+    add(window.GROQ_API_KEY_2);
+    if (keys[1]) add(keys[1]);
+    for (var i = 2; i < keys.length; i++) add(keys[i]);
+    if (keys[0]) add(keys[0]);
+    return out;
+  }
+  function getGroqModels() {
+    var lex = [];
+    try {
+      if (typeof GROQ_MODELS !== 'undefined' && Array.isArray(GROQ_MODELS)) lex = GROQ_MODELS.slice();
+    } catch (e) {}
+    var win = Array.isArray(window.GROQ_MODELS) ? window.GROQ_MODELS.slice() : [];
+    var list = (win.length ? win : lex).filter(Boolean);
+    ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'].forEach(function (m) {
+      if (list.indexOf(m) === -1) list.push(m);
+    });
+    return list;
+  }
+  function cleanModelText(txt) {
+    return String(txt == null ? '' : txt)
+      .replace(/[\s\S]*?<\/think>/gi, '')
+      .replace(/^\s*(?:assistant|answer|reply)\s*:\s*/i, '')
+      .replace(/^```(?:json|text)?\s*/i, '')
+      .replace(/\s*```\s*$/i, '')
+      .replace(/[*#`_>]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function fetchWithTimeout(url, options, ms) {
+    options = options || {};
+    if (typeof AbortController === 'undefined') return fetch(url, options);
+    var ctrl = new AbortController();
+    options.signal = ctrl.signal;
+    var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms || 6000);
+    return fetch(url, options).then(function (res) {
+      clearTimeout(timer);
+      return res;
+    }, function (err) {
+      clearTimeout(timer);
+      throw err;
+    });
+  }
+  async function callGroqStandby(messages, opts) {
+    opts = opts || {};
+    var keys = getStandbyKeys();
+    if (!keys.length) return null;
+    var models = getGroqModels();
+    var maxAttempts = 4;
+    var attempts = 0;
+    var temperature = typeof opts.temperature === 'number' ? opts.temperature : 0.6;
+    var maxTokens = opts.max_tokens || 180;
+    var timeout = opts.timeout || 6000;
+    for (var ki = 0; ki < keys.length && attempts < maxAttempts; ki++) {
+      var key = keys[ki];
+      if (standbyDeadKeys[key]) continue;
+      var keyFailed = false;
+      for (var mi = 0; mi < models.length && attempts < maxAttempts && mi < 3; mi++) {
+        var model = models[mi];
+        attempts++;
+        try {
+          var resp = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + key
+            },
+            body: JSON.stringify({
+              model: model,
+              messages: messages,
+              temperature: temperature,
+              max_tokens: maxTokens,
+              stream: false
+            })
+          }, timeout);
+          if (resp && resp.ok) {
+            var data = await resp.json();
+            var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+            if (typeof content === 'string' && content.trim()) {
+              lastStandbyInfo = model + ' via key #' + (ki + 1);
+              return content;
+            }
+          } else {
+            var status = resp ? resp.status : 0;
+            if (status === 401 || status === 403) {
+              standbyDeadKeys[key] = true;
+              keyFailed = true;
+              break;
+            }
+            if (status === 429) {
+              keyFailed = true;
+              break;
+            }
+            // 400/404 usually means this model id is unavailable here; try the next model.
+          }
+        } catch (e) {
+          // Network/CORS/timeout: try the next model/key quickly.
+        }
+      }
+      if (keyFailed && attempts >= maxAttempts) break;
+    }
+    return null;
+  }
+  function parseAIJson(txt) {
+    if (!txt) return null;
+    var t = String(txt).replace(/[\s\S]*?<\/think>/gi, '')
+      .replace(/```(?:json)?/gi, '').trim();
+    var start = t.indexOf('{');
+    var end = t.lastIndexOf('}');
+    if (start === -1 || end === -1 || end <= start) return null;
+    var candidate = t.slice(start, end + 1);
+    try { return JSON.parse(candidate); } catch (e) {}
+    try { return JSON.parse(candidate.replace(/,\s*([}\]])/g, '$1')); } catch (e2) {}
+    return null;
+  }
+
+  /* ── Small talk & conversational standby ───────────────────── */
+  function isSmallTalk(s, rawNorm) {
+    var a = String(s || '');
+    var b = String(rawNorm || '');
+    if (!a && !b) return false;
+    var bool = function (re) { return re.test(a) || re.test(b); };
+    var actionRe = /(?:^|\s)(?:open|close|go|type|enter|write|fill|add|remove|download|export|hide|show|play|scroll|search|set|toggle|post|submit|click|press|select|navigate|duel|pause|resume|stop|start)\b/;
+    var helpRe = /(?:what\s+can\s+you\s+do|what\s+commands|what\s+command|which\s+commands|commands?|help(?:\s+me)?|আমার\s*জন্য\s*(?:কোন|কি|কী)?\s*(?:কমান্ড|command)|কি\s*কি\s*করতে\s*পারো|কী\s*কী\s*করতে\s*পারো|তুমি\s*কি\s*করতে\s*পারো|tumi\s+ki\s+paro|tumi\s+ki\s+korte\s+paro|ki\s+korte\s+paro|amar\s+jonno\s+(?:kon|ki|koto)\s+(?:command|kaj)|kon\s+kon\s+command|ki\s+ki\s+(?:command|kaj|korte\s+paro)|command\s+koro|কমান্ড\s*কি\s*কি)/;
+    if (!bool(helpRe) && (actionRe.test(a) || actionRe.test(b))) return false;
+    if (/(?:^|\s)open\s+(?:the\s+)?help\b/.test(a)) return false;
+    // Greetings
+    if (bool(/^(?:hello|hi|hey|হাই|হ্যালো|আসসালামু\s*আলাইকুম|সালাম|নমস্কার|নমস্তে|namaste|গুড\s*(?:মর্নিং|সন্ধ্যা)|good\s+(?:morning|afternoon|evening)|hey\s+there|hi\s+there|hello\s+there)(?:\s+(?:fardin|friend|bro|ভাই|there|dear))?$/)) return true;
+    if (bool(/^(?:hello|hi|hey|হাই|হ্যালো)$/) && (a.split(' ').length <= 2 && b.split(' ').length <= 2)) return true;
+    // How are you
+    if (bool(/(?:কেমন\s*আছো|কেমন\s*আছেন|কেমন\s*আছ|কি\s*অবস্থা|কী\s*খবর|ki\s*obostha|kemon\s*acho|kemon\s*achen|kemon\s*aso|kemon\s*asen|kemon\s*achho|kemon\s*achcho|kmn\s*acho|kmn\s*aso|(?:bhalo|valo)\s*(?:acho|achen|aso|asen)|how\s+are\s+you|how\s+r\s+u|how'?s\s+it\s+going|what'?s\s+up|wassup|how\s+do\s+you\s+do)/)) return true;
+    // Identity / help / commands / capabilities
+    if (bool(helpRe)) return true;
+    if (bool(/(?:who\s+are\s+you|what\s+are\s+you|what\s+is\s+your\s+name|your\s+name|tell\s+me\s+about\s+yourself|তুমি\s*কে|তোমার\s*নাম|আপনার\s*নাম|tumi\s+ke|tomar\s+nam|tmr\s+nam)/)) return true;
+    // Thanks / bye / ack
+    if (bool(/\b(?:thanks|thank\s+you|thx|tysm)\b|ধন্যবাদ|শুকরিয়া|dhonnobad|dhonobad|shukriya|shukria/)) return true;
+    if (bool(/\b(?:bye|goodbye|good\s+bye|see\s+you|see\s+ya)\b|বিদায়|আবার\s*দেখা|biday|bidaa|abar\s+dekha/)) return true;
+    if (bool(/^(?:ok|okay|okey|alright|fine|great|nice|cool|awesome|good|আচ্ছা|ঠিক\s*আছে|ভালো|চমৎকার)[\s!.]*$/)) return true;
+    return false;
+  }
+  function localSmallTalkReply(s, rawNorm) {
+    var source = String(rawNorm || '') + ' ' + String(s || '');
+    var bangla = /[\u0980-\u09FF]/.test(source) ||
+      /\b(?:kemon|acho|achen|ki|koro|amar|naam|tumi|bhalo|valo|obostha|kotha|bolo|shuno|dhonnobad|biday|bidaa|abar|dekha)\b/i.test(source);
+    var kind = 'generic';
+    if (/(?:what\s+can\s+you\s+do|what\s+commands|commands?|help|আমার\s*জন্য\s*(?:কোন|কি|কী)?\s*(?:কমান্ড|command)|কি\s*কি\s*করতে\s*পারো|কী\s*কী\s*করতে\s*পারো|তুমি\s*কি\s*করতে\s*পারো|tumi\s+ki\s+korte\s+paro|ki\s+korte\s+paro|amar\s+jonno\s+(?:kon|ki|koto)\s+(?:command|kaj)|kon\s+kon\s+command|ki\s+ki\s+(?:command|kaj|korte\s+paro))/.test(source)) kind = 'help';
+    else if (/(?:কেমন\s*আছো|কেমন\s*আছেন|কেমন\s*আছ|কি\s*অবস্থা|ki\s*obostha|kemon\s*acho|kemon\s*achen|kemon\s*aso|kemon\s*asen|kemon\s*achho|kemon\s*achcho|kmn\s*acho|kmn\s*aso|(?:bhalo|valo)\s*(?:acho|achen|aso|asen)|how\s+are\s+you|how\s+r\s+u|what'?s\s+up|how'?s\s+it\s+going)/.test(source)) kind = 'how';
+    else if (/(?:who\s+are\s+you|what\s+are\s+you|what\s+is\s+your\s+name|your\s+name|তুমি\s*কে|তোমার\s*নাম|আপনার\s*নাম|tumi\s+ke|tomar\s+nam)/.test(source)) kind = 'who';
+    else if (/(?:thanks|thank\s+you|thx|tysm|ধন্যবাদ|শুকরিয়া|dhonnobad|dhonobad|shukriya|shukria)/.test(source)) kind = 'thanks';
+    else if (/(?:bye|goodbye|see\s+you|বিদায়|আবার\s*দেখা|biday|bidaa|abar\s+dekha)/.test(source)) kind = 'bye';
+    else if (/^(?:hello|hi|hey|হাই|হ্যালো|আসসালামু|সালাম|নমস্কার|নমস্তে|namaste|good\s+(?:morning|afternoon|evening))/.test(String(s || '') + ' ' + String(rawNorm || ''))) kind = 'greet';
+    else if (/^(?:ok|okay|alright|fine|great|nice|cool|awesome|good|আচ্ছা|ঠিক\s*আছে)[\s!.]*$/.test(String(rawNorm || '').trim())) kind = 'ack';
+
+    if (bangla) {
+      switch (kind) {
+        case 'help': return 'আমি ফারদিনের Anime Hub-এর ভয়েস অ্যাসিস্ট্যান্ট। বলতে পারেন: “Open Hot Takes”, “Open Tier List”, “Add Naruto on tier S”, “Download the tier list”, “Open Sudoku”, “Blue Lock বনাম MF Ghost duel”, “Hide Stickman”, “Name Fardin Ahmed”, অথবা “Close it”।';
+        case 'how': return 'আমি একদম ভালো আছি, ধন্যবাদ! আপনি কেমন আছেন? আজ কী করতে সাহায্য করব?';
+        case 'who': return 'আমি ফারদিনের Anime Hub-এর ভয়েস অ্যাসিস্ট্যান্ট — পেজ খোলা, বাটন ক্লিক, ফর্ম পূরণ, Tier List, গেম আর Anime Duel সবই করতে পারি।';
+        case 'thanks': return 'আপনাকে স্বাগতম! আরও কিছু লাগলে বলুন।';
+        case 'bye': return 'বিদায়! আবার ডাকলেই আমি আছি।';
+        case 'greet': return 'হ্যালো! কেমন আছেন? আজ কী করতে সাহায্য করব?';
+        case 'ack': return 'ঠিক আছে! পরের কমান্ড বলুন।';
+        default: return 'আমি এখানে আছি! বলুন কী খুলব বা কী করতে হবে।';
+      }
+    }
+    switch (kind) {
+      case 'help': return 'I can open pages, click visible buttons, fill fields, run the Tier List, start games and Anime Duels. Try “Open Hot Takes”, “Add Naruto on tier S”, “Download the tier list”, “Open Sudoku”, “Name Fardin Ahmed”, or “Close it”.';
+      case 'how': return 'I am doing great, thanks! How are you today?';
+      case 'who': return 'I am Fardin\'s Anime Hub voice assistant — I can navigate pages, click buttons, fill fields, manage the Tier List, start games, and run Anime Duels.';
+      case 'thanks': return 'You are welcome! Let me know if you need anything else.';
+      case 'bye': return 'Goodbye! I will be right here when you need me.';
+      case 'greet': return 'Hello! How can I help you today?';
+      case 'ack': return 'Alright! What would you like to do next?';
+      default: return 'I am here! Tell me what to open or do.';
+    }
+  }
+  async function standbyChatReply(raw, s, seq) {
+    var keys = getStandbyKeys();
+    if (!keys.length) return null;
+    var sys = 'You are the friendly voice assistant for "Fardin\'s Anime Hub". ' +
+      'Reply in the SAME language as the user (Bangla, Banglish, or English). ' +
+      'Keep light conversation replies to 1–2 short conversational sentences. ' +
+      'No markdown, no bullet points, no emojis at the start. ' +
+      'You can briefly mention useful site commands if asked what you can do: open Hot Takes, open Tier List, add Naruto on tier S, download the tier list, open Sudoku, start an Anime Duel, hide Stickman, open Wish List, close it.';
+    var msgs = [{ role: 'system', content: sys }];
+    context.chatHistory.slice(-8).forEach(function (m) {
+      if (m && m.role && m.content) msgs.push({ role: m.role, content: String(m.content).slice(0, 400) });
+    });
+    msgs.push({ role: 'user', content: String(raw).slice(0, 300) });
+    var reply = await callGroqStandby(msgs, { temperature: 0.75, max_tokens: 150, timeout: 6000 });
+    if (seq != null && seq !== aiRequestSeq) return null;
+    reply = cleanModelText(reply);
+    return reply || null;
+  }
+  function handleSmallTalk(raw, rawNorm, s) {
+    var seq = ++aiRequestSeq;
+    context.asyncPending = true;
+    context.processing = true;
+    setIsland('working', 'Thinking…');
+    var finish = function (reply) {
+      if (seq !== aiRequestSeq) return false;
+      if (!reply) reply = localSmallTalkReply(s, rawNorm);
+      context.chatHistory.push({ role: 'user', content: String(raw).slice(0, 300) });
+      context.chatHistory.push({ role: 'assistant', content: String(reply).slice(0, 500) });
+      if (context.chatHistory.length > 16) context.chatHistory = context.chatHistory.slice(-16);
+      context.lastResult = reply;
+      setIsland('success', reply.slice(0, 60));
+      say(reply);
+      context.asyncPending = false;
+      context.processing = false;
+      scheduleListenRestore();
+      return true;
+    };
+    try {
+      return standbyChatReply(raw, s, seq).then(function (reply) {
+        return finish(reply);
+      }).catch(function () {
+        return finish(null);
+      });
+    } catch (e) {
+      return finish(null);
+    }
+  }
+
+  /* ── Structured command resolution with page context ───────── */
+  function buildPageSnapshot() {
+    var snapshot = {
+      page: location.pathname + location.search,
+      title: document.title,
+      activeView: context.activeView || 'home',
+      visibleSections: [],
+      recentCommands: context.history.slice(-4),
+      elements: [],
+      menu: [],
+      fields: [],
+      routes: ['home', 'wish list', 'tier list', 'hot takes', 'analysis', 'top 5 picks', 'top secrets', 'anime of the year', 'waifu gallery', 'anime duel', 'duel leaderboard', 'tournament', 'anime quest', 'games hub', 'ai chat', 'tour guide', 'suggestion box', 'owner info', 'random pick', 'voice settings']
+    };
+    var secs = [
+      ['hotTakesContainer', 'Hot Takes'], ['analysisContainer', 'Analysis'], ['topSecretsContainer', 'Top Secrets'],
+      ['topFiveDropdown', 'Top 5 Picks'], ['animeQuestContainer', 'Anime Quest'], ['gamesHubContainer', 'Games Hub']
+    ];
+    secs.forEach(function (p) {
+      var el = document.getElementById(p[0]);
+      if (el && isVisibleEl(el)) snapshot.visibleSections.push(p[1]);
+    });
+    if (document.querySelector('.tl2-overlay.show, .tl-overlay.show')) snapshot.visibleSections.push('Tier List');
+    if (document.getElementById('randomModal') && document.getElementById('randomModal').classList.contains('open')) snapshot.visibleSections.push('Random Pick');
+    var seen = {};
+    var acts = discoverActionableElements();
+    for (var i = 0; i < acts.length; i++) {
+      var a = acts[i];
+      var lbl = a.rawText || a.text;
+      if (!lbl || seen[norm(lbl)]) continue;
+      seen[norm(lbl)] = true;
+      var entry = { label: lbl.slice(0, 52), id: a.id || '' };
+      if (a.visible) snapshot.elements.push(entry);
+      else if (a.fromMenu) snapshot.menu.push(entry);
+      if (snapshot.elements.length >= 55 && snapshot.menu.length >= 18) break;
+    }
+    discoverInputFields().forEach(function (f) {
+      if (snapshot.fields.length >= 20) return;
+      if (String(f.type || '').toLowerCase() === 'password') return;
+      snapshot.fields.push({ id: f.id || '', label: f.label || '', type: f.type || 'text', empty: !String(f.value()).trim() });
+    });
+    return snapshot;
+  }
+  function clickElementByIdOrLabel(target) {
+    var raw = cleanLabelRaw(target);
+    if (!raw) return false;
+    var idEl = null;
+    try { idEl = document.getElementById(raw); } catch (e) {}
+    if (!idEl) {
+      var compact = raw.replace(/\s+/g, '');
+      try { idEl = document.getElementById(compact); } catch (e2) {}
+    }
+    if (idEl && !inVoiceUI(idEl) && (isVisibleEl(idEl) || (idEl.closest && idEl.closest('#sideMenu')))) {
+      var tag = (idEl.tagName || '').toLowerCase();
+      var clickable = tag === 'button' || tag === 'a' || (tag === 'input' && /^(?:button|submit)$/i.test(idEl.getAttribute('type') || '')) ||
+        (idEl.getAttribute && (idEl.getAttribute('onclick') || idEl.getAttribute('role') === 'button')) ||
+        (idEl.matches && idEl.matches('.card, .waifu-card, .ag-game, .pill, .tl2-chip, summary'));
+      if (clickable) {
+        try { idEl.click(); rememberAction('click', rawLabelForElement(idEl) || raw); return true; } catch (e3) {}
+      }
+    }
+    var item = matchDynamicElement(raw, { minScore: 58, includeHidden: true });
+    if (item && clickDynamicItem(item, raw)) return true;
+    return false;
+  }
+  function navigateByLabel(label) {
+    var t = cleanLabelRaw(label).replace(/^(?:open|go\s+to|navigate\s+to|show|launch|click)\s+/i, '').trim();
+    if (!t) return false;
+    // Let the existing static command pipeline handle known route semantics
+    // first (it also announces success on the Dynamic Island).
+    var res = executeCommand(t, {
+      _fromAI: true, _noAI: true, _noFuzzy: true, _noAlias: true,
+      _noConfirm: true, _noBare: true, _noCompound: true,
+      _depth: 2, _altTried: true
+    });
+    if (res === true) return true;
+    var item = matchDynamicElement(t, { minScore: 72, includeHidden: true });
+    if (item && clickDynamicItem(item, t)) {
+      ok('Opened ' + (item.rawText || t).slice(0, 36));
+      return true;
+    }
+    return false;
+  }
+  function canCloseActiveContext() {
+    try {
+      if (settings && settings.classList.contains('is-open')) return true;
+      if (typeof pendingWaifu !== 'undefined' && pendingWaifu) return true;
+      var waifuOv = document.getElementById('waifuOverlay');
+      if (waifuOv && waifuOv.style.display === 'block') return true;
+      var rm = document.getElementById('randomModal');
+      if (rm && rm.classList.contains('open')) return true;
+      var sug = document.getElementById('suggestionPanel');
+      if (sug && sug.classList.contains('open')) return true;
+      var own = document.getElementById('ownerPanel');
+      if (own && own.classList.contains('open')) return true;
+      if (document.getElementById('duel-lb-overlay')) return true;
+      var cb = document.getElementById('chatBox');
+      if (cb && cb.classList.contains('open')) return true;
+      if (window.__tourDebug && window.__tourDebug().active && window.__tour && typeof window.__tour.end === 'function') return true;
+      if (/\/aoy\/?$/i.test(location.pathname) || document.querySelector('#grid .card.award-clone')) return true;
+      var duelOv = document.querySelector('.duel-overlay--visible');
+      if (duelOv && duelOv.querySelector('#clash-close-btn, #duel-close-btn, .duel-close, [aria-label="Close"]')) return true;
+      var tierOv = document.querySelector('.tl2-overlay.show, .tl-overlay.show');
+      if (tierOv && window.TierList && typeof window.TierList.close === 'function') return true;
+      var wl = document.getElementById('wlOverlay');
+      if (wl && !wl.hidden) return true;
+      var gh = document.getElementById('gamesHubContainer');
+      if ((gh && isVisibleEl(gh)) || document.body.classList.contains('ag-playing')) return true;
+      var secIds = ['hotTakesContainer', 'analysisContainer', 'topSecretsContainer', 'topFiveDropdown', 'animeQuestContainer'];
+      for (var i = 0; i < secIds.length; i++) {
+        var sec = document.getElementById(secIds[i]);
+        if (sec && isVisibleEl(sec)) return true;
+      }
+      var sm = document.getElementById('sideMenu');
+      var mo = document.getElementById('menuOverlay');
+      if ((sm && sm.classList.contains('open')) || (mo && mo.classList.contains('open'))) return true;
+      var closers = document.querySelectorAll('.modal-close, .close-btn, [data-close], .waifu-close-btn, .modal.show [aria-label="Close"], .modal.open [aria-label="Close"], [role="dialog"] [aria-label="Close"]');
+      for (var c = 0; c < closers.length; c++) {
+        if (!inVoiceUI(closers[c]) && isVisibleEl(closers[c])) return true;
+      }
+      if (/^\/(?:hot-takes|analysis|top-secrets|top-5|anime-quest)\/?$/.test(location.pathname) ||
+          /^hot takes?$|^analysis$|^top 5$|^top secrets$|^anime quest$/i.test(context.activeView || '')) return true;
+      if (window.DuelSystem && window.DuelSystem.state && window.DuelSystem.state.isActive) return true;
+      if (panel && panel.classList.contains('is-open')) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  /* ── Strict structured AI intent parsing & validation ─────── */
+  function aiParamRaw(intent, params, names) {
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (params && params[n] != null && params[n] !== '') return params[n];
+      if (intent && intent[n] != null && intent[n] !== '') return intent[n];
+    }
+    return '';
+  }
+  function aiParamText(intent, params, names, max) {
+    var v = aiParamRaw(intent, params, names);
+    if (v == null) return '';
+    if (typeof v !== 'string' && typeof v !== 'number') return '';
+    var s = String(v).replace(/\r\n/g, '\n').trim();
+    if (max && s.length > max) s = s.slice(0, max);
+    return s.trim();
+  }
+  function aiCleanLabel(intent, params, names, max) {
+    return cleanLabelRaw(aiParamText(intent, params, names, max || 140));
+  }
+  function extractAITarget(intent, params) {
+    var v = intent.target;
+    if (v == null || v === '') v = params.target;
+    if (v && typeof v === 'object') v = v.id || v.label || v.name || v.text || '';
+    if (typeof v !== 'string' && typeof v !== 'number') return '';
+    return cleanLabelRaw(String(v).replace(/\s+/g, ' ').trim().slice(0, 160));
+  }
+  function normalizeAIAction(intent, params) {
+    var hasRaw = intent.action != null && intent.action !== '';
+    var raw = hasRaw ? intent.action : (intent.intent != null ? intent.intent : '');
+    if ((!hasRaw || raw === '') && (Array.isArray(intent.sequence) || Array.isArray(intent.steps) || Array.isArray(intent.actions) || (params && (Array.isArray(params.steps) || Array.isArray(params.actions))))) {
+      return 'sequence';
+    }
+    var a = String(raw || '').toLowerCase().trim().replace(/[\s\-]+/g, '_').replace(/[^a-z_]/g, '');
+    if (!a) return '';
+    if (a === 'add' && (aiParamRaw(intent, params, ['tier', 'rank', 'tierName']) || '')) return 'tier_add';
+    var map = {
+      navigate: 'navigate', navigate_to: 'navigate', navigate_page: 'navigate', go_to: 'navigate', goto: 'navigate',
+      open: 'navigate', open_page: 'navigate', open_section: 'navigate', open_route: 'navigate', visit: 'navigate',
+      launch: 'navigate', play: 'navigate', show_page: 'navigate', go: 'navigate',
+      click: 'click', click_element: 'click', click_button: 'click', press: 'click', tap: 'click', trigger: 'click',
+      select_element: 'click', toggle: 'click', choose_element: 'click',
+      fill: 'fill', fill_field: 'fill', fill_input: 'fill', type: 'fill', type_text: 'fill', input: 'fill',
+      enter: 'fill', enter_text: 'fill', write: 'fill', set_field: 'fill', set_input: 'fill',
+      tier_add: 'tier_add', add_tier: 'tier_add', add_to_tier: 'tier_add', add_to_tier_list: 'tier_add',
+      tieradd: 'tier_add', place_in_tier: 'tier_add', put_in_tier: 'tier_add', move_to_tier: 'tier_add',
+      assign_tier: 'tier_add', rank_anime: 'tier_add',
+      tier_remove: 'tier_remove', remove_tier: 'tier_remove', remove_from_tier: 'tier_remove',
+      delete_from_tier: 'tier_remove', tierremove: 'tier_remove', unassign_anime: 'tier_remove',
+      tier_export: 'tier_export', export_tier: 'tier_export', export_tier_list: 'tier_export',
+      export_png: 'tier_export', download_tier_list: 'tier_export', download_png: 'tier_export', tierexport: 'tier_export',
+      duel: 'duel', start_duel: 'duel', anime_duel: 'duel', battle: 'duel', versus: 'duel', vs: 'duel', compare: 'duel',
+      close: 'close', close_it: 'close', dismiss: 'close', close_modal: 'close', close_popup: 'close',
+      close_menu: 'close', close_overlay: 'close', cancel: 'close', go_back: 'close',
+      chat: 'chat', reply: 'chat', smalltalk: 'chat', small_talk: 'chat', talk: 'chat', answer: 'chat', greet: 'chat',
+      sequence: 'sequence', compound: 'sequence', multi_action: 'sequence', steps: 'sequence', pipeline: 'sequence',
+      unknown: 'unknown', none: 'unknown', noop: 'unknown', no_action: 'unknown', unrecognized: 'unknown'
+    };
+    if (map[a]) return map[a];
+    if (a === 'export' || a === 'download') {
+      var hint = (aiParamText(intent, params, ['title', 'tier', 'target'], 80) + ' ' + String(intent.target || params.target || '')).toLowerCase();
+      if (/tier|png|list/.test(hint)) return 'tier_export';
+      return 'click';
+    }
+    return a;
+  }
+  function resolveAIFillField(target, snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.fields) || !snapshot.fields.length) return null;
+    var fields = discoverInputFields();
+    if (!fields.length) return null;
+    var chosen = null;
+    if (target) chosen = matchInputField(target);
+    else if (fields.length === 1) chosen = fields[0];
+    if (!chosen) return null;
+    var ft = String(chosen.type || '').toLowerCase();
+    if (ft === 'password') return null;
+    var matchedSnap = false;
+    for (var i = 0; i < snapshot.fields.length; i++) {
+      var sf = snapshot.fields[i];
+      if (!sf) continue;
+      if (chosen.id && sf.id && sf.id === chosen.id) { matchedSnap = true; break; }
+      if (!chosen.id && !sf.id && norm(sf.label) === norm(chosen.label)) { matchedSnap = true; break; }
+    }
+    return matchedSnap ? chosen : null;
+  }
+  function isDeferredAIStepPlausible(intent) {
+    if (!intent || typeof intent !== 'object' || Array.isArray(intent)) return false;
+    var params = (intent.parameters && typeof intent.parameters === 'object' && !Array.isArray(intent.parameters)) ? intent.parameters : {};
+    var action = normalizeAIAction(intent, params);
+    var target = extractAITarget(intent, params);
+    if (action === 'close') return true;
+    if (action === 'click') return !!(target || aiCleanLabel(intent, params, ['label', 'element', 'button', 'id', 'text'], 120));
+    if (action === 'navigate') return !!(target || aiCleanLabel(intent, params, ['route', 'page', 'section', 'view', 'destination', 'label'], 120));
+    if (action === 'fill') {
+      var fv = aiParamText(intent, params, ['value', 'text', 'content'], 500);
+      var ft = target || aiCleanLabel(intent, params, ['field', 'fieldId', 'field_id', 'fieldLabel', 'input', 'label', 'id'], 120);
+      return !!(fv && ft);
+    }
+    return false;
+  }
+  function splitDuelTarget(target) {
+    var t = cleanLabelRaw(target);
+    if (!t) return null;
+    var m = t.split(/\s+(?:vs\.?|versus|against)\s+/i);
+    if (m.length >= 2) {
+      var a = cleanLabelRaw(m[0]);
+      var b = cleanLabelRaw(m.slice(1).join(' '));
+      if (a && b) return { a: a, b: b };
+    }
+    return null;
+  }
+  function validateAIIntentObject(intent, snapshot, depth) {
+    if (!intent || typeof intent !== 'object' || Array.isArray(intent)) return null;
+    var params = (intent.parameters && typeof intent.parameters === 'object' && !Array.isArray(intent.parameters)) ? intent.parameters : {};
+    var isLegacy = intent.action == null && intent.intent != null;
+    var action = normalizeAIAction(intent, params);
+    var target = extractAITarget(intent, params);
+    var reply = cleanModelText(aiParamText(intent, params, ['reply', 'message', 'response', 'answer'], 500));
+
+    if (action === 'sequence') {
+      if (depth > 0) return null;
+      var rawSteps = Array.isArray(intent.sequence) ? intent.sequence :
+        (Array.isArray(intent.steps) ? intent.steps :
+        (Array.isArray(intent.actions) ? intent.actions :
+        (Array.isArray(params.steps) ? params.steps :
+        (Array.isArray(params.actions) ? params.actions : null))));
+      if (!rawSteps || !rawSteps.length || rawSteps.length > 5) return null;
+      var steps = [];
+      for (var sIdx = 0; sIdx < rawSteps.length; sIdx++) {
+        var sp = validateAIIntentObject(rawSteps[sIdx], snapshot, depth + 1);
+        if (sp) {
+          if (sp.action === 'sequence' || sp.action === 'chat') return null;
+          sp._rawIntent = rawSteps[sIdx];
+          steps.push(sp);
+        } else if (sIdx > 0 && isDeferredAIStepPlausible(rawSteps[sIdx])) {
+          // Later steps may target UI that an earlier step opens (e.g. open
+          // Hot Takes then fill the name field). Validate again right before
+          // executing against the freshly updated page snapshot.
+          steps.push({ action: 'deferred', intent: rawSteps[sIdx] });
+        } else {
+          return null;
+        }
+      }
+      return { action: 'sequence', steps: steps };
+    }
+
+    if (action === 'click') {
+      var clickTarget = target || aiCleanLabel(intent, params, ['label', 'element', 'button', 'id', 'text'], 120);
+      if (!clickTarget) return null;
+      var resolvedClick = resolveAIClickTarget(clickTarget, snapshot);
+      if (!resolvedClick) return null;
+      return { action: 'click', target: clickTarget, resolved: resolvedClick };
+    }
+    if (action === 'fill') {
+      var value = aiParamText(intent, params, ['value', 'text', 'content'], 500);
+      if (!value) return null;
+      var fieldTarget = target || aiCleanLabel(intent, params, ['field', 'fieldId', 'field_id', 'fieldLabel', 'input', 'label', 'id'], 120);
+      var field = resolveAIFillField(fieldTarget, snapshot);
+      if (!field) return null;
+      return { action: 'fill', target: fieldTarget || field.label || field.id, field: field, value: value };
+    }
+    if (action === 'navigate') {
+      var navTarget = target || aiCleanLabel(intent, params, ['route', 'page', 'section', 'view', 'destination', 'label'], 120);
+      if (!navTarget || !isValidNavigateTarget(navTarget)) return null;
+      return { action: 'navigate', target: navTarget };
+    }
+    if (action === 'tier_add') {
+      var TLAdd = window.TierList;
+      if (!TLAdd || typeof TLAdd.assign !== 'function') return null;
+      var tTitle = target || aiCleanLabel(intent, params, ['title', 'anime', 'name', 'item'], 120);
+      var tTier = normalizeTierLetter(aiParamText(intent, params, ['tier', 'rank', 'list', 'tierName'], 16));
+      if (!tTitle || !tTier) return null;
+      return { action: 'tier_add', title: tTitle, tier: tTier };
+    }
+    if (action === 'tier_remove') {
+      var TLRem = window.TierList;
+      if (!TLRem || typeof TLRem.assign !== 'function') return null;
+      var rTitle = target || aiCleanLabel(intent, params, ['title', 'anime', 'name', 'item'], 120);
+      if (!rTitle) return null;
+      return { action: 'tier_remove', title: rTitle };
+    }
+    if (action === 'tier_export') {
+      var TLExp = window.TierList;
+      if (!TLExp || typeof TLExp.exportPng !== 'function') return null;
+      return { action: 'tier_export' };
+    }
+    if (action === 'duel') {
+      var DS = window.DuelSystem;
+      if (!DS || typeof DS.toggle !== 'function' || !DS.state) return null;
+      var da = aiCleanLabel(intent, params, ['a', 'left', 'title1', 'titleA', 'anime1', 'animeA', 'first'], 120);
+      var db = aiCleanLabel(intent, params, ['b', 'right', 'title2', 'titleB', 'anime2', 'animeB', 'second'], 120);
+      if (Array.isArray(params.titles) && params.titles.length >= 2) {
+        if (!da) da = cleanLabelRaw(String(params.titles[0] || ''));
+        if (!db) db = cleanLabelRaw(String(params.titles[1] || ''));
+      }
+      if (!da || !db) {
+        var pair = splitDuelTarget(target);
+        if (pair) { da = da || pair.a; db = db || pair.b; }
+      }
+      if (!da || !db || norm(da) === norm(db)) return null;
+      return { action: 'duel', a: da, b: db };
+    }
+    if (action === 'close') {
+      if (!canCloseActiveContext()) return null;
+      return { action: 'close' };
+    }
+    if (action === 'chat') {
+      if (!reply) return null;
+      return { action: 'chat', reply: reply };
+    }
+    if (action === 'unknown') {
+      if (isLegacy && reply) return { action: 'chat', reply: reply };
+      return null;
+    }
+    return null;
+  }
+  function runAIChatReply(reply, raw) {
+    if (!reply) return false;
+    context.chatHistory.push({ role: 'user', content: String(raw).slice(0, 300) });
+    context.chatHistory.push({ role: 'assistant', content: reply.slice(0, 500) });
+    if (context.chatHistory.length > 16) context.chatHistory = context.chatHistory.slice(-16);
+    context.lastResult = reply;
+    setIsland('success', reply.slice(0, 60));
+    say(reply);
+    scheduleListenRestore();
+    return true;
+  }
+  function runAIClickPlan(plan, raw) {
+    if (!plan || !plan.resolved) return false;
+    var res = plan.resolved;
+    if (!res.snapshot && res.item && clickDynamicItem(res.item, raw)) {
+      ok('Clicked ' + String(res.label || plan.target).slice(0, 34));
+      return true;
+    }
+    if (res.snapshot) {
+      if (res.id && clickElementByIdOrLabel(res.id)) {
+        ok('Clicked ' + String(res.label || res.id).slice(0, 34));
+        return true;
+      }
+      if (res.label && clickElementByIdOrLabel(res.label)) {
+        ok('Clicked ' + String(res.label).slice(0, 34));
+        return true;
+      }
+    } else if (res.id && clickElementByIdOrLabel(res.id)) {
+      ok('Clicked ' + String(res.label || res.id).slice(0, 34));
+      return true;
+    }
+    var dyn = matchDynamicElement(plan.target, { minScore: 82, includeHidden: true });
+    if (dyn && clickDynamicItem(dyn, raw)) {
+      ok('Clicked ' + String(dyn.rawText || plan.target).slice(0, 34));
+      return true;
+    }
+    context.lastResult = 'Could not click "' + String(plan.target || '').slice(0, 40) + '"';
+    setIsland('error', 'Could not find that element');
+    return false;
+  }
+  function runAINavigatePlan(plan, raw, snapshot) {
+    if (!plan || !plan.target) return false;
+    if (navigateByLabel(plan.target)) return true;
+    var alias = resolveAliasForTarget(plan.target);
+    if (alias && alias.score >= 0.72 && executeAliasEntry(alias, raw, 1)) return true;
+    var clickRes = resolveAIClickTarget(plan.target, snapshot);
+    if (clickRes && runAIClickPlan({ target: plan.target, resolved: clickRes }, raw)) return true;
+    context.lastResult = 'Could not open "' + String(plan.target).slice(0, 40) + '"';
+    setIsland('error', 'Could not open that page or element');
+    return false;
+  }
+  function executeAICommandPlan(plan, raw, snapshot) {
+    if (!plan) return false;
+    if (plan.action === 'chat') return runAIChatReply(plan.reply, raw);
+    if (plan.action === 'click') return runAIClickPlan(plan, raw);
+    if (plan.action === 'fill') {
+      if (!fillInputField(plan.field, plan.value)) {
+        fail('Could not fill that field');
+        return false;
+      }
+      var nm = norm(plan.field.label || '') + ' ' + norm(plan.field.id || '');
+      if (/name/.test(nm) && String(plan.field.type || '').toLowerCase() !== 'password') ok('Name set to ' + plan.value.slice(0, 36));
+      else ok('Entered text in ' + (plan.field.label || 'field'));
+      return true;
+    }
+    if (plan.action === 'navigate') return runAINavigatePlan(plan, raw, snapshot);
+    if (plan.action === 'tier_add') return addAnimeToTier(String(plan.title).toLowerCase(), plan.tier, raw);
+    if (plan.action === 'tier_remove') return removeAnimeFromTier(String(plan.title).toLowerCase(), raw);
+    if (plan.action === 'tier_export') return exportTierList();
+    if (plan.action === 'duel') return runDuelBetween(String(plan.a).toLowerCase(), String(plan.b).toLowerCase());
+    if (plan.action === 'close') {
+      var closed = closeActiveContext();
+      if (closed) { ok('Closed ' + closed.label); return true; }
+      return false;
+    }
+    return false;
+  }
+  function executeAIIntent(intent, raw, s, seq) {
+    if (!intent || typeof intent !== 'object') return false;
+    if (seq != null && seq !== aiRequestSeq) return false;
+    var snapshot = buildPageSnapshot();
+    var plan = validateAIIntentObject(intent, snapshot, 0);
+    if (!plan) return false;
+    var steps = plan.action === 'sequence' ? plan.steps : [plan];
+    if (!steps || !steps.length) return false;
+    for (var i = 0; i < steps.length; i++) {
+      if (seq != null && seq !== aiRequestSeq) return false;
+      var step = steps[i];
+      var stepSnapshot = snapshot;
+      var revalidate = step && (
+        step.action === 'deferred' ||
+        (i > 0 && step._rawIntent && (step.action === 'click' || step.action === 'fill' || step.action === 'navigate' || step.action === 'close'))
+      );
+      if (revalidate) {
+        stepSnapshot = buildPageSnapshot();
+        var pendingIntent = step.action === 'deferred' ? step.intent : step._rawIntent;
+        var resolvedStep = validateAIIntentObject(pendingIntent, stepSnapshot, 1);
+        if (!resolvedStep || resolvedStep.action === 'sequence' || resolvedStep.action === 'chat' || resolvedStep.action === 'deferred') {
+          context.lastResult = 'Could not validate the next step on this page';
+          setIsland('error', 'Could not complete that step on this page');
+          break;
+        }
+        step = resolvedStep;
+      }
+      var stepOk = executeAICommandPlan(step, raw, stepSnapshot);
+      if (!stepOk) break;
+    }
+    return true;
+  }
+  function localUnknownReply(rawNorm, s) {
+    var bangla = /[\u0980-\u09FF]/.test(rawNorm || '');
+    if (bangla) {
+      return {
+        island: 'বুঝতে পারিনি — “Open Hot Takes” বা “Close it” বলুন',
+        speech: 'এটা এই পেজে মেলাতে পারিনি। বলুন যেমন, ওপেন হট টেকস, টাইপ ফারদিন আহমেদ, অথবা ক্লোজ ইট।'
+      };
+    }
+    return {
+      island: 'Try “Open Hot Takes”, “Name Fardin Ahmed”, or “Close it”',
+      speech: 'I could not match that on this page. Try saying, Open Hot Takes, Name Fardin Ahmed, or Close it.'
+    };
+  }
+  async function fallbackToAI(rawText, s, opts) {
+    var seq = ++aiRequestSeq;
+    context.asyncPending = true;
+    context.processing = true;
+    setIsland('working', 'Thinking…');
+    function tryLocalCompoundFallback() {
+      if (opts && Array.isArray(opts._compoundParts) && opts._compoundParts.length > 1 && !opts._compoundLocalTried) {
+        opts._compoundLocalTried = true;
+        return executeCompoundLocally(opts._compoundParts, rawText, 0);
+      }
+      return false;
+    }
+    try {
+      var snapshot = buildPageSnapshot();
+      var sys = [
+        'You are the strict command interpreter and light chat assistant for "Fardin\'s Anime Hub".',
+        'Return ONLY one valid JSON object using the schema below and nothing else (no markdown, no prose).',
+        'Allowed actions: click, fill, navigate, tier_add, tier_remove, tier_export, duel, close, chat, sequence, unknown.',
+        'Schemas:',
+        '{"action":"click","target":"<exact label or id from page.elements or page.menu>"}',
+        '{"action":"fill","target":"<exact field id or label from page.fields>","parameters":{"value":"<text>"}}',
+        '{"action":"navigate","target":"<route from page.routes or exact page/section name>"}',
+        '{"action":"tier_add","target":"<anime title>","parameters":{"tier":"S|A|B|C|D"}}',
+        '{"action":"tier_remove","target":"<anime title>"}',
+        '{"action":"tier_export"}',
+        '{"action":"duel","parameters":{"a":"<anime 1>","b":"<anime 2>"}}',
+        '{"action":"close","target":"<active overlay if known>"}',
+        '{"action":"chat","parameters":{"reply":"<1-2 short sentences in the user\'s language>"}}',
+        '{"action":"sequence","parameters":{"steps":[{"action":"...","target":"..."},{"action":"...","target":"..."}]}}',
+        '{"action":"unknown"}',
+        'Strict rules:',
+        '- Use only the actions listed above. Never invent an action or a target.',
+        '- click target MUST exist in page.elements or page.menu. For known routes/pages prefer navigate.',
+        '- navigate target MUST be one of page.routes or a real page/section/game in page.elements or page.menu.',
+        '- fill target MUST be a field id or label listed in page.fields. Never fill password fields.',
+        '- Interpret misheard/fuzzy speech using page context. Example: "Home Pact" / "Home Page" => navigate target "home". "Hot Takes" is not Home.',
+        '- For compound/sequential commands (then, and, after that, Bangla তারপর/এবং), use sequence with ordered steps; EVERY step must be individually valid. Max 4 steps.',
+        '- Users may speak English, Bangla or Banglish. For chat, reply in the same language. For commands, use the exact site labels/routes from the page context.',
+        '- Greetings, thanks, how-are-you, who-are-you, what-can-you-do or casual conversation => chat. Never use chat for an executable command.',
+        '- Adding/placing an anime in a tier => tier_add. Removing from a tier => tier_remove. Downloading/exporting the tier list => tier_export.',
+        '- A duel between two clear anime titles => duel. Only opening the duel page/leaderboard => navigate.',
+        '- "Close it" / "dismiss" / "go back" => close only when an overlay, modal, menu, section or panel is currently open; otherwise unknown.',
+        '- If uncertain or the target is not listed, return {"action":"unknown"}. Do not guess a different element.',
+        '- Output raw JSON only, no markdown.'
+      ].join('\r\n');
+      var userMsg = 'User said: """' + String(rawText).slice(0, 400) + '"""\r\nPage context JSON: ' + JSON.stringify(snapshot);
+      var aiText = await callGroqStandby([
+        { role: 'system', content: sys },
+        { role: 'user', content: userMsg }
+      ], { temperature: 0.1, max_tokens: 380, timeout: 6500 });
+      if (seq !== aiRequestSeq) return false;
+      var intent = parseAIJson(aiText);
+      if (intent) {
+        var handled = executeAIIntent(intent, rawText, s, seq);
+        if (handled) {
+          context.asyncPending = false;
+          context.processing = false;
+          scheduleListenRestore();
+          return true;
+        }
+      }
+      if (seq !== aiRequestSeq) return false;
+      var isCompoundRequest = !!(opts && Array.isArray(opts._compoundParts) && opts._compoundParts.length > 1);
+      if (aiText && !intent && !isCompoundRequest) {
+        var chatReply = cleanModelText(aiText);
+        if (chatReply && chatReply.length <= 400) {
+          context.chatHistory.push({ role: 'user', content: String(rawText).slice(0, 300) });
+          context.chatHistory.push({ role: 'assistant', content: chatReply });
+          if (context.chatHistory.length > 16) context.chatHistory = context.chatHistory.slice(-16);
+          context.lastResult = chatReply;
+          setIsland('success', chatReply.slice(0, 60));
+          say(chatReply);
+          context.asyncPending = false;
+          context.processing = false;
+          scheduleListenRestore();
+          return true;
+        }
+      }
+      if (tryLocalCompoundFallback()) {
+        context.asyncPending = false;
+        context.processing = false;
+        scheduleListenRestore();
+        return true;
+      }
+      var miss = localUnknownReply(norm(rawText), s);
+      context.lastResult = miss.island;
+      setIsland('error', miss.island);
+      say(miss.speech);
+      return false;
+    } catch (e) {
+      if (seq === aiRequestSeq) {
+        if (tryLocalCompoundFallback()) return true;
+        var miss2 = localUnknownReply(norm(rawText), s);
+        context.lastResult = miss2.island;
+        setIsland('error', miss2.island);
+        say(miss2.speech);
+      }
+      return false;
+    } finally {
+      if (seq === aiRequestSeq) {
+        context.asyncPending = false;
+        context.processing = false;
+        scheduleListenRestore();
+      }
+    }
+  }
+
+
+  /* ── Command vocabulary & transcript scoring ───────────────── */
   var commandVocabulary = [
-    'voice off', 'voice on', 'voice control', 'stop voice', 'start voice',
-    'wish list', 'wishlist',
-    'tier list', 'tierlist', 'tier maker', 'export png', 'download png', 'new tier', 'add tier',
-    'stickman', 'stickmen', 'stick men',
-    'go to card', 'go to card', 'card number', 'jump to card',
-    'games hub', 'open games',
-    'tournament', 'bracket',
+    'open menu', 'open sidebar', 'show menu', 'show sidebar',
+    'open home', 'go home', 'home page', 'go home page', 'take me home', 'back home',
+    'open wish list', 'wish list', 'wishlist', 'open wishlist',
+    'open tier list', 'tier list', 'tier maker', 'open tier maker',
+    'add tier', 'new tier', 'create tier', 'make tier',
+    'download tier list', 'export tier list', 'download the tier list', 'export png', 'download png',
+    'open hot takes', 'hot takes', 'hot take',
+    'open analysis', 'analysis', 'analytics', 'charts', 'stats',
+    'open top five picks', 'top five picks', 'top 5 picks', 'top five', 'top 5',
+    'open top secrets', 'top secrets', 'secrets',
     'anime of the year', 'award', 'awards',
-    'top five', 'top 5',
-    'hot takes', 'hot take',
-    'random pick', 'use random pick',
-    'ai chat', 'chat with ai',
-    'anime quest', 'tour guide', 'top secrets',
-    'duel leaderboard', 'leaderboard',
+    'open waifu gallery', 'waifu', 'waifus', 'waifu gallery',
+    'open duel leaderboard', 'duel leaderboard', 'leaderboard',
+    'start anime duel', 'anime duel', 'duel between', 'duel mode', 'duel', 'battle',
+    'open tournament', 'tournament', 'bracket',
+    'open anime quest', 'anime quest', 'quest', 'trivia',
+    'open games hub', 'games hub', 'open games', 'games',
+    'open ai chat', 'ai chat', 'chat with ai', 'open chat', 'show chat',
+    'open tour guide', 'tour guide', 'walkthrough',
+    'open suggestion box', 'suggestion box', 'suggestion', 'suggest', 'feedback',
+    'open owner info', 'owner info', 'about the owner', 'owner',
+    'random pick', 'random anime', 'pick random',
+    'voice settings', 'open voice settings', 'customize voice', 'live graphic mode', 'graphic mode', 'settings',
+    'voice off', 'voice on', 'stop voice', 'start voice', 'pause voice', 'resume voice', 'pause listening', 'resume listening',
+    'hide stickman', 'show stickman', 'stickman', 'stickmen', 'swing',
+    'open sudoku', 'open sudoku game', 'sudoku', 'sudoku game',
+    'play game', 'open game', 'start game',
+    'search anime', 'search for anime', 'find anime', 'look for anime',
+    'filter by action', 'filter action', 'filter romance', 'filter comedy', 'genre filter', 'filter movies',
     'light theme', 'light mode', 'dark theme', 'dark mode',
-    'side menu', 'sidebar', 'menu',
-    'sign in', 'signin', 'login', 'sign out', 'signout', 'logout', 'account',
-    'suggestion box', 'suggestion', 'feedback',
-    'analysis', 'analytics', 'charts', 'stats',
-    'install app', 'install', 'pwa',
-    'search', 'find', 'look for',
-    'waifu', 'waifus',
-    'home',
-    'quest', 'trivia', 'guide', 'walkthrough',
-    'owner', 'about', 'trivia',
+    'scroll top', 'scroll to top', 'scroll up', 'go top', 'scroll bottom', 'scroll down',
+    'close menu', 'close sidebar', 'close modal', 'close modal', 'close', 'close it', 'close this', 'dismiss', 'dismiss it', 'go back', 'back', 'cancel',
+    'login', 'sign in', 'logout', 'sign out', 'account', 'profile',
+    'install app', 'install pwa', 'add to home screen',
     'reload', 'refresh', 'restart',
-    'scroll top', 'go to top', 'go top', 'scroll bottom', 'go to bottom', 'go bottom',
-    'close menu', 'close sidebar', 'close modal',
-    'close',
-    'swing',
-    'duel', 'battle', 'versus', 'vs',
-    'random'
+    'add wish', 'save wish', 'wish add',
+    'add naruto on tier s', 'baki hanma at b', 'remove from tier', 'remove anime from tier',
+    'post it', 'submit it', 'post take', 'submit form', 'post', 'submit', 'send', 'publish',
+    'type name', 'write comment', 'name is fardin', 'enter text', 'fill field',
+    'hello', 'hi', 'hey', 'how are you', 'who are you', 'what can you do', 'help', 'thanks', 'thank you', 'bye', 'goodbye',
+    'open', 'open do', 'kholo', 'khulo',
+    'first card', 'second card', 'third card', 'next card', 'previous card',
+    'swipe left', 'swipe right', 'go to card', 'card number',
+    'anime list', 'anime cards', 'show cards',
+    'share', 'copy link', 'download image', 'save image',
+    'open profile', 'open settings', 'open filters', 'clear search', 'clear filters',
+    'sort by rating', 'sort by name', 'sort by year', 'sort by popularity', 'sort by score',
+    'more info', 'details', 'episodes', 'characters', 'trailer', 'watch trailer',
+    'previous', 'next', 'first', 'last', 'skip', 'continue',
+    'yes', 'no', 'confirm', 'okay', 'cancel that', 'stop listening', 'start listening'
   ];
   (function () {
-    if (window.AnimeGames && Array.isArray(window.AnimeGames.games)) {
-      window.AnimeGames.games.forEach(function (g) {
-        if (g && g.title) commandVocabulary.push(norm(g.title));
-        if (g && g.key) commandVocabulary.push(norm(g.key));
-      });
-    }
-    Object.keys(gameAliases).forEach(function (a) { commandVocabulary.push(norm(a)); });
+    try {
+      if (window.AnimeGames && Array.isArray(window.AnimeGames.games)) {
+        window.AnimeGames.games.forEach(function (g) {
+          if (g && g.title) {
+            var nt = norm(g.title);
+            if (nt && commandVocabulary.indexOf(nt) === -1) commandVocabulary.push(nt);
+            if (nt && commandVocabulary.indexOf('open ' + nt) === -1) commandVocabulary.push('open ' + nt);
+          }
+          if (g && g.key) {
+            var nk = norm(g.key);
+            if (nk && commandVocabulary.indexOf(nk) === -1) commandVocabulary.push(nk);
+          }
+        });
+      }
+    } catch (e) {}
+    try {
+      var names = Object.keys(gameAliases);
+      for (var a = 0; a < names.length; a++) {
+        var na = norm(names[a]);
+        if (na && commandVocabulary.indexOf(na) === -1) commandVocabulary.push(na);
+      }
+    } catch (e2) {}
+    try {
+      var sideLinks = document.querySelectorAll('#sideMenu a, #sideMenu button, .side-menu a');
+      for (var i = 0; i < sideLinks.length && i < 40; i++) {
+        var txt = norm(sideLinks[i].textContent || sideLinks[i].getAttribute('aria-label') || '');
+        if (txt && txt.length <= 36 && commandVocabulary.indexOf(txt) === -1) commandVocabulary.push(txt);
+      }
+    } catch (e3) {}
   })();
+
+  /* ── Alias dictionary: pages, sidebar, games, cards & actions ──
+     Each entry has a canonical command and a semantic target key. Ranking
+     combines fuzzy/phonetic similarity with the current page/modal context. */
+  var STATIC_ALIAS_GROUPS = [
+    { key: 'route:home', kind: 'route', label: 'Home', command: 'go home',
+      aliases: ['home', 'home page', 'go home', 'go to home', 'go home page', 'homepage', 'back home', 'main page', 'take me home', 'open home', 'হোম', 'হোম পেজ', 'বাড়ি', 'বাড়ি', 'home pej', 'home page e jao', 'bari jao'] },
+    { key: 'route:wishlist', kind: 'route', label: 'Wish List', command: 'open wish list',
+      aliases: ['wish list', 'wishlist', 'open wish list', 'show wish list', 'wish list open', 'wish list kholo', 'wishlist kholo', 'wish list dekhao', 'উইশ লিস্ট', 'উইশলিস্ট', 'wish list page'] },
+    { key: 'route:tierlist', kind: 'route', label: 'Tier List', command: 'open tier list',
+      aliases: ['tier list', 'open tier list', 'tier maker', 'tierlist', 'tier list maker', 'tier list kholo', 'tierlist kholo', 'টিয়ার লিস্ট', 'টায়ার লিস্ট', 'টিয়ারলিস্ট', 'tear list', 'tire list'] },
+    { key: 'route:hottakes', kind: 'route', label: 'Hot Takes', command: 'open hot takes',
+      aliases: ['hot takes', 'open hot takes', 'hot take', 'hot takes open', 'hot takes kholo', 'hot takes dekhao', 'হট টেকস', 'হট টেক', 'hot teks', 'hot taks', 'hot takes page'] },
+    { key: 'route:analysis', kind: 'route', label: 'Analysis', command: 'open analysis',
+      aliases: ['analysis', 'open analysis', 'analytics', 'charts', 'stats', 'analysis kholo', 'অ্যানালাইসিস', 'এনালাইসিস', 'analisis', 'analytics page'] },
+    { key: 'route:top5', kind: 'route', label: 'Top 5 Picks', command: 'open top five picks',
+      aliases: ['top five picks', 'top 5 picks', 'top five', 'top 5', 'open top five picks', 'open top 5', 'top five side', 'top picks', 'top 5 picks by genre', 'top 5 picks kholo', 'টপ ফাইভ', 'টপ ৫'] },
+    { key: 'route:topsecrets', kind: 'route', label: 'Top Secrets', command: 'open top secrets',
+      aliases: ['top secrets', 'open top secrets', 'secrets', 'top secret', 'top secrets kholo', 'টপ সিক্রেটস', 'top secrects'] },
+    { key: 'route:aoy', kind: 'route', label: 'Anime of the Year', command: 'anime of the year',
+      aliases: ['anime of the year', 'award', 'awards', 'open award winners', 'anime of the year page', 'বছরের সেরা অ্যানিমে', 'award winners'] },
+    { key: 'route:waifu', kind: 'route', label: 'Waifu Gallery', command: 'open waifu gallery',
+      aliases: ['waifu gallery', 'waifu', 'waifus', 'open waifu', 'open waifus', 'waifu list', 'waifu gallery kholo', 'ওয়াইফু', 'ওয়াইফু গ্যালারি'] },
+    { key: 'route:duel-lb', kind: 'route', label: 'Duel Leaderboard', command: 'open duel leaderboard',
+      aliases: ['duel leaderboard', 'leaderboard', 'open duel leaderboard', 'duel ranking', 'duel leaderboard kholo', 'ডুয়েল লিডারবোর্ড', 'লিডারবোর্ড'] },
+    { key: 'route:duel', kind: 'route', label: 'Anime Duel', command: 'start anime duel',
+      aliases: ['anime duel', 'start anime duel', 'duel mode', 'open anime duel', 'battle', 'anime battle', 'অ্যানিমে ডুয়েল', 'ডুয়েল মোড'] },
+    { key: 'route:tournament', kind: 'route', label: 'Tournament', command: 'open tournament',
+      aliases: ['tournament', 'open tournament', 'bracket', 'anime tournament', 'টুর্নামেন্ট', 'tournament kholo'] },
+    { key: 'route:quest', kind: 'route', label: 'Anime Quest', command: 'open anime quest',
+      aliases: ['anime quest', 'open anime quest', 'quest', 'trivia', 'anime quiz', 'অ্যানিমে কোয়েস্ট', 'anime quest kholo'] },
+    { key: 'route:games', kind: 'route', label: 'Games Hub', command: 'open games hub',
+      aliases: ['games hub', 'open games hub', 'open games', 'games', 'anime web games', 'game hub', 'গেমস হাব', 'গেম হাব', 'games hub kholo'] },
+    { key: 'route:aichat', kind: 'route', label: 'AI Chat', command: 'open ai chat',
+      aliases: ['ai chat', 'open ai chat', 'ai anime discussion', 'open chat', 'chat with ai', 'ai discussion', 'এআই চ্যাট', 'ai chat kholo'] },
+    { key: 'route:tour', kind: 'route', label: 'Tour Guide', command: 'open tour guide',
+      aliases: ['tour guide', 'open tour guide', 'walkthrough', 'site tour', 'tour', 'tour guide kholo', 'ট্যুর গাইড'] },
+    { key: 'route:suggestion', kind: 'route', label: 'Suggestion Box', command: 'open suggestion box',
+      aliases: ['suggestion box', 'open suggestion box', 'suggestion', 'suggest', 'feedback', 'suggestions', 'সাজেশন বক্স', 'suggestion box kholo'] },
+    { key: 'route:owner', kind: 'route', label: 'Owner Info', command: 'open owner info',
+      aliases: ['owner info', 'about the owner', 'owner', 'about owner', 'owner info kholo', 'মালিকের তথ্য', 'owner info page'] },
+    { key: 'route:random', kind: 'route', label: 'Random Pick', command: 'random pick',
+      aliases: ['random pick', 'open random pick', 'random anime', 'pick random', 'surprise anime', 'র‍্যান্ডম পিক', 'random anime pick', 'random'] },
+    { key: 'route:settings', kind: 'route', label: 'Voice Settings', command: 'voice settings',
+      aliases: ['voice settings', 'open voice settings', 'voice control settings', 'customize voice', 'live graphic mode', 'graphic mode', 'settings', 'voice customization', 'ভয়েস সেটিংস'] },
+    { key: 'menu:main', kind: 'route', label: 'Menu', command: 'open menu',
+      aliases: ['open menu', 'open sidebar', 'show menu', 'show sidebar', 'menu', 'sidebar', 'side menu', 'মেনু', 'সাইডবার', 'menu kholo'] },
+    { key: 'action:close', kind: 'close', label: 'Close', command: 'close it',
+      aliases: ['close it', 'close this', 'close that', 'dismiss', 'dismiss it', 'close modal', 'close popup', 'go back', 'back', 'bondho koro', 'bondho kor', 'বন্ধ করো', 'বন্ধ', 'close'] },
+    { key: 'action:login', kind: 'action', label: 'Login', command: 'login',
+      aliases: ['login', 'log in', 'sign in', 'signin', 'লগইন', 'account login'] },
+    { key: 'action:logout', kind: 'action', label: 'Logout', command: 'logout',
+      aliases: ['logout', 'log out', 'sign out', 'signout', 'লগআউট'] },
+    { key: 'action:light', kind: 'action', label: 'Light Theme', command: 'light theme',
+      aliases: ['light theme', 'light mode', 'day mode', 'white theme', 'লাইট থিম', 'লাইট মোড'] },
+    { key: 'action:dark', kind: 'action', label: 'Dark Theme', command: 'dark theme',
+      aliases: ['dark theme', 'dark mode', 'night mode', 'black theme', 'ডার্ক থিম', 'ডার্ক মোড'] },
+    { key: 'action:stickman-hide', kind: 'action', label: 'Hide Stickman', command: 'hide stickman',
+      aliases: ['hide stickman', 'hide stickmen', 'stickman hide', 'স্টিকম্যান লুকাও', 'hide stick man'] },
+    { key: 'action:stickman-show', kind: 'action', label: 'Show Stickman', command: 'show stickman',
+      aliases: ['show stickman', 'show stickmen', 'stickman show', 'স্টিকম্যান দেখাও', 'show stick man'] },
+    { key: 'action:voice-off', kind: 'action', label: 'Voice Off', command: 'voice off',
+      aliases: ['voice off', 'stop voice', 'turn off voice', 'ভয়েস বন্ধ', 'voice band'] },
+    { key: 'action:voice-on', kind: 'action', label: 'Voice On', command: 'voice on',
+      aliases: ['voice on', 'start voice', 'turn on voice', 'ভয়েস চালু'] },
+    { key: 'action:pause', kind: 'action', label: 'Pause Voice', command: 'pause voice',
+      aliases: ['pause voice', 'pause listening', 'pause mic', 'mute'] },
+    { key: 'action:resume', kind: 'action', label: 'Resume Voice', command: 'resume voice',
+      aliases: ['resume voice', 'resume listening', 'resume mic', 'unmute'] },
+    { key: 'action:submit', kind: 'action', label: 'Submit', command: 'submit form',
+      aliases: ['post it', 'submit it', 'post take', 'submit form', 'post the take', 'submit the take', 'send it', 'publish'] },
+    { key: 'action:install', kind: 'action', label: 'Install App', command: 'install app',
+      aliases: ['install app', 'install pwa', 'add to home screen', 'ইনস্টল'] },
+    { key: 'action:reload', kind: 'action', label: 'Reload', command: 'reload',
+      aliases: ['reload', 'refresh', 'restart page', 'রিলোড'] }
+  ];
+
+  function buildAliasEntries() {
+    var entries = [];
+    var coveredPhrases = {};
+    var coveredCommands = {};
+    function addForms(target, phrase) {
+      var np = norm(phrase);
+      if (!np) return;
+      if (target.forms.indexOf(np) === -1) target.forms.push(np);
+      var cp = canonicalizeCommand(phrase);
+      if (cp && target.forms.indexOf(cp) === -1) target.forms.push(cp);
+    }
+    STATIC_ALIAS_GROUPS.forEach(function (g) {
+      var phrases = [];
+      var seenP = {};
+      [g.label, g.command].concat(g.aliases || []).forEach(function (p) {
+        var np = norm(p);
+        if (!np || seenP[np]) return;
+        seenP[np] = true;
+        phrases.push(cleanLabelRaw(p));
+        coveredPhrases[np] = true;
+      });
+      var entry = {
+        kind: g.kind || 'action', label: g.label, command: g.command,
+        targetKey: g.key || ('cmd:' + canonicalizeCommand(g.command)),
+        phrases: phrases, forms: [], dynamic: false, element: null
+      };
+      phrases.forEach(function (p) { addForms(entry, p); });
+      coveredCommands[canonicalizeCommand(g.command)] = true;
+      entries.push(entry);
+    });
+
+    // Game titles & aliases from the existing gameAliases / AnimeGames lists.
+    try {
+      var gm = {};
+      if (window.AnimeGames && Array.isArray(window.AnimeGames.games)) {
+        window.AnimeGames.games.forEach(function (g) { if (g && g.key && g.title) gm[g.key] = g.title; });
+      }
+      Object.keys(gameAliases).forEach(function (key) {
+        var code = gameAliases[key];
+        if (code === 'quest' || code === 'tournament') return; // covered by route alias groups
+        var np = norm(key);
+        if (!np || coveredPhrases[np]) return;
+        var label = cleanLabelRaw(gm[code] || key);
+        var entry = {
+          kind: 'game', label: label, command: 'open ' + key,
+          targetKey: 'game:' + code, phrases: [cleanLabelRaw(key), gm[code] || ''],
+          forms: [], dynamic: false, element: null
+        };
+        addForms(entry, key);
+        if (gm[code]) addForms(entry, gm[code]);
+        var existing = entries.filter(function (e) { return e.targetKey === entry.targetKey; })[0];
+        if (existing) {
+          entry.forms.forEach(function (f) { if (existing.forms.indexOf(f) === -1) existing.forms.push(f); });
+          if (gm[code] && !existing.knownTitle) { existing.label = label; existing.knownTitle = true; }
+        } else {
+          entry.knownTitle = !!gm[code];
+          entries.push(entry);
+        }
+      });
+    } catch (eGame) {}
+
+    // Remaining static vocabulary (cards, navigation, scrolling, etc.).
+    commandVocabulary.forEach(function (cand) {
+      var np = norm(cand);
+      if (!np || coveredPhrases[np]) return;
+      var canon = canonicalizeCommand(cand);
+      if (!canon || coveredCommands[canon]) return;
+      if (isSmallTalk(cand, np) || isSmallTalk(canon, norm(canon))) return;
+      var entry = {
+        kind: 'vocab', label: cleanLabelRaw(cand), command: cleanLabelRaw(cand),
+        targetKey: 'vocab:' + canon, phrases: [cleanLabelRaw(cand)], forms: [], dynamic: false, element: null
+      };
+      addForms(entry, cand);
+      coveredPhrases[np] = true;
+      coveredCommands[canon] = true;
+      entries.push(entry);
+    });
+
+    // Live DOM: sidebar items, cards, games and visible action buttons.
+    try {
+      var acts = discoverActionableElements();
+      var seenDyn = {};
+      var cardCount = 0, otherCount = 0;
+      var addDyn = function (a) {
+        if (!a || !a.rawText) return;
+        var el = a.element;
+        var kind = a.fromMenu ? 'sidebar' : (el && el.matches && (el.matches('.card') || el.matches('.waifu-card')) ? 'card'
+          : (el && el.matches && (el.matches('.ag-game') || el.matches('.ag-game-tile')) ? 'game' : 'element'));
+        var raw = cleanLabelRaw(a.rawText);
+        if (!raw || raw.length < 2) return;
+        var forms = [];
+        (a.labels || []).concat([norm(raw)]).forEach(function (l) {
+          l = norm(l);
+          if (l && l.length >= 2 && forms.indexOf(l) === -1) forms.push(l);
+        });
+        if (!forms.length) return;
+        // A static route/action with the exact label already covers this item.
+        if (forms.some(function (f) { return coveredPhrases[f]; })) return;
+        var key = 'el:' + (a.id || (kind + ':' + norm(raw)));
+        if (seenDyn[key]) return;
+        seenDyn[key] = true;
+        entries.push({
+          kind: kind, label: raw.slice(0, 52), command: '',
+          targetKey: key, phrases: [raw], forms: forms, dynamic: true,
+          element: el, entryId: a.id || '', fromMenu: !!a.fromMenu, visible: !!a.visible
+        });
+      };
+      var general = [];
+      for (var ai = 0; ai < acts.length; ai++) {
+        var act = acts[ai];
+        if (!act || !act.element) continue;
+        if (act.fromMenu || (act.element.matches && (act.element.matches('.card') || act.element.matches('.waifu-card')))) {
+          if (act.element.matches && act.element.matches('.card') && cardCount >= 260) continue;
+          if (act.element.matches && act.element.matches('.card')) cardCount++;
+          addDyn(act);
+        } else if (act.element.matches && (act.element.matches('.ag-game') || act.element.matches('.ag-game-tile'))) {
+          addDyn(act);
+        } else if (act.visible && otherCount < 80) {
+          otherCount++;
+          general.push(act);
+          addDyn(act);
+        }
+      }
+    } catch (eDyn) {}
+    return entries;
+  }
+
+  function getAliasContextInfo() {
+    var overlays = [];
+    var sectionsOpen = false;
+    try {
+      if (document.querySelector('.tl2-overlay.show, .tl-overlay.show')) overlays.push('tier list');
+      var wl = document.getElementById('wlOverlay');
+      if (wl && !wl.hidden && wl.style.display !== 'none') overlays.push('wish list');
+      var gh = document.getElementById('gamesHubContainer');
+      if (gh && isVisibleEl(gh)) overlays.push('games hub');
+      var cb = document.getElementById('chatBox');
+      if (cb && cb.classList.contains('open')) overlays.push('ai chat');
+      var sm = document.getElementById('sideMenu');
+      if (sm && sm.classList.contains('open')) overlays.push('menu');
+      var rm = document.getElementById('randomModal');
+      if (rm && rm.classList.contains('open')) overlays.push('random pick');
+      if (window.DuelSystem && window.DuelSystem.state && window.DuelSystem.state.isActive) overlays.push('anime duel');
+      if (document.querySelector('.duel-overlay--visible')) overlays.push('duel');
+      if (settings && settings.classList.contains('is-open')) overlays.push('voice settings');
+      var sug = document.getElementById('suggestionPanel');
+      if (sug && sug.classList.contains('open')) overlays.push('suggestion box');
+      var own = document.getElementById('ownerPanel');
+      if (own && own.classList.contains('open')) overlays.push('owner info');
+      ['hotTakesContainer', 'analysisContainer', 'topSecretsContainer', 'topFiveDropdown', 'animeQuestContainer'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el && isVisibleEl(el)) { overlays.push(id === 'hotTakesContainer' ? 'hot takes' : id === 'analysisContainer' ? 'analysis' : id === 'topSecretsContainer' ? 'top secrets' : id === 'topFiveDropdown' ? 'top 5 picks' : 'anime quest'); sectionsOpen = true; }
+      });
+    } catch (e) {}
+    var view = norm(context.activeView || 'home');
+    var path = norm(location.pathname || '');
+    var text = (view + ' ' + overlays.join(' ') + ' ' + path).replace(/\s+/g, ' ').trim();
+    var gridVisible = false;
+    try { var grid = document.getElementById('grid'); gridVisible = !!(grid && isVisibleEl(grid)); } catch (e2) {}
+    return {
+      view: view, overlays: overlays, text: text, compact: text.replace(/\s+/g, ''),
+      hasOpenContext: overlays.length > 0 || sectionsOpen || (view && view !== 'home' && view !== 'menu'),
+      menuOpen: overlays.indexOf('menu') !== -1,
+      homeGridVisible: gridVisible && !overlays.length
+    };
+  }
+  function aliasContextBoost(entry, ctx) {
+    if (!ctx) return 0;
+    var boost = 0;
+    var label = norm(entry.label || entry.command || '');
+    var lc = label.replace(/\s+/g, '');
+    if (entry.kind === 'route') {
+      if (label && ((' ' + ctx.text + ' ').indexOf(' ' + label + ' ') !== -1 || (lc.length >= 4 && ctx.compact.indexOf(lc) !== -1))) boost += 0.045;
+      if (label === 'home' && ctx.homeGridVisible) boost += 0.02;
+    } else if (entry.kind === 'close') {
+      if (ctx.hasOpenContext) boost += 0.08;
+    } else if (entry.kind === 'card') {
+      if (ctx.homeGridVisible) boost += 0.035;
+    } else if (entry.kind === 'sidebar') {
+      boost += ctx.menuOpen ? 0.045 : 0.012;
+    } else if (entry.kind === 'game') {
+      if (/\bgames?\b|gameshub|game/.test(ctx.text)) boost += 0.04;
+    }
+    if (entry.dynamic && entry.element) {
+      if (entry.visible) boost += 0.01;
+      if (ctx.overlays.length && entry.element.closest && entry.element.closest('.tl2-overlay.show, .tl-overlay.show, #wlOverlay, #randomModal.open, .duel-overlay--visible, #chatBox.open, #suggestionPanel.open, #ownerPanel.open, #sideMenu.open, #hotTakesContainer, #gamesHubContainer, #analysisContainer, #topSecretsContainer, #topFiveDropdown, #animeQuestContainer')) {
+        boost += 0.045;
+      }
+    }
+    if (/\btier\b/.test(entry.command || '') && ctx.text.indexOf('tier') !== -1) boost += 0.02;
+    return Math.min(0.1, boost);
+  }
+  function isGenericAliasCommand(cmd) {
+    var c = norm(cmd);
+    return /^(?:open|close|show|hide|play|search|fill|type|write|click|select|settings|voice|random|back|cancel|stop|start|pause|resume|download|export|scroll|light|dark|reload|refresh|install|login|logout|sign|submit|post|share|copy|add|remove|help|open menu|open sidebar|show menu|show sidebar|voice settings)$/.test(c);
+  }
+  function rankAliasCandidates(raw, s, opts) {
+    if (!window.FuzzyMatcher || typeof window.FuzzyMatcher.phraseScore !== 'function') return [];
+    var qList = [];
+    if (s) qList.push(s);
+    var rn = norm(raw);
+    if (rn && qList.indexOf(rn) === -1) qList.push(rn);
+    if (!qList.length) return [];
+    var entries = buildAliasEntries();
+    var ctx = getAliasContextInfo();
+    var map = {};
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      var best = 0;
+      for (var f = 0; f < e.forms.length; f++) {
+        var form = e.forms[f];
+        for (var q = 0; q < qList.length; q++) {
+          var query = qList[q];
+          var sc = query === form ? 1 : window.FuzzyMatcher.phraseScore(query, form);
+          if (sc > best) best = sc;
+        }
+      }
+      // Generic single-action vocabulary (e.g. "open") should not outrank a
+      // specific target inside a longer utterance.
+      if (best < 0.95 && isGenericAliasCommand(e.command)) best *= 0.82;
+      if (best < 0.42) continue;
+      var boost = aliasContextBoost(e, ctx);
+      var score = Math.min(1, best + boost);
+      var key = e.targetKey || (e.kind + '|' + norm(e.command || e.label));
+      var current = map[key];
+      if (!current || score > current.score) {
+        map[key] = {
+          entry: e, targetKey: key, score: score, base: best, boost: boost,
+          label: e.label || e.command || '', command: e.command || '',
+          kind: e.kind, element: e.element || null, entryId: e.entryId || '',
+          dynamic: !!e.dynamic
+        };
+      }
+    }
+    var ranked = Object.keys(map).map(function (k) { return map[k]; });
+    ranked.sort(function (a, b) {
+      if (Math.abs(b.score - a.score) > 1e-9) return b.score - a.score;
+      if (Math.abs(b.base - a.base) > 1e-9) return b.base - a.base;
+      return String(a.label).length - String(b.label).length;
+    });
+    return ranked;
+  }
+  function executeAliasEntry(item, raw, depth) {
+    if (!item || depth > 4) return false;
+    var e = item.entry || item;
+    if (e.dynamic && e.element) {
+      var el = e.element;
+      if (el.isConnected && !inVoiceUI(el)) {
+        if (clickDynamicItem({ element: el, rawText: e.label, text: norm(e.label), id: e.entryId || '' }, raw)) {
+          if (e.kind === 'card' || e.kind === 'element') ok('Clicked ' + String(e.label || 'item').slice(0, 34));
+          else ok('Opened ' + String(e.label || 'item').slice(0, 34));
+          return true;
+        }
+      }
+    }
+    if (e.command) {
+      var handled = executeCommand(e.command, {
+        _fromAI: true, _depth: depth + 1, _noAI: true, _noFuzzy: true,
+        _noAlias: true, _noConfirm: true, _noBare: true, _altTried: true, _noCompound: true
+      });
+      if (handled) return true;
+    }
+    if (e.dynamic && e.label) {
+      var found = matchDynamicElement(e.label, { minScore: 78, includeHidden: true });
+      if (found && clickDynamicItem(found, raw)) {
+        ok((e.kind === 'card' ? 'Clicked ' : 'Opened ') + String(found.rawText || e.label).slice(0, 34));
+        return true;
+      }
+    }
+    return false;
+  }
+  function aliasChoiceLabel(item, seen) {
+    var lab = cleanLabelRaw(item.label || item.command || 'option');
+    if (!lab) lab = 'option';
+    var key = norm(lab);
+    if (seen[key]) lab = lab + ' (' + (item.entryId || item.kind || 'item') + ')';
+    seen[key] = true;
+    return lab;
+  }
+  function showAliasChoices(list, raw, depth) {
+    if (!window.VoiceConstraints || typeof window.VoiceConstraints.confirmChoice !== 'function') return false;
+    var seen = {};
+    var options = list.map(function (item) {
+      return { label: aliasChoiceLabel(item, seen), value: item };
+    });
+    return window.VoiceConstraints.confirmChoice(options, function (item) {
+      if (!item) return;
+      if (!executeAliasEntry(item, raw, depth)) fail('Could not open ' + String((item.entry && item.entry.label) || item.label || 'item').slice(0, 32));
+    });
+  }
+  function showAliasConfirm(item, raw, depth) {
+    if (!window.VoiceConstraints || typeof window.VoiceConstraints.confirmAction !== 'function') return false;
+    var seen = {};
+    var label = aliasChoiceLabel(item, seen);
+    return window.VoiceConstraints.confirmAction(label, function () {
+      if (!executeAliasEntry(item, raw, depth)) fail('Could not open ' + label.slice(0, 32));
+    });
+  }
+  function resolveAliasForTarget(target) {
+    var t = cleanLabelRaw(target);
+    if (!t) return null;
+    var ranked = rankAliasCandidates(t, canonicalizeCommand(t));
+    return ranked.length ? ranked[0] : null;
+  }
+  function isValidNavigateTarget(target) {
+    var t = cleanLabelRaw(target);
+    if (!t) return false;
+    var nt = norm(t);
+    var snapshot = buildPageSnapshot();
+    if (window.FuzzyMatcher) {
+      for (var i = 0; i < snapshot.routes.length; i++) {
+        var r = snapshot.routes[i];
+        if (nt === r || window.FuzzyMatcher.phraseScore(nt, r) >= 0.82) return true;
+      }
+    }
+    var bestAlias = resolveAliasForTarget(t);
+    if (bestAlias && bestAlias.score >= 0.80 && (bestAlias.kind === 'route' || bestAlias.kind === 'sidebar' || bestAlias.kind === 'game' || bestAlias.kind === 'element')) return true;
+    var item = matchDynamicElement(t, { minScore: 84, includeHidden: true });
+    return !!item;
+  }
+  function resolveAIClickTarget(target, snapshot) {
+    var t = cleanLabelRaw(target);
+    if (!t || !snapshot) return null;
+    var nt = norm(t);
+    var best = null, bestScore = 0;
+    var pool = (snapshot.elements || []).concat(snapshot.menu || []);
+    for (var i = 0; i < pool.length; i++) {
+      var e = pool[i];
+      if (!e) continue;
+      var idN = norm(e.id || '');
+      var lblN = norm(e.label || '');
+      var sc = 0;
+      if (idN && (idN === nt || idN.replace(/\s+/g, '') === nt.replace(/\s+/g, ''))) sc = 100;
+      else if (lblN && lblN === nt) sc = 99;
+      else if (lblN) {
+        sc = Math.max(window.FuzzyMatcher ? Math.round(window.FuzzyMatcher.phraseScore(nt, lblN) * 96) : 0, labelMatchScore(nt, lblN));
+        if (sc < 84) sc = 0;
+      }
+      if (sc > bestScore) { bestScore = sc; best = e; }
+    }
+    if (best && bestScore >= 84) return { snapshot: true, id: best.id || '', label: best.label || t, element: null };
+    var item = matchDynamicElement(t, { minScore: 84, includeHidden: true });
+    if (item) return { snapshot: false, item: item, id: item.id || '', label: item.rawText || item.text || t };
+    return null;
+  }
+
   function topPhraseScore(t) {
     var best = 0, i, sc;
     for (i = 0; i < commandVocabulary.length; i++) {
@@ -1000,71 +3730,208 @@
     }
     return best;
   }
+  function commandScoreForTranscript(text) {
+    var canon = canonicalizeCommand(text);
+    var rawN = norm(text);
+    var score = Math.max(topPhraseScore(canon), topPhraseScore(rawN));
+    return score;
+  }
   function pickBestCommandText(candidates) {
     if (!candidates || !candidates.length) return '';
-    var first = candidates[0];
-    var firstT = norm(first.text);
-    var firstPhrase = topPhraseScore(firstT);
-    var firstScore = firstPhrase + (first.confidence || 0) * 20;
-    var best = first, bestScore = firstScore;
-    var i, c, t, ph, sc;
-    for (i = 1; i < candidates.length; i++) {
-      c = candidates[i];
-      t = norm(c.text);
-      ph = topPhraseScore(t);
-      if (ph <= 0) continue;
-      sc = ph + (c.confidence || 0) * 20 + (firstPhrase >= 100 ? 0 : (i === 1 ? 2 : 0));
+    var best = candidates[0], bestScore = -1;
+    for (var i = 0; i < candidates.length; i++) {
+      var c = candidates[i];
+      if (!c || !c.text) continue;
+      var ph = commandScoreForTranscript(c.text);
+      var sc = ph + (c.confidence || 0) * 18 + (i === 0 ? 3 : 0);
+      if (ph >= 80) sc += 12;
       if (sc > bestScore) { bestScore = sc; best = c; }
     }
-    return best.text;
+    return (best && best.text) || '';
+  }
+
+
+  /* ── Compound command splitting (AI first, local fallback) ─── */
+  var ACTION_VERB_RE = /\b(?:open|close|go|show|hide|play|start|stop|click|fill|type|write|add|remove|delete|download|export|search|scroll|toggle|turn|set|submit|post|duel|launch|navigate|pause|resume|light|dark|voice|select|choose|pick|copy|share|save|reload|refresh|install|sign|log|filter|sort|random|enter|update|change|create|make|put|switch|activate|deactivate|mute|unmute|enable|disable|increase|decrease|reset)\b/i;
+  var BANGLA_ACTION_RE = /(?:খোলো|খুলে|বন্ধ|করো|যাও|দেখাও|লুকাও|চালু|খেলো|পোস্ট|ডাউনলোড|নিয়ে|ফিরে)/;
+  function hasActionVerb(text) {
+    return ACTION_VERB_RE.test(text) || BANGLA_ACTION_RE.test(text);
+  }
+  function startsWithActionVerb(text) {
+    var t = String(text || '').replace(/^(?:please|pls|now|just|kindly|can\s+you|could\s+you|would\s+you|do)\s+/i, '').trim();
+    return /^(?:open|close|go|show|hide|play|start|stop|click|fill|type|write|add|remove|delete|download|export|search|scroll|toggle|turn|set|submit|post|duel|launch|navigate|pause|resume|light|dark|voice|select|choose|pick|copy|share|save|reload|refresh|install|sign|log|filter|sort|random|enter|update|change|create|make|put|switch|activate|deactivate|mute|unmute|enable|disable|increase|decrease|reset)\b/i.test(t) || /^(?:খোলো|খুলে|বন্ধ|করো|যাও|দেখাও|লুকাও|চালু|খেলো|পোস্ট|ডাউনলোড|নিয়ে|ফিরে)/.test(t);
+  }
+  function cleanConnectorEdges(p) {
+    return String(p || '').replace(/^(?:and|ebong|ar|then|after\s+that|তারপর|এরপর|এবং|আর)\s+/i, '')
+      .replace(/\s+(?:and|ebong|ar|এবং|আর)$/i, '').replace(/^[,;।\s]+|[,;।\s]+$/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function splitSequentialParts(s) {
+    var rawParts = String(s || '').split(/\s+(?:then|after\s+that|afterwards?|tarpor|tarpore|next\s+then)\s+|তারপর|এরপর|এর\s+পর|\s*;\s*/i);
+    return rawParts.map(cleanConnectorEdges).filter(Boolean);
+  }
+  function splitConjunctionParts(p) {
+    var re = /\s+(?:and|ebong|ar)\s+/i;
+    var m = re.exec(p);
+    while (m) {
+      var left = cleanConnectorEdges(p.slice(0, m.index));
+      var right = cleanConnectorEdges(p.slice(m.index + m[0].length));
+      if (left && right && startsWithActionVerb(left) && startsWithActionVerb(right)) return [left, right];
+      m = re.exec(p);
+    }
+    // Bangla connectors that may survive canonicalisation.
+    var bm = /(?:এবং|আর)\s*/i.exec(p);
+    if (bm) {
+      var bl = cleanConnectorEdges(p.slice(0, bm.index));
+      var br = cleanConnectorEdges(p.slice(bm.index + bm[0].length));
+      if (bl && br && startsWithActionVerb(bl) && startsWithActionVerb(br)) return [bl, br];
+    }
+    return null;
+  }
+  function splitCompoundParts(raw, s) {
+    var text = String(s || canonicalizeCommand(raw) || '').trim();
+    if (!text) return [];
+    var out = [];
+    function addPart(part, level) {
+      part = cleanConnectorEdges(part);
+      if (!part || level > 2) { if (part) out.push(part); return; }
+      var seq = splitSequentialParts(part);
+      if (seq.length > 1) {
+        seq.forEach(function (sp) { addPart(sp, level + 1); });
+        return;
+      }
+      var conj = splitConjunctionParts(part);
+      if (conj) {
+        conj.forEach(function (cp) { addPart(cp, level + 1); });
+        return;
+      }
+      out.push(part);
+    }
+    addPart(text, 0);
+    return out.filter(Boolean).slice(0, 4);
+  }
+  function isCompoundCommand(raw, s) {
+    if (!s) return false;
+    var seq = splitSequentialParts(s);
+    if (seq.length > 1 && seq.every(hasActionVerb)) return true;
+    var parts = splitCompoundParts(raw, s);
+    return parts.length > 1 && parts.every(hasActionVerb);
+  }
+  function executeCompoundLocally(parts, raw, depth) {
+    if (!Array.isArray(parts) || parts.length < 2 || depth > 2) return false;
+    var handled = 0;
+    for (var i = 0; i < parts.length; i++) {
+      var part = cleanConnectorEdges(parts[i]);
+      if (!part) continue;
+      var res = executeCommand(part, {
+        _fromAI: true, _depth: depth + 1, _noAI: true, _noCompound: true,
+        _noConfirm: true, _noBare: true, _altTried: true
+      });
+      if (res) handled++;
+    }
+    return handled > 0;
   }
 
   /* ── Command execution ─────────────────────────────────────── */
-  function executeCommand(raw) {
-    var s = numberWordsToDigits(norm(raw));
+  function executeCommand(raw, options) {
+    var opts = options || {};
+    if (!opts._fromAI) {
+      aiRequestSeq++;
+      context.asyncPending = false;
+      context.processing = false;
+    }
+    if (raw == null) return false;
+    var rawTrim = cleanLabelRaw(raw);
+    var rawNorm = norm(raw);
+    var s = canonicalizeCommand(raw);
     /* split duel keyword when glued to a card name: "ghostvs blue" → "ghost vs blue" */
     s = s
       .replace(/(\w)(vs|versus)(?=\s|$)/gi, '$1 $2')
       .replace(/(^|\s)(vs|versus)(\w)/gi, '$1$2 $3');
     if (!s) return false;
+    var depth = opts._depth || 0;
+    if (depth > 4) return false;
 
-    /* Record context memory */
-    context.lastCommand = s;
-    context.history.push(s);
-    if (context.history.length > 20) context.history.shift();
+    if (!opts._fromAI) {
+      context.lastRaw = rawTrim;
+      context.lastCommand = s;
+      context.history.push(s);
+      if (context.history.length > 20) context.history.shift();
+    }
 
-    var ok = function (msg) { setIsland('success', msg); say(msg.replace(/[⚔🎙✨]/g, '').trim()); };
-    var fail = function (msg) { setIsland('error', msg); };
+    /* Compound / sequential commands ("go home then open wish list"):
+       prefer the structured standby parser; if unavailable, split locally. */
+    if (depth === 0 && !opts._fromAI && !opts._noAI && !opts._noCompound && !opts._compoundTried && isCompoundCommand(rawTrim, s)) {
+      var compoundParts = splitCompoundParts(rawTrim, s);
+      if (compoundParts.length > 1) {
+        if (getStandbyKeys().length) {
+          var compoundOpts = {};
+          Object.keys(opts).forEach(function (okey) { compoundOpts[okey] = opts[okey]; });
+          compoundOpts._compoundParts = compoundParts;
+          compoundOpts._compoundTried = true;
+          fallbackToAI(rawTrim, s, compoundOpts);
+          return false;
+        }
+        return executeCompoundLocally(compoundParts, rawTrim, depth);
+      }
+    }
 
-    /* voice on/off */
-    if (hasFuzzy(s, ['voice off', 'voice stop', 'stop voice']) || s === 'off') {
+    /* voice on/off/pause/resume */
+    if (hasFuzzy(s, ['voice off', 'voice stop', 'stop voice']) || s === 'off' ||
+        /^(?:close|stop)\s+(?:voice|mic|listening)$/.test(s)) {
       stopVoice(true); return true;
     }
-    if (hasFuzzy(s, ['voice on', 'start voice', 'show voice', 'voice control'])) {
+    if (hasFuzzy(s, ['voice on', 'start voice', 'show voice', 'voice start'])) {
       startVoice(false); return true;
     }
+    if (/^(?:pause|pause voice|voice pause|pause listening|pause mic|mute)(?:\s+(?:voice|mic|listening))?$/.test(s)) {
+      pauseVoice(false); return true;
+    }
+    if (/^(?:resume|resume voice|voice resume|resume listening|resume mic|unmute)(?:\s+(?:voice|mic|listening))?$/.test(s)) {
+      resumeVoice(); return true;
+    }
+    if (s === 'settings' || s === 'open settings' || s === 'voice settings' || s === 'open voice settings' ||
+        hasFuzzy(s, ['customize voice', 'live graphic mode', 'graphic mode', 'voice customization'])) {
+      openSettings();
+      rememberAction('open', 'Voice settings', { activeView: 'settings' });
+      ok('Voice settings opened');
+      return true;
+    }
 
-    /* duel between */
-    var duelMatch = s.match(/(.+?)\s+(?:vs|versus|and)\s+(.+?)(?:\s+duel|\s+battle|$)/);
-    var wantsDuel = hasFuzzy(s, ['duel', 'battle']);
-    if (wantsDuel && duelMatch) {
-      var a = duelMatch[1].replace(/^(?:anime\s+)?duel\s*/, '').trim();
-      var b = duelMatch[2].trim();
-      if (runDuelBetween(a, b)) return true;
+    /* explicit form fill always wins over unrelated words in a sentence */
+    var earlyFill = parseFillIntent(rawTrim, s);
+    if (earlyFill && earlyFill.value) {
+      if (!performFillIntent(earlyFill)) {
+        fail(earlyFill.target ? 'No matching input field found' : 'No input field available on this page');
+      }
+      return true;
+    }
+
+    /* duel between two titles (including Bangla/Banglish "ও", "এর মধ্যে") */
+    var duelReq = parseDuelRequest(rawTrim, s);
+    if (duelReq) {
+      runDuelBetween(duelReq.a, duelReq.b);
       return true;
     }
 
     /* wish list */
-    if (hasFuzzy(s, ['wish list', 'wishlist']) || (hasFuzzy(s, ['wish']) && hasFuzzy(s, ['open', 'show']))) {
-      if (window.__wishlist && typeof window.__wishlist.open === 'function') { window.__wishlist.open(); ok('Wish List opened'); }
-      else if (clickEl('#wishlistBtn')) ok('Wish List opened');
-      else { fail('Wish List not found'); }
+    if (hasFuzzy(s, ['wish list']) || (hasFuzzy(s, ['wish']) && hasFuzzy(s, ['open', 'show']))) {
+      if (window.__wishlist && typeof window.__wishlist.open === 'function') {
+        window.__wishlist.open();
+      } else if (clickEl('#wishlistBtn')) {
+      } else {
+        fail('Wish List not found'); return true;
+      }
+      rememberAction('open', 'Wish List', { activeView: 'wishlist' });
+      ok('Wish List opened');
       return true;
     }
     if (hasFuzzy(s, ['add wish', 'wish add']) || (hasFuzzy(s, ['wish']) && hasFuzzy(s, ['add', 'save']))) {
-      if (window.__wishlist && typeof window.__wishlist.open === 'function') { window.__wishlist.open(); ok('Wish List opened — click heart on any card'); }
-      else if (clickEl('#wishlistBtn')) ok('Wish List opened — click heart on any card');
-      else fail('Wish List not found');
+      if (window.__wishlist && typeof window.__wishlist.open === 'function') {
+        window.__wishlist.open();
+      } else if (clickEl('#wishlistBtn')) {
+      } else { fail('Wish List not found'); return true; }
+      rememberAction('open', 'Wish List', { activeView: 'wishlist' });
+      ok('Wish List opened — click heart on any card');
       return true;
     }
 
@@ -1072,195 +3939,242 @@
     if (hasFuzzy(s, ['stickman', 'stickmen'])) {
       if (window.Stickmen) {
         if (hasFuzzy(s, ['hide', 'off', 'disable']) && !hasFuzzy(s, ['swing'])) {
-          window.Stickmen.suppress(); ok('Stickmen hidden');
+          window.Stickmen.suppress();
+          rememberAction('hide', 'Stickman');
+          ok('Stickman hidden');
         } else if (hasFuzzy(s, ['show', 'on', 'enable'])) {
-          window.Stickmen.resume(); ok('Stickmen shown');
+          window.Stickmen.resume();
+          rememberAction('show', 'Stickman');
+          ok('Stickman shown');
         } else {
-          ok('Stickmen: say hide or show');
+          ok('Stickman: say hide or show');
         }
-      } else fail('Stickmen system not available');
+      } else fail('Stickman system not available');
       return true;
     }
     if (hasFuzzy(s, ['swing'])) {
       var sw = document.getElementById('smSwingToggle');
-      if (sw) { sw.click(); ok('Swing toggled'); } else if (clickEl('#smSwingToggle')) ok('Swing toggled');
+      if (sw) { sw.click(); ok('Swing toggled'); }
+      else if (clickEl('#smSwingToggle')) ok('Swing toggled');
       else fail('Swing control not found');
       return true;
     }
 
     /* go to card number */
     var cardMatch = s.match(/(\d+)\s*(?:number|card)/) || s.match(/card\s*(\d+)/);
-    if (cardMatch && (hasFuzzy(s, ['card']) && hasFuzzy(s, ['go', 'jump', 'scroll', 'show', 'open', 'to']) || hasFuzzy(s, ['card number']))) {
+    if (cardMatch && ((hasFuzzy(s, ['card']) && hasFuzzy(s, ['go', 'jump', 'scroll', 'show', 'open', 'to'])) || hasFuzzy(s, ['card number']))) {
       var n = parseInt(cardMatch[1], 10);
-      if (goToCard(n)) ok('Jumped to card #' + n);
-      else fail('Card #' + n + ' not found');
+      if (goToCard(n)) {
+        rememberAction('card', '#' + n);
+        ok('Jumped to card #' + n);
+      } else fail('Card #' + n + ' not found');
       return true;
     }
 
-    /* direct game name ("open sudoku") — wins even without the word game */
+    /* direct game name ("open sudoku") wins even without the word "game" */
     var directGame = gameKeyFromText(s);
     if (directGame && directGame !== 'tournament' && directGame !== 'quest') {
-      openGameByName(s); ok('Opening ' + directGame + '…'); return true;
-    }
-
-    /* games */
-    if (hasFuzzy(s, ['games hub']) || ((hasWord(s, 'game') || hasWord(s, 'games')) && !directGame)) {
-      call(window.openGamesHub); ok('Games Hub opened');
-      return true;
-    }
-    if (hasWord(s, 'game') || hasWord(s, 'games')) {
-      var gname = s.replace(/.*?(?:open|play)\s*/, '').replace(/\b(games?|the)\b/g, '').trim();
-      if (!gname || gname === s) gname = s;
-      openGameByName(gname); ok((gname || 'Game') + ' opening…');
+      openGameByName(s);
+      var gtitle = directGame;
+      try {
+        if (window.AnimeGames && Array.isArray(window.AnimeGames.games)) {
+          for (var gi = 0; gi < window.AnimeGames.games.length; gi++) {
+            var gg = window.AnimeGames.games[gi];
+            if (gg && gg.key === directGame && gg.title) { gtitle = gg.title; break; }
+          }
+        }
+      } catch (e) {}
+      rememberAction('open', gtitle, { activeView: 'game' });
+      ok('Opening ' + gtitle + '…');
       return true;
     }
 
     /* tournament */
     if (hasFuzzy(s, ['tournament', 'bracket'])) {
-      if (window.openTournament) { window.openTournament(); ok('Tournament opened'); }
+      if (window.openTournament) { window.openTournament(); rememberAction('open', 'Tournament', { activeView: 'tournament' }); ok('Tournament opened'); }
       else if (clickEl('#tourGuideBtn') || clickEl('#tierNavBtn')) ok('Tournament not directly available — try Tier List');
       else fail('Tournament not found');
       return true;
     }
 
-    /* navigation — most specific first, so nothing matches an earlier
-       command by accident */
-    if (hasFuzzy(s, ['duel leaderboard', 'leaderboard'])) { call(window.showDuelLeaderboard); ok('Duel Leaderboard opened'); return true; }
-    if (hasFuzzy(s, ['top five', 'top 5'])) { if (clickEl('#topFiveSideBtn')) ok('Top 5 Picks opened'); else fail('Top 5 not found'); return true; }
-    if (hasFuzzy(s, ['anime of the year', 'award', 'awards'])) { call(window.showAllAwardWinners); ok('Anime of the Year opened'); return true; }
-    if (hasFuzzy(s, ['hot takes', 'hot take'])) { context.activeView = 'hot takes'; if (clickEl('#hotTakesBtn')) ok('Hot Takes opened'); else fail('Hot Takes not found'); return true; }
+    /* games hub / game */
+    if (hasFuzzy(s, ['games hub']) || ((hasWord(s, 'game') || hasWord(s, 'games')) && !directGame)) {
+      if (typeof window.openGamesHub === 'function') window.openGamesHub();
+      else if (clickEl('#gamesHubLink')) { /* clicked */ }
+      else fail('Games Hub not found');
+      rememberAction('open', 'Games Hub', { activeView: 'games hub' });
+      ok('Games Hub opened');
+      return true;
+    }
+    if (hasWord(s, 'game') || hasWord(s, 'games')) {
+      var gname = s.replace(/.*?(?:open|play)\s*/, '').replace(/\b(games?|the)\b/g, '').trim();
+      if (!gname || gname === s) gname = s;
+      openGameByName(gname);
+      rememberAction('open', gname || 'Game', { activeView: 'game' });
+      ok((gname || 'Game') + ' opening…');
+      return true;
+    }
+
+    /* navigation — most specific first */
+    if (hasFuzzy(s, ['duel leaderboard', 'leaderboard'])) {
+      call(window.showDuelLeaderboard);
+      rememberAction('open', 'Duel Leaderboard', { activeView: 'duel leaderboard' });
+      ok('Duel Leaderboard opened');
+      return true;
+    }
+    if (hasFuzzy(s, ['top five', 'top 5'])) {
+      if (clickEl('#topFiveSideBtn')) { rememberAction('open', 'Top 5 Picks', { activeView: 'top 5' }); ok('Top 5 Picks opened'); }
+      else fail('Top 5 not found');
+      return true;
+    }
+    if (hasFuzzy(s, ['anime of the year', 'award', 'awards'])) {
+      call(window.showAllAwardWinners);
+      rememberAction('open', 'Anime of the Year', { activeView: 'aoy' });
+      ok('Anime of the Year opened');
+      return true;
+    }
+    if (hasFuzzy(s, ['hot takes', 'hot take'])) {
+      context.activeView = 'hot takes';
+      if (clickEl('#hotTakesBtn')) { rememberAction('open', 'Hot Takes', { activeView: 'hot takes' }); ok('Hot Takes opened'); }
+      else fail('Hot Takes not found');
+      return true;
+    }
     if (hasFuzzy(s, ['random pick']) || (hasWord(s, 'random') && hasFuzzy(s, ['pick', 'anime', 'start']))) {
       var mood = s.match(/\b(happy|sad|action|romance|comedy|exciting|chill|any)\b/);
       if (mood && typeof window.pickByMood === 'function') window.pickByMood(mood[1]);
       else call(window.openRandomPick);
-      ok('Random Pick started'); return true;
-    }
-    if (hasFuzzy(s, ['home']) && hasFuzzy(s, ['go', 'open', 'show', 'take', 'back'])) { context.activeView = 'home'; call(window.goHome); ok('Went home'); return true; }
-    if (hasFuzzy(s, ['waifu', 'waifus'])) { context.activeView = 'waifus'; call(window.openWaifus); ok('Waifu gallery opened'); return true; }
-    if (hasFuzzy(s, ['tier list', 'tierlist', 'tier maker'])) { context.activeView = 'tierlist'; if (window.TierList && typeof window.TierList.open === 'function') { window.TierList.open(); ok('Tier List Maker opened'); }
-      else if (clickEl('#tierNavBtn')) ok('Tier List Maker opened');
-      else fail('Tier List not found');
+      rememberAction('open', 'Random Pick', { activeView: 'random pick' });
+      ok('Random Pick started');
       return true;
     }
-    var tierAddMatch = s.match(/(?:add|put|place)\s+(.+?)\s+(?:on|to|in)\s+(?:tier\s+)?([sabcdef]|\w+)/i);
-    if (tierAddMatch && (hasFuzzy(s, ['tier']) || window.TierList)) {
-      var animeTitle = tierAddMatch[1].replace(/^(?:anime|card)\s*/, '').trim();
-      var tierName = tierAddMatch[2].toUpperCase().trim();
-      if (window.TierList && typeof window.TierList.open === 'function') {
-        window.TierList.open();
-      } else {
-        clickEl('#tierNavBtn');
-      }
-      setTimeout(function () {
-        var successMsg = 'Added ' + animeTitle + ' to tier ' + tierName;
-        if (window.TierList && window.TierList.assign && window.TierList.cards) {
-          var foundId = null;
-          var low = animeTitle.toLowerCase();
-          Object.keys(window.TierList.cards).forEach(function (cid) {
-            if (!foundId && window.TierList.cards[cid] && window.TierList.cards[cid].title && window.TierList.cards[cid].title.toLowerCase().indexOf(low) > -1) foundId = cid;
-          });
-          if (!foundId) {
-            // try MAIN grid as fallback
-            var gridCards = document.querySelectorAll('#grid .card');
-            for (var gi = 0; gi < gridCards.length; gi++) {
-              var gt = gridCards[gi].querySelector('.title');
-              if (gt && gt.textContent.trim().toLowerCase().indexOf(low) > -1) {
-                foundId = gridCards[gi].getAttribute('data-id') || gridCards[gi].getAttribute('data-anime') || gi + 1;
-                break;
-              }
-            }
-          }
-          if (foundId) {
-            window.TierList.assign(String(foundId), tierName);
-          } else {
-            window.TierList.addCustom(animeTitle, '');
-            // native addCustom puts in top tier — remap by moving last custom to requested tier if needed
-            setTimeout(function () {
-              if (window.TierList.state && window.TierList.assign) {
-                var stt = window.TierList.state();
-                if (stt && stt.custom) {
-                  var ckeys = Object.keys(stt.custom);
-                  var lastC = ckeys[ckeys.length - 1];
-                  if (lastC && tierName !== (stt.order && stt.order[0])) {
-                    window.TierList.assign(String(lastC), tierName);
-                  }
-                }
-              }
-            }, 60);
-          }
-        }
-      }, 200);
-      ok('Added ' + animeTitle + ' to tier ' + tierName);
+    if (hasFuzzy(s, ['home']) && (hasFuzzy(s, ['go', 'open', 'show', 'take', 'back', 'page']) ||
+        /^(?:home|home page|go home|go to home|back home)$/.test(s))) {
+      context.activeView = 'home';
+      call(window.goHome);
+      rememberAction('open', 'Home', { activeView: 'home' });
+      ok('Went home');
       return true;
     }
-    /* tier exports & removals */
-    if (hasFuzzy(s, ['download tier', 'export tier', 'download png', 'export png']) || (hasFuzzy(s, ['tier']) && hasFuzzy(s, ['download', 'export', 'save', 'png']))) {
-      if (window.TierList && typeof window.TierList.exportPng === 'function') window.TierList.exportPng();
-      else {
-        var exBtn = document.querySelector('[data-act="export"], [data-act="export2"]');
-        if (exBtn) exBtn.click();
-        else clickEl('#tierNavBtn');
-      }
-      ok('Tier PNG download started');
+    if (hasFuzzy(s, ['waifu', 'waifus'])) {
+      call(window.openWaifus);
+      rememberAction('open', 'Waifu Gallery', { activeView: 'waifus' });
+      ok('Waifu gallery opened');
       return true;
     }
-    if (hasFuzzy(s, ['add tier', 'new tier']) || (hasFuzzy(s, ['tier']) && hasFuzzy(s, ['add', 'new']))) {
+
+    /* Tier List: export / new tier / add anime / remove / open (ordered!) */
+    if (hasFuzzy(s, ['download tier', 'export tier', 'download png', 'export png', 'download tier list', 'export tier list']) ||
+        (hasFuzzy(s, ['tier']) && hasFuzzy(s, ['download', 'export', 'save', 'png']))) {
+      exportTierList();
+      return true;
+    }
+    var isAddTier = /^(?:add|create|make)\s+(?:a\s+|an\s+)?(?:new\s+)?tier\b/.test(s) ||
+      /^(?:new|create|make)\s+tier\b/.test(s) ||
+      /\b(?:add|create|make)\s+(?:a\s+)?new\s+tier\b/.test(s);
+    if (isAddTier) {
+      if (window.TierList && typeof window.TierList.open === 'function') window.TierList.open();
       var addTierBtn = document.querySelector('[data-act="addtier"], .tl2-addtier');
-      if (addTierBtn) { addTierBtn.click(); ok('New tier added'); }
+      if (addTierBtn) { addTierBtn.click(); rememberAction('add', 'New tier', { activeView: 'tierlist' }); ok('New tier added'); }
       else fail('Add tier button not found — open Tier List first');
       return true;
     }
-    var tierRemoveMatch = s.match(/(?:remove|delete)\s+(.+?)\s+(?:from\s+)?tier\s*([sabcdef])/i) || s.match(/(?:remove|delete)\s+(.+?)\s+from\s+([sabcdef])\s+tier/i);
-    if (tierRemoveMatch) {
-      var remTitle = tierRemoveMatch[1].trim();
-      var remTier = (tierRemoveMatch[2] || '').toUpperCase().trim();
-      if (window.TierList && window.TierList.assign && window.TierList.cards) {
-        var rid = null;
-        var rlow = remTitle.toLowerCase();
-        Object.keys(window.TierList.cards).forEach(function (cid) {
-          if (!rid && window.TierList.cards[cid] && window.TierList.cards[cid].title && window.TierList.cards[cid].title.toLowerCase().indexOf(rlow) > -1) rid = cid;
-        });
-        if (rid) { window.TierList.assign(String(rid), null); ok('Removed ' + remTitle + ' from tier ' + remTier); }
-        else fail('"' + remTitle + '" not found in Tier List');
-      } else fail('Tier List not available');
+    var tierAdd = parseTierAdd(rawTrim, s);
+    if (tierAdd) {
+      addAnimeToTier(tierAdd.title, tierAdd.tier, rawTrim);
       return true;
     }
-    if (hasFuzzy(s, ['ai chat', 'chat with ai', 'open chat', 'show chat'])) { if (clickEl('#aiChatMenuBtn')) ok('AI Chat opened'); else fail('AI Chat not found'); return true; }
-    if (hasFuzzy(s, ['analysis', 'analytics', 'charts', 'stats'])) { if (clickEl('#analysisSideBtn')) ok('Analysis opened'); else fail('Analysis not found'); return true; }
-    if (hasFuzzy(s, ['anime quest', 'quest']) || (hasWord(s, 'trivia') && hasFuzzy(s, ['open', 'play', 'start', 'anime']))) { if (clickEl('#animeQuestBtn')) ok('Anime Quest opened'); else fail('Anime Quest not found'); return true; }
-    if (hasFuzzy(s, ['tour guide', 'walkthrough']) || (hasWord(s, 'tour') && hasFuzzy(s, ['guide', 'start', 'open', 'show']))) { if (clickEl('#tourGuideBtn')) ok('Tour Guide started'); else fail('Tour Guide not found'); return true; }
-    if (hasFuzzy(s, ['suggestion', 'suggest', 'feedback'])) { call(window.openSuggestion); ok('Suggestion Box opened'); return true; }
-    if (hasFuzzy(s, ['top secrets', 'secrets'])) { if (clickEl('#topSecretsBtn')) ok('Top Secrets opened'); else fail('Top Secrets not found'); return true; }
-    if (hasFuzzy(s, ['owner info', 'about the owner', 'owner']) || (hasWord(s, 'about') && hasFuzzy(s, ['owner', 'fardin', 'site']))) { call(window.openOwnerInfo); ok('Owner info opened'); return true; }
+    var tierRemove = parseTierRemove(s);
+    if (tierRemove) {
+      removeAnimeFromTier(tierRemove.title, rawTrim);
+      return true;
+    }
+    if (hasFuzzy(s, ['tier list', 'tier maker'])) {
+      context.activeView = 'tierlist';
+      if (window.TierList && typeof window.TierList.open === 'function') {
+        window.TierList.open();
+        rememberAction('open', 'Tier List', { activeView: 'tierlist' });
+        ok('Tier List Maker opened');
+      } else if (clickEl('#tierNavBtn')) {
+        rememberAction('open', 'Tier List', { activeView: 'tierlist' });
+        ok('Tier List Maker opened');
+      } else fail('Tier List not found');
+      return true;
+    }
+
+    if (hasFuzzy(s, ['ai chat', 'chat with ai', 'open chat', 'show chat'])) {
+      if (clickEl('#aiChatMenuBtn')) { rememberAction('open', 'AI Chat', { activeView: 'ai chat' }); ok('AI Chat opened'); }
+      else fail('AI Chat not found');
+      return true;
+    }
+    if (hasFuzzy(s, ['analysis', 'analytics', 'charts', 'stats'])) {
+      if (clickEl('#analysisSideBtn')) { rememberAction('open', 'Analysis', { activeView: 'analysis' }); ok('Analysis opened'); }
+      else fail('Analysis not found');
+      return true;
+    }
+    if (hasFuzzy(s, ['anime quest', 'quest']) || (hasWord(s, 'trivia') && hasFuzzy(s, ['open', 'play', 'start', 'anime']))) {
+      if (clickEl('#animeQuestBtn')) { rememberAction('open', 'Anime Quest', { activeView: 'anime quest' }); ok('Anime Quest opened'); }
+      else fail('Anime Quest not found');
+      return true;
+    }
+    if (hasFuzzy(s, ['tour guide', 'walkthrough']) || (hasWord(s, 'tour') && hasFuzzy(s, ['guide', 'start', 'open', 'show']))) {
+      if (clickEl('#tourGuideBtn')) { rememberAction('open', 'Tour Guide', { activeView: 'tour guide' }); ok('Tour Guide started'); }
+      else fail('Tour Guide not found');
+      return true;
+    }
+    if (hasFuzzy(s, ['suggestion', 'suggest', 'feedback'])) {
+      call(window.openSuggestion);
+      rememberAction('open', 'Suggestion Box', { activeView: 'suggestion' });
+      ok('Suggestion Box opened');
+      return true;
+    }
+    if (hasFuzzy(s, ['top secrets', 'secrets'])) {
+      if (clickEl('#topSecretsBtn')) { rememberAction('open', 'Top Secrets', { activeView: 'top secrets' }); ok('Top Secrets opened'); }
+      else fail('Top Secrets not found');
+      return true;
+    }
+    if (hasFuzzy(s, ['owner info', 'about the owner', 'owner']) || (hasWord(s, 'about') && hasFuzzy(s, ['owner', 'fardin', 'site']))) {
+      call(window.openOwnerInfo);
+      rememberAction('open', 'Owner Info', { activeView: 'owner info' });
+      ok('Owner info opened');
+      return true;
+    }
     if (hasFuzzy(s, ['duel'])) {
       var DS2 = window.DuelSystem;
-      if (DS2 && DS2.state && DS2.state.isActive) { DS2.toggle(); ok('Duel closed'); }
-      else if (DS2) { DS2.toggle(); ok('Duel Mode active — select 2 cards'); }
-      else fail('Duel system not found');
+      if (DS2 && DS2.state && DS2.state.isActive) {
+        DS2.toggle();
+        rememberAction('close', 'Duel Mode', { activeView: 'home' });
+        ok('Duel closed');
+      } else if (DS2) {
+        DS2.toggle();
+        rememberAction('open', 'Duel Mode', { activeView: 'duel' });
+        ok('Duel Mode active — select 2 cards');
+      } else fail('Duel system not found');
       return true;
     }
 
     /* search */
-    var searchMatch = s.match(/(?:search|find|look for)\s+(?:for\s+)?(.+)/);
+    var searchMatch = s.match(/(?:search|find|look for)\s+(?:for\s+)?(.+)/) || s.match(/^(.+?)\s+search$/);
     if (searchMatch) {
-      var q = searchMatch[1].trim();
+      var q = searchMatch[1].replace(/\s+(?:do|now)$/g, '').trim();
       var box = document.getElementById('searchBox') || document.querySelector('#searchBox, .search-wrap input, input[type="search"]');
       if (box) {
         box.value = q;
         box.dispatchEvent(new Event('input', { bubbles: true }));
         box.dispatchEvent(new Event('change', { bubbles: true }));
+        rememberAction('search', q, { lastSearch: q });
         ok('Searched for "' + q + '"');
       } else fail('Search box not found');
       return true;
     }
 
     /* genre filters */
-    if ((hasFuzzy(s, ['filter', 'genre']) || (hasWord(s, 'show') && hasFuzzy(s, ['movies', 'filter']))) && (hasFuzzy(s, ['action', 'adventure', 'comedy', 'isekai', 'sports', 'romcom', 'romance', 'sci-fi', 'sci fi', 'historical', 'history', 'dark', 'horror', 'slice', 'life', 'psychological', 'movie']))) {
+    if ((hasFuzzy(s, ['filter', 'genre']) || (hasWord(s, 'show') && hasFuzzy(s, ['movies', 'filter']))) &&
+        (hasFuzzy(s, ['action', 'adventure', 'comedy', 'isekai', 'sports', 'romcom', 'romance', 'sci-fi', 'sci fi', 'historical', 'history', 'dark', 'horror', 'slice', 'life', 'psychological', 'movie']))) {
       var genres = ['Action', 'Adventure', 'Comedy', 'Isekai', 'Sports', 'Romcom', 'Slice of Life', 'Psychological', 'Movie', 'Sci-Fi', 'Historical', 'Dark / Horror'];
       for (var g = 0; g < genres.length; g++) {
         if (s.indexOf(norm(genres[g])) !== -1) {
           if (typeof filterTopFive === 'function') { filterTopFive(genres[g]); ok('Filtered Top 5 by ' + genres[g]); }
-          else { clickEl('#topFiveSideBtn'); setTimeout(function(){ filterTopFive(genres[g]); }, 200); }
+          else { clickEl('#topFiveSideBtn'); setTimeout(function () { filterTopFive(genres[g]); }, 200); }
           return true;
         }
       }
@@ -1269,46 +4183,76 @@
     /* theme & scroll */
     if (hasFuzzy(s, ['light theme', 'light mode'])) {
       document.body.classList.add('theme-light');
-      try { localStorage.setItem('themeMode', 'light'); } catch (e) {}
-      ok('Light theme activated'); return true;
+      try { localStorage.setItem('themeMode', 'light'); } catch (e2) {}
+      ok('Light theme activated');
+      return true;
     }
     if (hasFuzzy(s, ['dark theme', 'dark mode'])) {
       document.body.classList.remove('theme-light');
-      try { localStorage.setItem('themeMode', 'dark'); } catch (e) {}
-      ok('Dark theme activated'); return true;
+      try { localStorage.setItem('themeMode', 'dark'); } catch (e2) {}
+      ok('Dark theme activated');
+      return true;
     }
-    if (hasFuzzy(s, ['scroll top', 'scroll up', 'top', 'go top'])) { window.scrollTo({ top: 0, behavior: 'smooth' }); ok('Scrolled to top'); return true; }
-    if (hasFuzzy(s, ['scroll bottom', 'scroll down', 'bottom', 'go bottom'])) { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); ok('Scrolled to bottom'); return true; }
-    /* close menu / sidebar / modal — specific before generic close */
-    if ((hasFuzzy(s, ['close menu', 'close sidebar']) || (hasWord(s, 'close') && hasFuzzy(s, ['menu', 'sidebar'])))) {
-      call(window.closeMenu); ok('Menu closed'); return true;
+    if (hasFuzzy(s, ['scroll top', 'scroll up', 'go top', 'go to top'])) {
+      window.scrollTo({ top: 0, behavior: 'smooth' }); ok('Scrolled to top'); return true;
     }
-    if ((hasFuzzy(s, ['close modal']) || (hasWord(s, 'close') && (hasFuzzy(s, ['modal', 'random', 'popup'])))) && typeof window.closeRandomPick === 'function' && document.getElementById('randomModal') && document.getElementById('randomModal').classList.contains('open')) {
-      window.closeRandomPick(); ok('Closed'); return true;
+    if (hasFuzzy(s, ['scroll bottom', 'scroll down', 'go bottom', 'go to bottom'])) {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); ok('Scrolled to bottom'); return true;
     }
-    if (hasFuzzy(s, ['close']) && !hasFuzzy(s, ['voice', 'stickman', 'menu', 'sidebar'])) {
-      if (typeof window.closeRandomPick === 'function' && document.getElementById('randomModal') && document.getElementById('randomModal').classList.contains('open')) {
-        window.closeRandomPick(); ok('Closed'); return true;
+
+    /* close menu / sidebar / modal / context follow-ups */
+    if (hasFuzzy(s, ['close menu', 'close sidebar']) || (hasWord(s, 'close') && hasFuzzy(s, ['menu', 'sidebar']))) {
+      if (typeof window.closeMenu === 'function') window.closeMenu();
+      rememberAction('close', 'Menu');
+      ok('Menu closed');
+      return true;
+    }
+    if (hasFuzzy(s, ['close modal']) || (hasWord(s, 'close') && hasFuzzy(s, ['modal', 'popup', 'random']) && !hasFuzzy(s, ['tier list', 'hot takes']))) {
+      var closedModal = closeActiveContext();
+      if (closedModal) { ok('Closed ' + closedModal.label); return true; }
+      fail('Nothing to close');
+      return true;
+    }
+    var closePhrase = s === 'close' || s === 'cancel' ||
+      hasFuzzy(s, ['close it', 'close this', 'close that', 'dismiss', 'dismiss it', 'go back', 'back', 'cancel it']);
+    var closeVerb = hasWord(s, 'close') && !hasFuzzy(s, ['voice', 'stickman', 'menu', 'sidebar']);
+    if ((closePhrase || closeVerb) && !/^(?:type|enter|write|fill|input|put|likho|likh|lekho|bharo|bhor)\b/.test(s)) {
+      var closed = closeActiveContext();
+      if (closed) {
+        ok('Closed ' + closed.label);
+        return true;
       }
-      var closers = document.querySelectorAll('.wl-close, .modal-close, .close-btn, [data-close]');
-      for (var ci = 0; ci < closers.length; ci++) {
-        var vis = closers[ci].offsetParent !== null;
-        if (vis) { closers[ci].click(); ok('Closed'); return true; }
+      if ((hasFuzzy(s, ['go back', 'back'])) && history.length > 1) {
+        history.back();
+        rememberAction('back', 'history');
+        ok('Went back');
+        return true;
       }
-      fail('Nothing to close'); return true;
+      fail('Nothing to close');
+      return true;
     }
 
     /* menu / sidebar */
     if (hasFuzzy(s, ['menu', 'sidebar', 'side menu'])) {
-      if (hasFuzzy(s, ['open', 'show'])) { call(window.openMenu); ok('Menu opened'); }
-      else if (hasFuzzy(s, ['close', 'hide'])) { call(window.closeMenu); ok('Menu closed'); }
-      else { call(window.openMenu); ok('Menu toggled'); }
+      if (hasFuzzy(s, ['close', 'hide'])) {
+        call(window.closeMenu);
+        rememberAction('close', 'Menu');
+        ok('Menu closed');
+      } else if (hasFuzzy(s, ['open', 'show']) || /^(?:menu|sidebar|side menu)$/.test(s)) {
+        call(window.openMenu);
+        rememberAction('open', 'Menu', { activeView: 'menu' });
+        ok('Menu opened');
+      } else {
+        call(window.openMenu);
+        rememberAction('open', 'Menu', { activeView: 'menu' });
+        ok('Menu toggled');
+      }
       return true;
     }
 
     /* account / login */
     if (hasFuzzy(s, ['login', 'sign in', 'signin'])) {
-      if (typeof window.openLoginPage === 'function') { window.openLoginPage('in'); ok('Login opened'); }
+      if (typeof window.openLoginPage === 'function') { window.openLoginPage('in'); rememberAction('open', 'Login', { activeView: 'login' }); ok('Login opened'); }
       else if (clickEl('#accountBtn')) ok('Account menu opened');
       else fail('Login not found');
       return true;
@@ -1318,7 +4262,7 @@
       else fail('Logout button not found');
       return true;
     }
-    if (hasFuzzy(s, ['account', 'profile']) && (hasFuzzy(s, ['open', 'show', 'my']))) {
+    if (hasFuzzy(s, ['account', 'profile']) && hasFuzzy(s, ['open', 'show', 'my'])) {
       if (clickEl('#accountBtn')) ok('Account menu opened');
       else fail('Account not found');
       return true;
@@ -1339,48 +4283,76 @@
       return true;
     }
 
-    /* fallback — dynamic element recognition → context memory → AI → fail */
-    /* Fuzzy-enhanced command routing with confidence guard & confirmation prompt */
-    if (window.FuzzyMatcher) {
-      var matches = window.FuzzyMatcher.match(raw, commandVocabulary);
-      if (matches[0] && matches[0].score > 0.82) {
-        var best = matches[0].candidate;
-        if (executeCommand(best)) return true;
-      } else if (matches[0] && matches[0].score > 0.55 && window.VoiceConstraints) {
-        // Medium confidence / tie: non-blocking confirmation prompt in Dynamic Island
-        window.VoiceConstraints.confirmAction(matches[0].candidate, function() {
-          executeCommand(matches[0].candidate);
-        });
-        return true;
-      }
-    }
+    /* page-aware dynamic action on the current DOM (open/click/fill/submit) */
+    if (handleDynamicCommand(rawTrim, s, opts)) return true;
 
-    /* Context memory: follow-up like "Close it" on Hot Takes etc. */
-    if (hasFuzzy(s, ['close it', 'close this', 'back', 'go back', 'dismiss'])) {
-      if (typeof window.closeRandomPick === 'function' && document.getElementById('randomModal') && document.getElementById('randomModal').classList.contains('open')) {
-        window.closeRandomPick(); ok('Closed');
-      } else if (clickEl('#closeMenu, .side-nav-close, [data-close]') || typeof window.closeMenu === 'function') {
-        call(window.closeMenu); ok('Closed');
-      } else {
-        ok('Nothing to close');
-      }
+    /* conversational standby — greetings / how are you / help / Bangla chat */
+    if (!opts._noAI && !opts._fromAI && (isSmallTalk(s, rawNorm) || isSmallTalk(rawNorm, rawNorm))) {
+      handleSmallTalk(rawTrim, rawNorm, s);
       return true;
     }
 
-    if (hasFuzzy(s, ['hello', 'hi', 'hey', 'কেমন আছো', 'কেমন আছো?', 'আসো জানো আমার জন্য কোন কমান্ড', 'কমান্ড', 'greeting'])) {
-      var reply = lang === 'bn-BD' ? 'হ্যালো! আমি ফারদিনের অ্যানিমে হাব ভয়েস কন্ট্রোল। আমাকে কোন পেজ খোলা বা কমান্ড দিতে পারেন।' : 'Hello! I am the voice control for Fardin\'s Anime Hub. Tell me what to open or do.';
-      setIsland('success', reply.slice(0, 60));
-      say(reply);
-      return true;
+    /* Alias dictionary fallback with confidence guard:
+       high-confidence matches run, close ties offer a quick choice, and
+       medium-confidence guesses ask for one-tap confirmation in the Island. */
+    if (depth < 2 && !opts._noFuzzy && !opts._noAlias && !opts._fromAI && window.FuzzyMatcher) {
+      var rankedAliases = rankAliasCandidates(rawTrim, s, opts);
+      if (rankedAliases.length) {
+        var topAlias = rankedAliases[0];
+        var secondAlias = rankedAliases[1] || null;
+        var gap = secondAlias ? (topAlias.score - secondAlias.score) : 1;
+        var ambiguous = !!(secondAlias && secondAlias.targetKey !== topAlias.targetKey &&
+          gap < 0.075 && secondAlias.score >= 0.56);
+        if (ambiguous && topAlias.score >= 0.62 && !opts._noConfirm && window.VoiceConstraints && typeof window.VoiceConstraints.confirmChoice === 'function') {
+          var choices = [topAlias, secondAlias];
+          if (rankedAliases[2] && (topAlias.score - rankedAliases[2].score) < 0.075 && rankedAliases[2].score >= 0.56) choices.push(rankedAliases[2]);
+          if (showAliasChoices(choices, rawTrim, depth)) return true;
+        }
+        if (!ambiguous && topAlias.score >= 0.86 && gap >= 0.075) {
+          if (executeAliasEntry(topAlias, rawTrim, depth)) return true;
+        } else if (!opts._noConfirm && topAlias.score >= 0.67 && window.VoiceConstraints && typeof window.VoiceConstraints.confirmAction === 'function') {
+          if (showAliasConfirm(topAlias, rawTrim, depth)) return true;
+        }
+      }
     }
 
-    /* AI fallback for casual / unmatched commands */
-    fallbackToAI(raw);
+    /* bare click on exact visible element, then bare text fill on active/focused form */
+    if (depth === 0 && !opts._noBare && !opts._fromAI) {
+      var dynTarget = cleanDynamicQuery(s);
+      if (dynTarget) {
+        var exact = matchDynamicElement(dynTarget, { minScore: 91, includeHidden: false });
+        if (exact && exact.visible) {
+          if (clickDynamicItem(exact, rawTrim)) {
+            ok('Clicked ' + (exact.rawText || exact.text));
+            return true;
+          }
+        }
+      }
+      if (handleBareFill(rawTrim)) return true;
+    }
+
+    /* try the other speech-recognition alternatives before giving up */
+    if (!opts._altTried && depth === 0 && opts.candidates && opts.candidates.length > 1) {
+      for (var ai = 1; ai < opts.candidates.length; ai++) {
+        var altText = opts.candidates[ai] && opts.candidates[ai].text;
+        if (!altText) continue;
+        if (norm(altText) === rawNorm) continue;
+        if (canonicalizeCommand(altText) === s) continue;
+        if (executeCommand(altText, {
+          _altTried: true, _depth: depth + 1, _noAI: true, _noFuzzy: true,
+          _noConfirm: true, _noBare: true, fromVoice: opts.fromVoice
+        })) return true;
+      }
+    }
+
+    if (opts._noAI) return false;
+    fallbackToAI(rawTrim, s, opts);
     return false;
   }
 
   /* ── Wiring ────────────────────────────────────────────────── */
   initIslandEvents();
+  refreshMicPermission();
 
   panel.querySelector('#vcClose').addEventListener('click', closePanel);
   offBtn.addEventListener('click', function () {
@@ -1447,7 +4419,14 @@
     execute: executeCommand,
     isSupported: supported,
     isListening: function () { return listening; },
-    isPaused: function () { return isPaused; }
+    isPaused: function () { return isPaused; },
+    rankAliases: function (raw) {
+      var s = canonicalizeCommand(raw);
+      return rankAliasCandidates(cleanLabelRaw(raw), s).slice(0, 6).map(function (it) {
+        return { label: it.label, command: it.command, kind: it.kind, score: +it.score.toFixed(3), base: +it.base.toFixed(3), boost: +it.boost.toFixed(3) };
+      });
+    },
+    snapshot: buildPageSnapshot
   };
 
   /* ── Settings pop-up wiring ── */
@@ -1510,6 +4489,7 @@
     if (rvEl) settingsState.replyVoice = !!rvEl.checked;
     var itEl = document.getElementById('vcOptIdleTimeout');
     if (itEl) settingsState.idleTimeout = parseInt(itEl.value, 10) || 15;
+    if (listening && !isPaused) resetSilenceTimer();
     var alEl = document.getElementById('vcOptAutoListen');
     if (alEl) settingsState.autoListen = !!alEl.checked;
     settingsState.savedAt = Date.now();
