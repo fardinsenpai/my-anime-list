@@ -66,10 +66,10 @@
   /* ── Phonetic / Fuzzy Matcher & Constraints (Injected) ── */
   (function() {
     var s1 = document.createElement('script');
-    s1.src = 'JS/voice/voice-fuzzy.js?v=202612220002';
+    s1.src = 'JS/voice/voice-fuzzy.js?v=202612220005';
     document.head.appendChild(s1);
     var s2 = document.createElement('script');
-    s2.src = 'JS/voice/voice-constraints.js?v=202612220002';
+    s2.src = 'JS/voice/voice-constraints.js?v=202612220005';
     document.head.appendChild(s2);
   })();
 
@@ -873,7 +873,15 @@
       });
     }
     var finalText = pickBestCommandText(candidates);
-    if (!finalText || isNoisySpeech(finalText, candidates)) return false;
+    if (!finalText || isNoisySpeech(finalText, candidates)) {
+      /* Noise/filler was ignored: clear the preview so it does not look like
+         a recognised command, unless a confirmation is currently showing. */
+      if (listening && !isPaused && !context.processing && !(island.dataset && island.dataset.vcConfirm === '1')) {
+        heardEl.textContent = '';
+        setIsland('listening', 'Listening… speak now');
+      }
+      return false;
+    }
     var normFinal = norm(finalText);
     var now = Date.now();
     // Ignore the exact same final fragment arriving twice from some engines.
@@ -1144,9 +1152,39 @@
       .replace(/হোম\s*পেজ|হোমপেজ/g, ' home page ')
       .replace(/হোমে|হোম/g, ' home ')
       .replace(/হট\s*টেকস|হট\s*টেক্স|হট\s*টেক/g, ' hot takes ')
-      .replace(/উইশ\s*লিস্ট|উইশলিস্ট/g, ' wish list ')
+      .replace(/ওয়িশ\s*লিস্ট|ওয়িশলিস্ট|উইশ\s*লিস্ট|উইশলিস্ট/g, ' wish list ')
       .replace(/টিয়ার\s*লিস্ট|টায়ার\s*লিস্ট|টিয়ারলিস্ট|টায়ারলিস্ট/g, ' tier list ')
       .replace(/অ্যানিমে\s*ডুয়েল|এনিমে\s*ডুয়েল|অ্যানিমে\s*যুদ্ধ|এনিমে\s*যুদ্ধ/g, ' anime duel ')
+      /* Site terms & natural Bangla phrases (keep ahead of generic verbs). */
+      .replace(/মাইক\s*(?:বন্ধ|অফ)(?:\s*করো|\s*কর)?|ভয়েস\s*পজ(?:\s*করো|\s*কর)?/g, ' pause voice ')
+      .replace(/মাইক\s*(?:চালু|অন)(?:\s*করো|\s*কর)?|ভয়েস\s*রিজিউম(?:\s*করো|\s*কর)?/g, ' resume voice ')
+      .replace(/সাইন\s*ইন|সাইনইন|লগ\s*ইন|লগইন/g, ' login ')
+      .replace(/সাইন\s*আউট|সাইনআউট|লগ\s*আউট|লগআউট/g, ' logout ')
+      .replace(/বাড়ি(?:\s*(?:যাও|যান|চলো))?/g, ' go home ')
+      .replace(/এনালাইসিস|অ্যানালাইসিস|অ্যানালিসিস/g, ' analysis ')
+      .replace(/টপ\s*(?:ফাইভ|5)\s*(?:পিকস|পিক্স|পিক)/g, ' top five picks ')
+      .replace(/টপ\s*সিক্রেটস?/g, ' top secrets ')
+      .replace(/ওয়াইফু\s*গ্যালারি|ওয়াইফু\s*লিস্ট/g, ' waifu gallery ')
+      .replace(/ওয়াইফু/g, ' waifu ')
+      .replace(/ডুয়েল\s*লিডারবোর্ড/g, ' duel leaderboard ')
+      .replace(/লিডারবোর্ড/g, ' leaderboard ')
+      .replace(/এআই\s*(?:চ্যাট|স্যাট|ক্যাট)|এ\s*আই\s*(?:চ্যাট|স্যাট)/g, ' ai chat ')
+      .replace(/ট্যুর\s*গাইড|টুর\s*গাইড|সাইট\s*(?:ট্যুর|টুর|গাইড)/g, ' tour guide ')
+      .replace(/সাজেশন(?:\s*বক্স)?|সাজেস্টন(?:\s*বক্স)?|মত\s*জানাও|ফিডব্যাক/g, ' suggestion box ')
+      .replace(/ওনার(?:ের)?\s*তথ্য|মালিকের\s*তথ্য/g, ' owner info ')
+      .replace(/ভয়েস\s*সেটিংস/g, ' voice settings ')
+      .replace(/ভয়েস\s*কাস্টমাইজ(?:েশন)?(?:\s*(?:করো|কর|করা))?/g, ' customize voice ')
+      .replace(/সাইড\s*মেনু|সাইডবার/g, ' menu ')
+      .replace(/মেনু/g, ' menu ')
+      .replace(/গেমস\s*হাব|গেম\s*হাব/g, ' games hub ')
+      .replace(/র‍্যান্ডম\s*পিক|র্যান্ডম\s*পিক|রেন্ডম\s*পিক|র‍্যান্ডম|র্যান্ডম|রেন্ডম/g, ' random pick ')
+      .replace(/কুইজ|কুইস/g, ' quiz ')
+      .replace(/কোয়েস্ট|কুয়েস্ট/g, ' quest ')
+      .replace(/অ্যানিমে\s*অফ\s*দ্য\s*(?:ইয়ার|যেয়ার|বছর)/g, ' anime of the year ')
+      .replace(/শুরু\s*(?:করো|কর|করা|করে|করুন)?/g, ' start ')
+      .replace(/পজ\s*(?:করো|কর)?/g, ' pause ')
+      .replace(/রিজিউম\s*(?:করো|কর)?/g, ' resume ')
+      .replace(/ব্যাক/g, ' back ')
       .replace(/এর\s*মধ্যে|এর\s*ভিতর|মধ্যে/g, ' between ')
       .replace(/ভয়েস\s*বন্ধ|ভয়েস\s*অফ/g, ' voice off ')
       .replace(/ভয়েস\s*চালু|ভয়েস\s*অন/g, ' voice on ')
@@ -1183,7 +1221,7 @@
       .replace(/পেজ/g, ' page ')
       .replace(/গেম/g, ' game ')
       .replace(/ভয়েস\s*কন্ট্রোল|ভয়েস/g, ' voice ')
-      .replace(/\bঅফ\b/g, ' off ');
+      .replace(/(^|\s)অফ(?=\s|$)/g, '$1 off ');
   }
   function applyDomainSpeechCorrections(s) {
     return String(s || '')
@@ -1202,7 +1240,8 @@
       .replace(/\btop\s*(?:five|5)\s*(?:picks?|pix|pixs|pick)\b/g, 'top five picks')
       .replace(/\btop\s*(?:secret|secrets|secrects?)\b/g, 'top secrets')
       .replace(/\b(?:why|wai|wife)\s*(?:foo|fu|food)\b/g, 'waifu')
-      .replace(/\bai\s*chat\b|\ba\s*i\s*chat\b/g, 'ai chat');
+      .replace(/\bai\s*chat\b|\ba\s*i\s*chat\b/g, 'ai chat')
+      .replace(/\bduel\s*(?:ranking|rankings|rank)\b/g, 'duel leaderboard');
   }
   function applySpeechCorrections(s) {
     return String(s || '')
@@ -1235,6 +1274,22 @@
       .replace(/\b(?:dao|de|den)\b/g, 'do')
       .replace(/\b(?:jao|ja|jabo|cholo|chol)\b/g, 'go');
   }
+  /* Bangla/Banglish is verb-final ("wish list open"), English is verb-first.
+     Move a trailing action verb forward so both word orders canonicalise to
+     the same command and match the alias dictionary with full confidence. */
+  function reorderTrailingCommandVerb(s) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    // Leave natural-language questions/small talk untouched.
+    if (/^(?:what|how|who|why|where|when|which|can|could|would|should|will|do|does|did|is|are|am|i|you|we|they|he|she|it|there|here|let)\b/.test(s)) return s;
+    // Bangla/Banglish imperative "koro" becomes a trailing "do"; drop it
+    // ("wish list do" -> "wish list") before matching the alias dictionary.
+    if (s.indexOf(' ') !== -1) s = s.replace(/\s+do$/, '');
+    var m = s.match(/^(.{2,}?)\s+(open|close|show|hide|play|start|pause|resume|download|search|submit|post|write|say|add|remove|delete|click|select|reload|refresh|install|go)$/);
+    if (!m) return s;
+    s = m[2] + ' ' + m[1];
+    if (s.indexOf(' ') !== -1) s = s.replace(/\s+do$/, '');
+    return s;
+  }
   function canonicalizeCommand(raw) {
     var s = norm(raw);
     s = englishDigits(s);
@@ -1242,6 +1297,7 @@
     s = applyDomainSpeechCorrections(s);
     s = numberWordsToDigits(s);
     s = applySpeechCorrections(s);
+    s = reorderTrailingCommandVerb(s);
     s = englishDigits(s)
       .replace(/\bgo\s+to\s+home\s+page\b/g, 'go home')
       .replace(/\bhome\s+page\b/g, 'home page')
@@ -3391,13 +3447,13 @@
     { key: 'route:waifu', kind: 'route', label: 'Waifu Gallery', command: 'open waifu gallery',
       aliases: ['waifu gallery', 'waifu', 'waifus', 'open waifu', 'open waifus', 'waifu list', 'waifu gallery kholo', 'ওয়াইফু', 'ওয়াইফু গ্যালারি'] },
     { key: 'route:duel-lb', kind: 'route', label: 'Duel Leaderboard', command: 'open duel leaderboard',
-      aliases: ['duel leaderboard', 'leaderboard', 'open duel leaderboard', 'duel ranking', 'duel leaderboard kholo', 'ডুয়েল লিডারবোর্ড', 'লিডারবোর্ড'] },
+      aliases: ['duel leaderboard', 'leaderboard', 'open leaderboard', 'open duel leaderboard', 'duel ranking', 'duel leaderboard kholo', 'ডুয়েল লিডারবোর্ড', 'লিডারবোর্ড'] },
     { key: 'route:duel', kind: 'route', label: 'Anime Duel', command: 'start anime duel',
       aliases: ['anime duel', 'start anime duel', 'duel mode', 'open anime duel', 'battle', 'anime battle', 'অ্যানিমে ডুয়েল', 'ডুয়েল মোড', 'anime jewel', 'anime dual', 'anime deul', 'any mail duel'] },
     { key: 'route:tournament', kind: 'route', label: 'Tournament', command: 'open tournament',
       aliases: ['tournament', 'open tournament', 'bracket', 'anime tournament', 'টুর্নামেন্ট', 'tournament kholo'] },
     { key: 'route:quest', kind: 'route', label: 'Anime Quest', command: 'open anime quest',
-      aliases: ['anime quest', 'open anime quest', 'quest', 'trivia', 'anime quiz', 'অ্যানিমে কোয়েস্ট', 'anime quest kholo'] },
+      aliases: ['anime quest', 'open anime quest', 'quest', 'trivia', 'anime quiz', 'open anime quiz', 'অ্যানিমে কোয়েস্ট', 'anime quest kholo'] },
     { key: 'route:games', kind: 'route', label: 'Games Hub', command: 'open games hub',
       aliases: ['games hub', 'open games hub', 'open games', 'games', 'anime web games', 'game hub', 'গেমস হাব', 'গেম হাব', 'games hub kholo'] },
     { key: 'route:aichat', kind: 'route', label: 'AI Chat', command: 'open ai chat',
@@ -3411,7 +3467,7 @@
     { key: 'route:random', kind: 'route', label: 'Random Pick', command: 'random pick',
       aliases: ['random pick', 'open random pick', 'random anime', 'pick random', 'surprise anime', 'র‍্যান্ডম পিক', 'random anime pick', 'random'] },
     { key: 'route:settings', kind: 'route', label: 'Voice Settings', command: 'voice settings',
-      aliases: ['voice settings', 'open voice settings', 'voice control settings', 'customize voice', 'live graphic mode', 'graphic mode', 'settings', 'voice customization', 'ভয়েস সেটিংস'] },
+      aliases: ['voice settings', 'open voice settings', 'open the settings', 'open the voice settings', 'show settings', 'settings page', 'voice control settings', 'customize voice', 'live graphic mode', 'graphic mode', 'settings', 'voice customization', 'ভয়েস সেটিংস'] },
     { key: 'menu:main', kind: 'route', label: 'Menu', command: 'open menu',
       aliases: ['open menu', 'open sidebar', 'show menu', 'show sidebar', 'menu', 'sidebar', 'side menu', 'মেনু', 'সাইডবার', 'menu kholo'] },
     { key: 'action:close', kind: 'close', label: 'Close', command: 'close it',
@@ -3429,7 +3485,7 @@
     { key: 'action:stickman-show', kind: 'action', label: 'Show Stickman', command: 'show stickman',
       aliases: ['show stickman', 'show stickmen', 'stickman show', 'স্টিকম্যান দেখাও', 'show stick man'] },
     { key: 'action:voice-off', kind: 'action', label: 'Voice Off', command: 'voice off',
-      aliases: ['voice off', 'stop voice', 'turn off voice', 'ভয়েস বন্ধ', 'voice band'] },
+      aliases: ['voice off', 'stop voice', 'turn off voice', 'ভয়েস বন্ধ', 'voice band', 'off'] },
     { key: 'action:voice-on', kind: 'action', label: 'Voice On', command: 'voice on',
       aliases: ['voice on', 'start voice', 'turn on voice', 'ভয়েস চালু'] },
     { key: 'action:pause', kind: 'action', label: 'Pause Voice', command: 'pause voice',
@@ -4020,6 +4076,7 @@
       resumeVoice(); return true;
     }
     if (s === 'settings' || s === 'open settings' || s === 'voice settings' || s === 'open voice settings' ||
+        /^(?:open|show|go\s+to)\s+(?:the\s+|my\s+)?(?:(?:voice|voice\s+control)\s+)?settings(?:\s+(?:page|panel|menu|window))?$/.test(s) ||
         hasFuzzy(s, ['customize voice', 'live graphic mode', 'graphic mode', 'voice customization'])) {
       openSettings();
       rememberAction('open', 'Voice settings', { activeView: 'settings' });
