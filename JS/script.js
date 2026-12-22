@@ -828,12 +828,29 @@ function closeSuggestion() {
 
 function openOwnerInfo() {
   var p = document.getElementById('ownerPanel');
-  if (p) p.classList.add('open');
+  if (!p) return;
+  p.classList.add('open');
+  p.setAttribute('aria-hidden', 'false');
+  var closeBtn = p.querySelector('.owner-close');
+  if (closeBtn) setTimeout(function () { try { closeBtn.focus({ preventScroll: true }); } catch (e) { closeBtn.focus(); } }, 120);
 }
 function closeOwnerInfo() {
   var p = document.getElementById('ownerPanel');
-  if (p) p.classList.remove('open');
+  if (!p) return;
+  p.classList.remove('open');
+  p.setAttribute('aria-hidden', 'true');
+  if (document.activeElement && p.contains(document.activeElement)) {
+    try { document.activeElement.blur(); } catch (e) {}
+  }
 }
+(function () {
+  var p = document.getElementById('ownerPanel');
+  if (!p) return;
+  p.addEventListener('click', function (e) { if (e.target === p) closeOwnerInfo(); });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Escape' || e.key === 'Esc') && p.classList.contains('open')) closeOwnerInfo();
+  });
+})();
 function copyEmail() {
   var email = 'fardinsenpai.io@gmail.com';
   if (navigator.clipboard) {
@@ -846,7 +863,7 @@ function copyEmail() {
   }
   var t = document.createElement('div');
   t.textContent = '✓ Email copied!';
-  t.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#212121;color:#ffd900;padding:10px 22px;border-radius:8px;font:600 14px/1 "Rajdhani",sans-serif;z-index:100003;box-shadow:0 4px 20px rgba(0,0,0,0.5);transition:opacity .3s';
+  t.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(10,10,16,0.94);color:#fff;padding:12px 20px;border-radius:999px;border:1px solid rgba(0,242,254,0.45);font:700 13px/1 "Rajdhani",sans-serif;letter-spacing:.8px;z-index:100010;box-shadow:0 12px 34px rgba(0,0,0,0.65),0 0 24px -8px rgba(0,242,254,0.65);backdrop-filter:blur(12px);transition:opacity .3s';
   document.body.appendChild(t);
   setTimeout(function() { t.style.opacity = '0'; setTimeout(function() { t.remove(); }, 300); }, 1500);
 }

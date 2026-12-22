@@ -38,7 +38,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="CSS/style.css?v=202612220001">
+  <link rel="stylesheet" href="CSS/style.css?v=202612220006">
   <link rel="stylesheet" href="CSS/theme-light.css?v=202612150009">
   <link rel="stylesheet" href="CSS/features.css?v=202612150009">
   <link rel="stylesheet" href="CSS/chat-styles.css?v=202612150009">
@@ -1678,55 +1678,67 @@
     <button class="perf-popup__close" id="perfClose">✕</button>
   </div>
 
-  <div class="owner-panel" id="ownerPanel">
-    <div class="comic-card" role="article" aria-labelledby="card-username">
-      <button class="owner-close" onclick="closeOwnerInfo()">✕</button>
-      <div class="card-header">
-        <div class="card-avatar">
-          <img src="Assets/logo.png" alt="Fardin">
+  <div class="owner-panel" id="ownerPanel" role="dialog" aria-modal="true" aria-label="Owner profile" aria-hidden="true">
+    <div class="owner-card" role="article" aria-labelledby="card-username">
+      <button class="owner-close" type="button" onclick="closeOwnerInfo()" aria-label="Close owner info">✕</button>
+      <div class="owner-topline">
+        <span class="owner-kicker"><i class="owner-live-dot" aria-hidden="true"></i> Owner Profile</span>
+        <span class="owner-chip">Anime Hub</span>
+      </div>
+      <div class="owner-header">
+        <div class="owner-avatar">
+          <img src="Assets/logo.png" alt="Fardin's logo" loading="lazy" decoding="async">
         </div>
-        <div class="card-user-info">
-          <p class="card-username" id="card-username">Fardin Ahmed Tasfin</p>
-          <p class="card-handle">Leave The Rest To Me</p>
+        <div class="owner-identity">
+          <p class="owner-role">Creator · Developer · Anime Fan</p>
+          <h2 class="owner-name" id="card-username">Fardin Ahmed Tasfin</h2>
+          <p class="owner-handle">Leave The Rest To Me</p>
         </div>
       </div>
-      <div class="card-content">
-        <div class="card-image-container">
-          <img src="Assets/my-pic.jpg" alt="Fardin">
-        </div>
-        <p class="card-caption">
-          📚 SSC-24,ITSC <br>
-             HSC-26,CGCC
-        </p>
+      <div class="owner-hero">
+        <img src="Assets/my-pic.jpg" alt="Fardin Ahmed Tasfin" loading="lazy" decoding="async">
+        <div class="owner-hero__shade" aria-hidden="true"></div>
+        <span class="owner-hero__tag">✦ Fardin's Anime Hub</span>
+        <span class="owner-hero__sig">Anime · Code · Design</span>
       </div>
-      <div class="card-actions">
-        <a href="https://facebook.com/fardin.senpai" target="_blank" class="action-button like-button" aria-label="Facebook">
-          <svg class="action-button-icon" viewBox="126.445 2.281 589 589">
+      <div class="owner-meta">
+        <div class="owner-meta__head">
+          <span class="owner-meta__label">Education</span>
+          <span class="owner-meta__years">SSC '24 → HSC '26</span>
+        </div>
+        <div class="owner-edu">
+          <span class="owner-edu__item"><b>SSC-24</b> ITSC</span>
+          <span class="owner-edu__item"><b>HSC-26</b> CGCC</span>
+        </div>
+      </div>
+      <div class="owner-actions">
+        <a href="https://facebook.com/fardin.senpai" target="_blank" rel="noopener noreferrer" class="owner-action owner-action--fb" aria-label="Facebook" title="Facebook">
+          <svg class="owner-action__icon" viewBox="126.445 2.281 589 589" aria-hidden="true">
             <circle cx="420.945" cy="296.781" fill="#3c5a9a" r="294.5"/>
             <path fill="#fff" d="M516.704 92.677h-65.239c-38.715 0-81.777 16.283-81.777 72.402.189 19.554 0 38.281 0 59.357h-44.788v71.271h46.174v205.177h84.847v-206.531h56.002l5.067-70.117h-62.531s.14-31.191 0-40.249c0-22.177 23.076-20.907 24.464-20.907 10.981 0 32.332.032 37.813 0v-70.403z"/>
           </svg>
         </a>
-        <a href="https://github.com/fardinsenpai" target="_blank" class="action-button comment-button" aria-label="GitHub">
-          <svg class="action-button-icon" viewBox="0 0 256 249" fill="#161614">
+        <a href="https://github.com/fardinsenpai" target="_blank" rel="noopener noreferrer" class="owner-action owner-action--github" aria-label="GitHub" title="GitHub">
+          <svg class="owner-action__icon" viewBox="0 0 256 249" fill="#f4f4f5" aria-hidden="true">
             <path d="M127.505 0C57.095 0 0 57.085 0 127.505c0 56.336 36.534 104.13 87.196 120.99 6.372 1.18 8.712-2.766 8.712-6.134 0-3.04-.119-13.085-.173-23.739-35.473 7.713-42.958-15.044-42.958-15.044-5.8-14.738-14.157-18.656-14.157-18.656-11.568-7.914.872-7.752.872-7.752 12.804.9 19.546 13.14 19.546 13.14 11.372 19.493 29.828 13.857 37.104 10.6 1.144-8.242 4.449-13.866 8.095-17.05-28.32-3.225-58.092-14.158-58.092-63.014 0-13.92 4.981-25.295 13.138-34.224-1.324-3.212-5.688-16.18 1.235-33.743 0 0 10.707-3.427 35.073 13.07 10.17-2.826 21.078-4.242 31.914-4.29 10.836.048 21.752 1.464 31.942 4.29 24.337-16.497 35.029-13.07 35.029-13.07 6.94 17.563 2.574 30.531 1.25 33.743 8.175 8.929 13.122 20.303 13.122 34.224 0 48.972-29.828 59.756-58.22 62.912 4.573 3.957 8.648 11.717 8.648 23.612 0 17.06-.148 30.791-.148 34.991 0 3.393 2.295 7.369 8.759 6.117 50.634-16.879 87.122-64.656 87.122-120.973C255.009 57.085 197.922 0 127.505 0"/>
             <path d="M47.755 181.634c-.28.633-1.278.823-2.185.389-.925-.416-1.445-1.28-1.145-1.916.275-.652 1.273-.834 2.196-.396.927.415 1.455 1.287 1.134 1.923M54.027 187.23c-.608.564-1.797.302-2.604-.589-.834-.889-.99-2.077-.373-2.65.627-.563 1.78-.3 2.616.59.834.899.996 2.08.36 2.65M58.33 194.39c-.782.543-2.06.034-2.849-1.1-.781-1.133-.781-2.493.017-3.038.792-.545 2.05-.055 2.85 1.07.78 1.153.78 2.513-.019 3.069M65.606 202.683c-.699.77-2.187.564-3.277-.488-1.114-1.028-1.425-2.487-.724-3.258.707-.772 2.204-.555 3.302.488 1.107 1.026 1.445 2.496.7 3.258M75.01 205.483c-.307.998-1.741 1.452-3.185 1.028-1.442-.437-2.386-1.607-2.095-2.616.3-1.005 1.74-1.478 3.195-1.024 1.44.435 2.386 1.596 2.086 2.612M85.714 206.67c.036 1.052-1.189 1.924-2.705 1.943-1.525.033-2.758-.818-2.774-1.852 0-1.062 1.197-1.926 2.721-1.951 1.516-.03 2.758.815 2.758 1.86M96.228 206.267c.182 1.026-.872 2.08-2.377 2.36-1.48.27-2.85-.363-3.039-1.38-.184-1.052.89-2.105 2.367-2.378 1.508-.262 2.857.355 3.049 1.398"/>
           </svg>
         </a>
-        <a href="https://www.youtube.com/@fardinsenpai" target="_blank" class="action-button share-button" aria-label="YouTube">
-          <svg class="action-button-icon" viewBox="5.24 13.434 54.049 37.945">
+        <a href="https://www.youtube.com/@fardinsenpai" target="_blank" rel="noopener noreferrer" class="owner-action owner-action--yt" aria-label="YouTube" title="YouTube">
+          <svg class="owner-action__icon" viewBox="5.24 13.434 54.049 37.945" aria-hidden="true">
             <path fill="#fff" d="M41.272 31.81c-4.942-2.641-9.674-5.069-14.511-7.604v15.165c5.09-2.767 10.455-5.301 14.532-7.561z"/>
             <path fill="#e8e0e0" d="M41.272 31.81c-4.942-2.641-14.511-7.604-14.511-7.604l12.758 8.575c.001 0-2.324 1.289 1.753-.971z"/>
             <path fill="#cd201f" d="M27.691 51.242c-10.265-.189-13.771-.359-15.926-.803-1.458-.295-2.725-.95-3.654-1.9-.718-.719-1.289-1.816-1.732-3.338-.38-1.268-.528-2.323-.739-4.9-.323-5.816-.4-10.571 0-15.884.33-2.934.49-6.417 2.682-8.449 1.035-.951 2.239-1.563 3.591-1.816 2.112-.401 11.11-.718 20.425-.718 9.294 0 18.312.317 20.426.718 1.689.317 3.273 1.267 4.203 2.492 2 3.146 2.035 7.058 2.238 10.118.084 1.458.084 9.737 0 11.195-.316 4.836-.57 6.547-1.288 8.321-.444 1.12-.823 1.711-1.479 2.366a7.085 7.085 0 0 1 -3.76 1.922c-8.883.668-16.426.813-24.987.676zm13.603-19.432c-4.942-2.641-9.674-5.09-14.511-7.625v15.166c5.09-2.767 10.456-5.302 14.532-7.562z"/>
           </svg>
         </a>
-        <a href="https://www.reddit.com/user/fardin_senpai/" target="_blank" class="action-button" aria-label="Reddit">
-          <svg class="action-button-icon" viewBox="0 0 800 800">
+        <a href="https://www.reddit.com/user/fardin_senpai/" target="_blank" rel="noopener noreferrer" class="owner-action owner-action--reddit" aria-label="Reddit" title="Reddit">
+          <svg class="owner-action__icon" viewBox="0 0 800 800" aria-hidden="true">
             <circle cx="400" cy="400" fill="#ff4500" r="400"/>
             <path fill="#fff" d="M666.8 400c.08 5.48-.6 10.95-2.04 16.24s-3.62 10.36-6.48 15.04c-2.85 4.68-6.35 8.94-10.39 12.65s-8.58 6.83-13.49 9.27c.11 1.46.2 2.93.25 4.4a107.268 107.268 0 0 1 0 8.8c-.05 1.47-.14 2.94-.25 4.4 0 89.6-104.4 162.4-233.2 162.4S168 560.4 168 470.8c-.11-1.46-.2-2.93-.25-4.4a107.268 107.268 0 0 1 0-8.8c.05-1.47.14-2.94.25-4.4a58.438 58.438 0 0 1-31.85-37.28 58.41 58.41 0 0 1 7.8-48.42 58.354 58.354 0 0 1 41.93-25.4 58.4 58.4 0 0 1 46.52 15.5 286.795 286.795 0 0 1 35.89-20.71c12.45-6.02 25.32-11.14 38.51-15.3s26.67-7.35 40.32-9.56 27.45-3.42 41.28-3.63L418 169.6c.33-1.61.98-3.13 1.91-4.49.92-1.35 2.11-2.51 3.48-3.4 1.38-.89 2.92-1.5 4.54-1.8 1.61-.29 3.27-.26 4.87.09l98 19.6c9.89-16.99 30.65-24.27 48.98-17.19s28.81 26.43 24.71 45.65c-4.09 19.22-21.55 32.62-41.17 31.61-19.63-1.01-35.62-16.13-37.72-35.67L440 186l-26 124.8c13.66.29 27.29 1.57 40.77 3.82a284.358 284.358 0 0 1 77.8 24.86A284.412 284.412 0 0 1 568 360a58.345 58.345 0 0 1 29.4-15.21 58.361 58.361 0 0 1 32.95 3.21 58.384 58.384 0 0 1 25.91 20.61A58.384 58.384 0 0 1 666.8 400zm-396.96 55.31c2.02 4.85 4.96 9.26 8.68 12.97 3.71 3.72 8.12 6.66 12.97 8.68A40.049 40.049 0 0 0 306.8 480c16.18 0 30.76-9.75 36.96-24.69 6.19-14.95 2.76-32.15-8.68-43.59s-28.64-14.87-43.59-8.68c-14.94 6.2-24.69 20.78-24.69 36.96 0 5.25 1.03 10.45 3.04 15.31zm229.1 96.02c2.05-2 3.22-4.73 3.26-7.59.04-2.87-1.07-5.63-3.07-7.68s-4.73-3.22-7.59-3.26c-2.87-.04-5.63 1.07-7.94 2.8a131.06 131.06 0 0 1-19.04 11.35 131.53 131.53 0 0 1-20.68 7.99c-7.1 2.07-14.37 3.54-21.72 4.39-7.36.85-14.77 1.07-22.16.67-7.38.33-14.78.03-22.11-.89a129.01 129.01 0 0 1-21.64-4.6c-7.08-2.14-13.95-4.88-20.56-8.18s-12.93-7.16-18.89-11.53c-2.07-1.7-4.7-2.57-7.38-2.44s-5.21 1.26-7.11 3.15c-1.89 1.9-3.02 4.43-3.15 7.11s.74 5.31 2.44 7.38c7.03 5.3 14.5 9.98 22.33 14s16 7.35 24.4 9.97 17.01 4.51 25.74 5.66c8.73 1.14 17.54 1.53 26.33 1.17 8.79.36 17.6-.03 26.33-1.17A153.961 153.961 0 0 0 476.87 564c7.83-4.02 15.3-8.7 22.33-14zm-7.34-68.13c5.42.06 10.8-.99 15.81-3.07 5.01-2.09 9.54-5.17 13.32-9.06s6.72-8.51 8.66-13.58A39.882 39.882 0 0 0 532 441.6c0-16.18-9.75-30.76-24.69-36.96-14.95-6.19-32.15-2.76-43.59 8.68s-14.87 28.64-8.68 43.59c6.2 14.94 20.78 24.69 36.96 24.69z"/>
           </svg>
         </a>
-        <a href="javascript:void(0)" class="action-button" aria-label="Email" onclick="copyEmail()">
-          <svg class="action-button-icon" viewBox="7.086 7.087 1277.15 924.008">
+        <a href="javascript:void(0)" class="owner-action owner-action--mail" aria-label="Copy email" title="Copy email" onclick="copyEmail()">
+          <svg class="owner-action__icon" viewBox="7.086 7.087 1277.15 924.008" aria-hidden="true">
             <path fill="#e75a4d" d="M1179.439 7.087c57.543 0 104.627 47.083 104.627 104.626v30.331l-145.36 103.833-494.873 340.894L148.96 242.419v688.676h-37.247c-57.543 0-104.627-47.082-104.627-104.625V111.742C7.086 54.198 54.17 7.115 111.713 7.115l532.12 394.525L1179.41 7.115z"/>
             <path fill="#f8f6ef" d="M111.713 7.087l532.12 394.525L1179.439 7.087z" opacity=".8"/>
             <path fill="#e7e4d7" d="M148.96 242.419v688.676h989.774V245.877L643.833 586.771z"/>
@@ -1736,6 +1748,7 @@
           </svg>
         </a>
       </div>
+      <p class="owner-footer">Made with <span aria-hidden="true">♥</span> by Fardin · Tap an icon to connect</p>
     </div>
   </div>
 
@@ -1905,7 +1918,7 @@
 <script src="JS/site-knowledge.js?v=202612150009"></script>
 <script src="JS/anime-data.js?v=202612150009"></script>
 <script src="JS/watch-links.js?v=202612150009"></script>
-<script src="JS/script.js?v=202612150009"></script>
+<script src="JS/script.js?v=202612220006"></script>
 <script src="JS/login-otp.js?v=202612150009"></script>
 <script src="JS/wishlist.js?v=202612150009"></script>
 <script src="JS/chat-cloud.js?v=202612150009"></script>
