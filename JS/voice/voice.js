@@ -9,7 +9,10 @@
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var supported = !!SR;
-  var lang = localStorage.getItem('voiceLang') || 'bn-BD'; /* Default to bn-BD for multilingual support */
+  var savedVoiceLang = '';
+  try { savedVoiceLang = localStorage.getItem('voiceLang') || ''; } catch (eLang) {}
+  /* English is the primary default; Bangla remains a one-tap secondary option. */
+  var lang = savedVoiceLang === 'bn-BD' ? 'bn-BD' : 'en-US';
 
   var rec = null;
   var listening = false;
@@ -34,9 +37,9 @@
   var pendingSpeechInterim = '';
   var pendingSpeechTimer = null;
   var pendingSpeechUpdatedAt = 0;
-  var SPEECH_SETTLE_MS = 190;
-  var SPEECH_TAIL_SETTLE_MS = 320;
-  var SPEECH_MAX_SETTLE_MS = 950;
+  var SPEECH_SETTLE_MS = 240;
+  var SPEECH_TAIL_SETTLE_MS = 380;
+  var SPEECH_MAX_SETTLE_MS = 1100;
 
   /* Optional audio-stream constraint probe (never blocks the Web Speech API). */
   var audioConstraintCheckedThisSession = false;
@@ -63,10 +66,10 @@
   /* ── Phonetic / Fuzzy Matcher & Constraints (Injected) ── */
   (function() {
     var s1 = document.createElement('script');
-    s1.src = 'JS/voice/voice-fuzzy.js?v=202612190012';
+    s1.src = 'JS/voice/voice-fuzzy.js?v=202612220002';
     document.head.appendChild(s1);
     var s2 = document.createElement('script');
-    s2.src = 'JS/voice/voice-constraints.js?v=202612190012';
+    s2.src = 'JS/voice/voice-constraints.js?v=202612220002';
     document.head.appendChild(s2);
   })();
 
@@ -148,6 +151,7 @@
       '</div>' +
     '</div>' +
     '<div class="vc-heard" id="vcHeard"></div>' +
+    '<div class="vc-suggest" id="vcSuggestion" role="region" aria-live="assertive" hidden></div>' +
     '<div class="vc-actions">' +
       '<button type="button" class="vc-mic-btn" id="vcMicBtn">▶ Start</button>' +
       '<button type="button" class="vc-off-btn" id="vcOffBtn" aria-pressed="false">OFF</button>' +
@@ -165,10 +169,10 @@
       '<button type="button" class="vc-quick-btn" data-cmd="voice off">Voice Off</button>' +
     '</div>' +
     '<div class="vc-lang-row">' +
-      '<span class="vc-lang-label">Command in Bangla / English:</span>' +
+      '<span class="vc-lang-label">Command language:</span>' +
       '<div class="vc-lang-btns">' +
-        '<button type="button" class="vc-lang-btn' + (lang === 'bn-BD' ? ' is-active' : '') + '" data-lang="bn-BD">বাংলা / English</button>' +
         '<button type="button" class="vc-lang-btn' + (lang === 'en-US' ? ' is-active' : '') + '" data-lang="en-US">English</button>' +
+        '<button type="button" class="vc-lang-btn' + (lang === 'bn-BD' ? ' is-active' : '') + '" data-lang="bn-BD">বাংলা / Bangla</button>' +
       '</div>' +
     '</div>' +
     '<div class="vc-hints"><b>Try:</b> “Open Wish List” · “Go Home” · “Go to card 177” · “Open Sudoku” · “Light theme” · “Voice off”</div>';
@@ -218,19 +222,19 @@
 
       <div class="vc-section" id="vcSecVoice">
         <div class="vc-section-title">02 · Voice Selection</div>
-        <div class="vc-section-note">Each voice speaks “This is my voice! Nice to meet you.” Anime-character-mapped — male voices to male characters, female voices to female characters. Test all plays them one by one.</div>
+        <div class="vc-section-note">Each voice speaks “This is my voice! Nice to meet you.” 12 local character voice clips are included in <code>Assets/Voice/</code> — male characters use male voices, female characters use female voices, and Test all plays them one by one.</div>
         <div class="vc-voices" id="vcVoices"></div>
         <button type="button" class="vc-test-all" id="vcTestAll">▶ Test all voices</button>
         <details class="vc-voice-setup">
-          <summary>🎧 Use real anime character voices (optional setup)</summary>
+          <summary>🎧 Character voice pack — included clips &amp; custom packs</summary>
           <div class="vc-voice-setup-body">
-            <p>Every voice falls back to the browser’s built-in Speech Synthesis. To play real character clips (Gojo, Madara, Naruto, Hinata, Alya, Luffy…) instead:</p>
+            <p>Real playable clips for Gojo, Madara, Naruto, Hinata, Alya, Luffy, Sakura, Sasuke, Nami, Itachi, Mikasa and Levi are bundled in <code>Assets/Voice/</code> as <code>gojo.mp3</code>, <code>madara.mp3</code>, <code>naruto.mp3</code> … and play automatically in <b>Test</b> / <b>Test all</b>.</p>
             <ol>
-              <li>Save short clips named <code>gojo.mp3</code>, <code>madara.mp3</code>, <code>naruto.mp3</code>, <code>hinata.mp3</code>, <code>alya.mp3</code>, <code>luffy.mp3</code> … inside <code>Assets/Voice/</code>.</li>
-              <li>Optional: map custom paths with <code>window.VOICE_CLIPS = { gojo: "Assets/Voice/gojo.mp3", … }</code> before the voice script loads, or set the <code>clip</code> field on an entry in <code>voiceList</code> inside <code>JS/voice/voice.js</code>.</li>
-              <li>Press <b>Test</b> — the clip plays first; if it is missing or blocked, the voice automatically falls back to synthesized speech.</li>
+              <li>Each character clip starts first; if a clip is missing, blocked or fails to load, that character safely falls back to the mapped browser voice speaking the same line.</li>
+              <li>To replace a clip with your own voice pack, overwrite <code>Assets/Voice/&lt;key&gt;.mp3</code> or map custom paths with <code>window.VOICE_CLIPS = { gojo: "Assets/Voice/gojo.mp3", … }</code>.</li>
+              <li>For replies, the selected character’s male/female browser voice mapping is used with a safe fallback when a system voice is unavailable.</li>
             </ol>
-            <p class="vc-voice-setup-note">Tip: any TTS-generated character lines you have rights to (for example exported from your own voice tool) work the same way — just point <code>VOICE_CLIPS</code> or <code>clip</code> at the files.</p>
+            <p class="vc-voice-setup-note">Included clips are local voice-pack assets so playback works offline and without API keys.</p>
           </div>
         </details>
       </div>
@@ -445,7 +449,14 @@
     }
   }
 
-  function pauseVoice(silent) {
+  function muteAllVoiceAudio() {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    try { if (typeof stopTestAll === 'function') stopTestAll(); } catch (e2) {}
+    try { if (typeof stopTestAudio === 'function') stopTestAudio(); } catch (e3) {}
+    synthUtter = null;
+  }
+
+  function pauseVoice() {
     if (window.VoiceConstraints && window.VoiceConstraints.isActive && window.VoiceConstraints.isActive()) {
       window.VoiceConstraints.cancel();
     }
@@ -459,8 +470,9 @@
     if (rec && running) { try { rec.abort ? rec.abort() : rec.stop(); } catch (e) {} }
     running = false;
     clearSilenceTimer();
+    /* Pause must be completely silent: no pause/off sound and no carried-over TTS or clip. */
+    muteAllVoiceAudio();
     setIsland('paused', 'Paused — tap island to resume');
-    if (!silent) say('Voice control paused.');
   }
 
   function resumeVoice() {
@@ -577,7 +589,10 @@
 
   function say(txt) {
     try {
+      if (isPaused) return;
       if (settingsState.replyVoice === false) return;
+      txt = String(txt == null ? '' : txt).trim();
+      if (!txt) return;
       if (!('speechSynthesis' in window)) return;
       loadVoices();
       var u = new SpeechSynthesisUtterance(txt);
@@ -682,6 +697,12 @@
         },
         video: false
       });
+      if (request && typeof request.catch === 'function') {
+        /* Fallback for browsers/devices that reject strict audio constraints. */
+        request = request.catch(function () {
+          return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        });
+      }
     } catch (e) {
       finish();
       return;
@@ -713,23 +734,35 @@
         hints.push(t);
       }
       // Command phrases + page/sidebar labels + well-known routes.
-      (typeof commandVocabulary !== 'undefined' ? commandVocabulary : []).slice(0, 80).forEach(addHint);
-      ['go home', 'open wish list', 'open tier list', 'open hot takes', 'open sudoku', 'open games hub',
-       'add naruto on tier s', 'download the tier list', 'hide stickman', 'show stickman', 'voice off',
-       'voice on', 'light theme', 'dark theme', 'scroll down', 'close it', 'anime duel'].forEach(addHint);
+      (typeof commandVocabulary !== 'undefined' ? commandVocabulary : []).slice(0, 160).forEach(addHint);
+      ['go home', 'open home', 'open wish list', 'open tier list', 'open hot takes', 'open sudoku',
+       'open games hub', 'open anime duel', 'open analysis', 'open top five picks', 'open top secrets',
+       'open waifu gallery', 'open ai chat', 'open anime quest', 'open tournament', 'add naruto on tier s',
+       'download the tier list', 'hide stickman', 'show stickman', 'voice off', 'voice on', 'light theme',
+       'dark theme', 'scroll down', 'close it', 'anime duel', 'start anime duel', 'random pick'].forEach(addHint);
+      /* Domain grammar boost: include real alias forms for site terms. */
+      try {
+        if (typeof STATIC_ALIAS_GROUPS !== 'undefined' && Array.isArray(STATIC_ALIAS_GROUPS)) {
+          STATIC_ALIAS_GROUPS.forEach(function (g) {
+            addHint(g.command || '');
+            addHint(g.label || '');
+            (g.aliases || []).forEach(function (a) { if (hints.length < 150) addHint(a); });
+          });
+        }
+      } catch (eAlias) {}
       var side = document.querySelectorAll('#sideMenu a, #sideMenu button');
       for (var i = 0; i < side.length && i < 30; i++) addHint(side[i].textContent || side[i].getAttribute('aria-label') || '');
       var live = document.querySelectorAll('button, a, summary');
-      for (var j = 0; j < live.length && hints.length < 110; j++) {
+      for (var j = 0; j < live.length && hints.length < 180; j++) {
         var el = live[j];
         if (el.closest && el.closest('#voiceAvatarPanel, #voiceIsland, .vc-settings-overlay')) continue;
         var txt = (el.textContent || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
         if (txt && txt.length <= 36) addHint(txt);
       }
       if (!hints.length) return null;
-      var grammar = '#JSGF V1.0; grammar animehub; public <command> = ' + hints.slice(0, 100).join(' | ') + ' ;';
+      var grammar = '#JSGF V1.0; grammar animehub; public <command> = ' + hints.slice(0, 180).join(' | ') + ' ;';
       var list = new GrammarList();
-      list.addFromString(grammar, 0.7);
+      list.addFromString(grammar, lang === 'bn-BD' ? 0.5 : 0.92);
       return list;
     } catch (e) { return null; }
   }
@@ -794,9 +827,9 @@
     for (var i = 0; i < list.length; i++) {
       if (list[i] && typeof list[i].confidence === 'number' && list[i].confidence > maxConf) maxConf = list[i].confidence;
     }
-    if (maxConf > 0 && maxConf < 0.24 && n.split(' ').length <= 2) {
+    if (maxConf > 0 && maxConf < 0.35 && n.split(' ').length <= 3) {
       var commandScore = commandScoreForTranscript(t);
-      if (commandScore < 65) return true;
+      if (commandScore < 75) return true;
     }
     return false;
   }
@@ -822,8 +855,21 @@
     pendingSpeechUpdatedAt = 0;
     if (!candidates.length) return false;
     if (tail) {
-      candidates = candidates.map(function (c) {
-        return { text: mergeSpeechText(c.text, tail), confidence: c.confidence || 0 };
+      /* Keep both the raw final hypotheses and the final+tail hypotheses.
+         pickBestCommandText chooses the semantically strongest transcript, so a
+         noisy trailing partial cannot overwrite a clean final command. */
+      var baseCandidates = candidates;
+      var seenHyp = {};
+      candidates = [];
+      baseCandidates.forEach(function (c) {
+        var k1 = norm(c.text);
+        if (k1 && !seenHyp[k1]) { seenHyp[k1] = true; candidates.push(c); }
+        var mergedText = mergeSpeechText(c.text, tail);
+        var k2 = norm(mergedText);
+        if (k2 && !seenHyp[k2]) {
+          seenHyp[k2] = true;
+          candidates.push({ text: mergedText, confidence: c.confidence || 0 });
+        }
       });
     }
     var finalText = pickBestCommandText(candidates);
@@ -1030,7 +1076,6 @@
     setIsland('listening', 'Listening… speak now');
     resetSilenceTimer(); /* one full idle window from the moment mic starts */
     startCapture();
-    if (fromSidebar) say('Voice control active. Listening.');
   }
 
   function stopVoice(announce) {
@@ -1047,6 +1092,7 @@
     clearSilenceTimer();
     if (rec && running) { try { rec.abort ? rec.abort() : rec.stop(); } catch (e) {} }
     running = false;
+    muteAllVoiceAudio();
     micBtn.classList.remove('is-live');
     micBtn.textContent = '▶ Start';
     panel.classList.remove('is-listening');
@@ -1057,7 +1103,6 @@
     }
     if (announce) {
       setIsland('off', 'Voice off');
-      say('Voice control stopped.');
     }
   }
 
@@ -1140,18 +1185,37 @@
       .replace(/ভয়েস\s*কন্ট্রোল|ভয়েস/g, ' voice ')
       .replace(/\bঅফ\b/g, ' off ');
   }
+  function applyDomainSpeechCorrections(s) {
+    return String(s || '')
+      /* Site-specific ASR confusions (e.g. "Hot Picks" → "Hot Takes"). */
+      .replace(/\bhot\s*(?:picks?|pix|kicks?|kakes?|cakes?|techs?|texts?|tacks?|tax|tags?|teks?|tex|tak(?:es?)?|takes?|take|teck)\b/g, 'hot takes')
+      .replace(/\bhomepage\b/g, 'home page')
+      .replace(/\bhome\s*(?:pact|pacte|peg|pej|pag|patch|pge|paje|paaj|paid|pale|paste|pace|base|pays|page)\b/g, 'home page')
+      .replace(/\b(?:wish|wesh|whish|wis)\s*(?:list|lest|least|lisp|lits)\b/g, 'wish list')
+      .replace(/\bwishlist\b|\bwhishlist\b|\bwishless\b/g, 'wish list')
+      .replace(/\b(?:tear|tire|teer|tier|teir)\s*(?:list|lest|least)\b/g, 'tier list')
+      .replace(/\btierlist\b|\btearlist\b/g, 'tier list')
+      .replace(/\b(?:anime|enemy|any\s*may|anim)\s*(?:jewel|jwell|duol|dual|deul|dool|dull)\b/g, 'anime duel')
+      .replace(/\b(?:suduko|sodoku|sudoko|sudokhu|suduku|sue\s*dough\s*coo|so\s*do\s*ku)\b/g, 'sudoku')
+      .replace(/\bstick\s*(?:man|men|band|maan)\b|\bstickmen\b/g, 'stickman')
+      .replace(/\b(?:game|games)\s*hub\b/g, 'games hub')
+      .replace(/\btop\s*(?:five|5)\s*(?:picks?|pix|pixs|pick)\b/g, 'top five picks')
+      .replace(/\btop\s*(?:secret|secrets|secrects?)\b/g, 'top secrets')
+      .replace(/\b(?:why|wai|wife)\s*(?:foo|fu|food)\b/g, 'waifu')
+      .replace(/\bai\s*chat\b|\ba\s*i\s*chat\b/g, 'ai chat');
+  }
   function applySpeechCorrections(s) {
     return String(s || '')
       .replace(/\bhomepage\b/g, 'home page')
-      .replace(/\bhome\s*(?:pact|pacte|peg|pej|pag|patch|pge|paje|paaj)\b/g, 'home page')
+      .replace(/\bhome\s*(?:pact|pacte|peg|pej|pag|patch|pge|paje|paaj|paid|pale|paste|pace|base)\b/g, 'home page')
       .replace(/\b(?:go|take|back|open|show)\s+(?:to\s+)?home\s+page\b/g, 'go home')
       .replace(/\b(?:go|take|back|open|show)\s+homepage\b/g, 'go home')
-      .replace(/\bhot\s*(?:takes?|teks?|tex|taks?|tech|teck|tak)\b/g, 'hot takes')
-      .replace(/\b(?:tear|tire|teer|tier)\s*(?:list|lest|least)\b/g, 'tier list')
+      .replace(/\bhot\s*(?:takes?|picks?|pix|kicks?|cakes?|techs?|texts?|tacks?|tax|tags?|teks?|tex|tak|teck)\b/g, 'hot takes')
+      .replace(/\b(?:tear|tire|teer|tier|teir)\s*(?:list|lest|least)\b/g, 'tier list')
       .replace(/\btierlist\b/g, 'tier list')
-      .replace(/\b(?:wish|wesh)\s*(?:list|lest|least)\b/g, 'wish list')
-      .replace(/\bwishlist\b/g, 'wish list')
-      .replace(/\banime\s+(?:jewel|jwell|duol|dual|deul)\b/g, 'anime duel')
+      .replace(/\b(?:wish|wesh|whish)\s*(?:list|lest|least|lisp)\b/g, 'wish list')
+      .replace(/\bwishlist\b|\bwhishlist\b/g, 'wish list')
+      .replace(/\b(?:anime|enemy)\s*(?:jewel|jwell|duol|dual|deul|dull)\b/g, 'anime duel')
       .replace(/\b(?:suduko|sodoku|sudoko|sudokhu|suduku)\b/g, 'sudoku')
       .replace(/\bstick\s*men\b|\bstick\s*man\b|\bstickmen\b/g, 'stickman')
       .replace(/\b(?:downlod|downlaod|downlode|downlaud)\b/g, 'download')
@@ -1175,6 +1239,7 @@
     var s = norm(raw);
     s = englishDigits(s);
     s = applyBanglaCommandMap(s);
+    s = applyDomainSpeechCorrections(s);
     s = numberWordsToDigits(s);
     s = applySpeechCorrections(s);
     s = englishDigits(s)
@@ -1369,6 +1434,7 @@
     'barrier clash': 'barrierclash', 'brick blast': 'barrierclash', 'barrierclash': 'barrierclash',
     'quad seal': 'quadseal', 'connect four': 'quadseal', 'quadseal': 'quadseal', '4 in a row': 'quadseal',
     'sudoku': 'ciphergrid', 'anime sudoku': 'ciphergrid', 'sudoku game': 'ciphergrid',
+    'so do ku': 'ciphergrid', 'sue dough coo': 'ciphergrid', 'sodoku': 'ciphergrid',
     'cipher grid': 'ciphergrid', 'ciphergrid': 'ciphergrid', 'cipher grid anime sudoku': 'ciphergrid'
   };
   function gameKeyFromText(t) {
@@ -2573,9 +2639,9 @@
 
     if (bangla) {
       switch (kind) {
-        case 'help': return 'আমি ফারদিনের Anime Hub-এর ভয়েস অ্যাসিস্ট্যান্ট। বলতে পারেন: “Open Hot Takes”, “Open Tier List”, “Add Naruto on tier S”, “Download the tier list”, “Open Sudoku”, “Blue Lock বনাম MF Ghost duel”, “Hide Stickman”, “Name Fardin Ahmed”, অথবা “Close it”।';
+        case 'help': return 'আপনি বলতে পারেন: “Open Hot Takes”, “Open Tier List”, “Add Naruto on tier S”, “Download the tier list”, “Open Sudoku”, “Blue Lock বনাম MF Ghost duel”, “Hide Stickman”, “Name Fardin Ahmed”, অথবা “Close it”।';
         case 'how': return 'আমি একদম ভালো আছি, ধন্যবাদ! আপনি কেমন আছেন? আজ কী করতে সাহায্য করব?';
-        case 'who': return 'আমি ফারদিনের Anime Hub-এর ভয়েস অ্যাসিস্ট্যান্ট — পেজ খোলা, বাটন ক্লিক, ফর্ম পূরণ, Tier List, গেম আর Anime Duel সবই করতে পারি।';
+        case 'who': return 'আমি আপনার ভয়েস অ্যাসিস্ট্যান্ট — পেজ খোলা, বাটন ক্লিক, ফর্ম পূরণ, Tier List, গেম আর Anime Duel সবই করতে পারি।';
         case 'thanks': return 'আপনাকে স্বাগতম! আরও কিছু লাগলে বলুন।';
         case 'bye': return 'বিদায়! আবার ডাকলেই আমি আছি।';
         case 'greet': return 'হ্যালো! কেমন আছেন? আজ কী করতে সাহায্য করব?';
@@ -2586,7 +2652,7 @@
     switch (kind) {
       case 'help': return 'I can open pages, click visible buttons, fill fields, run the Tier List, start games and Anime Duels. Try “Open Hot Takes”, “Add Naruto on tier S”, “Download the tier list”, “Open Sudoku”, “Name Fardin Ahmed”, or “Close it”.';
       case 'how': return 'I am doing great, thanks! How are you today?';
-      case 'who': return 'I am Fardin\'s Anime Hub voice assistant — I can navigate pages, click buttons, fill fields, manage the Tier List, start games, and run Anime Duels.';
+      case 'who': return 'I am your voice assistant — I can navigate pages, click buttons, fill fields, manage the Tier List, start games, and run Anime Duels.';
       case 'thanks': return 'You are welcome! Let me know if you need anything else.';
       case 'bye': return 'Goodbye! I will be right here when you need me.';
       case 'greet': return 'Hello! How can I help you today?';
@@ -2597,10 +2663,11 @@
   async function standbyChatReply(raw, s, seq) {
     var keys = getStandbyKeys();
     if (!keys.length) return null;
-    var sys = 'You are the friendly voice assistant for "Fardin\'s Anime Hub". ' +
+    var sys = 'You are the friendly voice assistant for an anime hub website. ' +
       'Reply in the SAME language as the user (Bangla, Banglish, or English). ' +
       'Keep light conversation replies to 1–2 short conversational sentences. ' +
       'No markdown, no bullet points, no emojis at the start. ' +
+      'Never mention the site owner, Fardin, or describe the website unless the user explicitly asks about the owner or the site. ' +
       'You can briefly mention useful site commands if asked what you can do: open Hot Takes, open Tier List, add Naruto on tier S, download the tier list, open Sudoku, start an Anime Duel, hide Stickman, open Wish List, close it.';
     var msgs = [{ role: 'system', content: sys }];
     context.chatHistory.slice(-8).forEach(function (m) {
@@ -3146,6 +3213,7 @@
         '- For compound/sequential commands (then, and, after that, Bangla তারপর/এবং), use sequence with ordered steps; EVERY step must be individually valid. Max 4 steps.',
         '- Users may speak English, Bangla or Banglish. For chat, reply in the same language. For commands, use the exact site labels/routes from the page context.',
         '- Greetings, thanks, how-are-you, who-are-you, what-can-you-do or casual conversation => chat. Never use chat for an executable command.',
+        '- Never mention the website owner or describe the website unless the user explicitly asks about the owner or site.',
         '- Adding/placing an anime in a tier => tier_add. Removing from a tier => tier_remove. Downloading/exporting the tier list => tier_export.',
         '- A duel between two clear anime titles => duel. Only opening the duel page/leaderboard => navigate.',
         '- "Close it" / "dismiss" / "go back" => close only when an overlay, modal, menu, section or panel is currently open; otherwise unknown.',
@@ -3305,17 +3373,17 @@
      combines fuzzy/phonetic similarity with the current page/modal context. */
   var STATIC_ALIAS_GROUPS = [
     { key: 'route:home', kind: 'route', label: 'Home', command: 'go home',
-      aliases: ['home', 'home page', 'go home', 'go to home', 'go home page', 'homepage', 'back home', 'main page', 'take me home', 'open home', 'হোম', 'হোম পেজ', 'বাড়ি', 'বাড়ি', 'home pej', 'home page e jao', 'bari jao'] },
+      aliases: ['home', 'home page', 'go home', 'go to home', 'go home page', 'homepage', 'back home', 'main page', 'take me home', 'open home', 'হোম', 'হোম পেজ', 'বাড়ি', 'বাড়ি', 'home pej', 'home page e jao', 'bari jao', 'home paid', 'home pact', 'home base', 'home paste', 'home pace'] },
     { key: 'route:wishlist', kind: 'route', label: 'Wish List', command: 'open wish list',
-      aliases: ['wish list', 'wishlist', 'open wish list', 'show wish list', 'wish list open', 'wish list kholo', 'wishlist kholo', 'wish list dekhao', 'উইশ লিস্ট', 'উইশলিস্ট', 'wish list page'] },
+      aliases: ['wish list', 'wishlist', 'open wish list', 'show wish list', 'wish list open', 'wish list kholo', 'wishlist kholo', 'wish list dekhao', 'উইশ লিস্ট', 'উইশলিস্ট', 'wish list page', 'which list', 'wish lisp', 'wishless', 'whishlist', 'wish lost'] },
     { key: 'route:tierlist', kind: 'route', label: 'Tier List', command: 'open tier list',
-      aliases: ['tier list', 'open tier list', 'tier maker', 'tierlist', 'tier list maker', 'tier list kholo', 'tierlist kholo', 'টিয়ার লিস্ট', 'টায়ার লিস্ট', 'টিয়ারলিস্ট', 'tear list', 'tire list'] },
+      aliases: ['tier list', 'open tier list', 'tier maker', 'tierlist', 'tier list maker', 'tier list kholo', 'tierlist kholo', 'টিয়ার লিস্ট', 'টায়ার লিস্ট', 'টিয়ারলিস্ট', 'tear list', 'tire list', 'teer list', 'teir list', 'tearlist'] },
     { key: 'route:hottakes', kind: 'route', label: 'Hot Takes', command: 'open hot takes',
-      aliases: ['hot takes', 'open hot takes', 'hot take', 'hot takes open', 'hot takes kholo', 'hot takes dekhao', 'হট টেকস', 'হট টেক', 'hot teks', 'hot taks', 'hot takes page'] },
+      aliases: ['hot takes', 'open hot takes', 'hot take', 'hot takes open', 'hot takes kholo', 'hot takes dekhao', 'হট টেকস', 'হট টেক', 'hot teks', 'hot taks', 'hot takes page', 'hot picks', 'hot pick', 'hot kicks', 'hot kick', 'hot cakes', 'hot cake', 'hot tech', 'hot techs', 'hot texts', 'hot tags', 'hot tax', 'hot tacks'] },
     { key: 'route:analysis', kind: 'route', label: 'Analysis', command: 'open analysis',
       aliases: ['analysis', 'open analysis', 'analytics', 'charts', 'stats', 'analysis kholo', 'অ্যানালাইসিস', 'এনালাইসিস', 'analisis', 'analytics page'] },
     { key: 'route:top5', kind: 'route', label: 'Top 5 Picks', command: 'open top five picks',
-      aliases: ['top five picks', 'top 5 picks', 'top five', 'top 5', 'open top five picks', 'open top 5', 'top five side', 'top picks', 'top 5 picks by genre', 'top 5 picks kholo', 'টপ ফাইভ', 'টপ ৫'] },
+      aliases: ['top five picks', 'top 5 picks', 'top five', 'top 5', 'open top five picks', 'open top 5', 'top five side', 'top picks', 'top 5 picks by genre', 'top 5 picks kholo', 'টপ ফাইভ', 'টপ ৫', 'top five pix', 'top 5 pix', 'top 5 pick'] },
     { key: 'route:topsecrets', kind: 'route', label: 'Top Secrets', command: 'open top secrets',
       aliases: ['top secrets', 'open top secrets', 'secrets', 'top secret', 'top secrets kholo', 'টপ সিক্রেটস', 'top secrects'] },
     { key: 'route:aoy', kind: 'route', label: 'Anime of the Year', command: 'anime of the year',
@@ -3325,7 +3393,7 @@
     { key: 'route:duel-lb', kind: 'route', label: 'Duel Leaderboard', command: 'open duel leaderboard',
       aliases: ['duel leaderboard', 'leaderboard', 'open duel leaderboard', 'duel ranking', 'duel leaderboard kholo', 'ডুয়েল লিডারবোর্ড', 'লিডারবোর্ড'] },
     { key: 'route:duel', kind: 'route', label: 'Anime Duel', command: 'start anime duel',
-      aliases: ['anime duel', 'start anime duel', 'duel mode', 'open anime duel', 'battle', 'anime battle', 'অ্যানিমে ডুয়েল', 'ডুয়েল মোড'] },
+      aliases: ['anime duel', 'start anime duel', 'duel mode', 'open anime duel', 'battle', 'anime battle', 'অ্যানিমে ডুয়েল', 'ডুয়েল মোড', 'anime jewel', 'anime dual', 'anime deul', 'any mail duel'] },
     { key: 'route:tournament', kind: 'route', label: 'Tournament', command: 'open tournament',
       aliases: ['tournament', 'open tournament', 'bracket', 'anime tournament', 'টুর্নামেন্ট', 'tournament kholo'] },
     { key: 'route:quest', kind: 'route', label: 'Anime Quest', command: 'open anime quest',
@@ -3730,10 +3798,72 @@
     }
     return best;
   }
+  var commandMatchPoolCache = null;
+  function getCommandMatchPool() {
+    if (commandMatchPoolCache) return commandMatchPoolCache;
+    var seen = {}, pool = [];
+    function add(p) {
+      var n = norm(p);
+      if (!n) return;
+      if (!seen[n]) { seen[n] = true; pool.push(n); }
+      var c = canonicalizeCommand(p);
+      if (c && !seen[c]) { seen[c] = true; pool.push(c); }
+    }
+    var i;
+    for (i = 0; i < commandVocabulary.length; i++) add(commandVocabulary[i]);
+    try {
+      if (typeof STATIC_ALIAS_GROUPS !== 'undefined' && Array.isArray(STATIC_ALIAS_GROUPS)) {
+        for (i = 0; i < STATIC_ALIAS_GROUPS.length; i++) {
+          var g = STATIC_ALIAS_GROUPS[i];
+          if (!g) continue;
+          add(g.command || '');
+          add(g.label || '');
+          var al = g.aliases || [];
+          for (var j = 0; j < al.length; j++) add(al[j]);
+        }
+      }
+    } catch (e) {}
+    try {
+      var names = Object.keys(gameAliases || {});
+      for (i = 0; i < names.length; i++) add(names[i]);
+    } catch (e2) {}
+    commandMatchPoolCache = pool;
+    return pool;
+  }
+  var DOMAIN_PHRASES = [
+    'hot takes', 'home page', 'go home', 'wish list', 'anime duel', 'tier list', 'sudoku',
+    'stickman', 'games hub', 'top five picks', 'top 5 picks', 'top secrets', 'waifu gallery',
+    'ai chat', 'analysis', 'tour guide', 'suggestion box', 'duel leaderboard', 'tournament',
+    'anime quest', 'random pick', 'voice settings', 'voice off', 'voice on', 'voice pause', 'voice resume'
+  ];
+  function domainPhraseBoost(canonText) {
+    var t = ' ' + norm(canonText) + ' ';
+    for (var i = 0; i < DOMAIN_PHRASES.length; i++) {
+      if (t.indexOf(' ' + DOMAIN_PHRASES[i] + ' ') !== -1) return 96;
+    }
+    return 0;
+  }
   function commandScoreForTranscript(text) {
     var canon = canonicalizeCommand(text);
     var rawN = norm(text);
     var score = Math.max(topPhraseScore(canon), topPhraseScore(rawN));
+    try {
+      if (window.FuzzyMatcher && typeof window.FuzzyMatcher.phraseScore === 'function') {
+        var pool = getCommandMatchPool();
+        var bestF = 0;
+        for (var i = 0; i < pool.length; i++) {
+          var sc = window.FuzzyMatcher.phraseScore(canon, pool[i]);
+          if (sc > bestF) bestF = sc;
+          if (rawN !== canon) {
+            var scRaw = window.FuzzyMatcher.phraseScore(rawN, pool[i]);
+            if (scRaw > bestF) bestF = scRaw;
+          }
+        }
+        if (bestF * 100 > score) score = bestF * 100;
+      }
+    } catch (e) {}
+    var db = domainPhraseBoost(canon);
+    if (db > score) score = db;
     return score;
   }
   function pickBestCommandText(candidates) {
@@ -3743,8 +3873,8 @@
       var c = candidates[i];
       if (!c || !c.text) continue;
       var ph = commandScoreForTranscript(c.text);
-      var sc = ph + (c.confidence || 0) * 18 + (i === 0 ? 3 : 0);
-      if (ph >= 80) sc += 12;
+      var sc = ph + (c.confidence || 0) * 22 + (i === 0 ? 2 : 0);
+      if (ph >= 95) sc += 10;
       if (sc > bestScore) { bestScore = sc; best = c; }
     }
     return (best && best.text) || '';
@@ -4386,14 +4516,21 @@
   /* Language buttons */
   panel.querySelectorAll('.vc-lang-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var l = btn.getAttribute('data-lang');
-      if (!l) return;
+      var l = btn.getAttribute('data-lang') === 'bn-BD' ? 'bn-BD' : 'en-US';
+      if (lang === l) return;
       lang = l;
       try { localStorage.setItem('voiceLang', l); } catch (e) {}
       panel.querySelectorAll('.vc-lang-btn').forEach(function (b) {
         b.classList.toggle('is-active', b.getAttribute('data-lang') === l);
       });
-      say(l === 'bn-BD' ? 'ভাষা বদল করা হয়েছে,বাংলা/ইংলিশ।' : 'Language switched to English.');
+      /* Apply the new recognition language to the live engine immediately. */
+      if (listening && !isPaused) {
+        clearPendingSpeech();
+        if (rec && running) { try { rec.abort ? rec.abort() : rec.stop(); } catch (e2) {} }
+        running = false;
+        scheduleRestart(240);
+      }
+      say(l === 'bn-BD' ? 'ভাষা বদল করা হয়েছে: বাংলা।' : 'Language switched to English.');
     });
   });
 
@@ -4416,6 +4553,8 @@
     pause: pauseVoice,
     resume: resumeVoice,
     togglePanel: togglePanel,
+    openPanel: openPanel,
+    closePanel: closePanel,
     execute: executeCommand,
     isSupported: supported,
     isListening: function () { return listening; },
@@ -4603,19 +4742,20 @@
   }
 
   /* ── voices (10-12 anime-character-mapped) ── */
+  var VOICE_PACK_VERSION = '202612220001';
   var voiceList = [
-    { key: 'naruto',  name: 'Naruto — Male',   char: 'Naruto Uzumaki',  voice: 'Google US English Male',   lang: 'en-US', pitch: 0.92, rate: 1.02, clip: '' },
-    { key: 'hinata',  name: 'Hinata — Female', char: 'Hinata Hyuga',    voice: 'Google US English Female', lang: 'en-US', pitch: 1.22, rate: 0.96, clip: '' },
-    { key: 'gojo',    name: 'Gojo — Male',     char: 'Satoru Gojo',     voice: 'Microsoft David',          lang: 'en-US', pitch: 0.86, rate: 0.98, clip: '' },
-    { key: 'alya',    name: 'Alya — Female',   char: 'Alya César',      voice: 'Google UK English Female', lang: 'en-GB', pitch: 1.18, rate: 1.0,  clip: '' },
-    { key: 'luffy',   name: 'Luffy — Male',    char: 'Monkey D. Luffy', voice: 'Google US English Male',   lang: 'en-US', pitch: 0.98, rate: 1.05, clip: '' },
-    { key: 'madara',  name: 'Madara — Male',   char: 'Madara Uchiha',   voice: 'Microsoft David',          lang: 'en-US', pitch: 0.78, rate: 0.94, clip: '' },
-    { key: 'sakura',  name: 'Sakura — Female', char: 'Sakura Haruno',   voice: 'Google US English Female', lang: 'en-US', pitch: 1.26, rate: 1.0,  clip: '' },
-    { key: 'sasuke',  name: 'Sasuke — Male',   char: 'Sasuke Uchiha',   voice: 'Microsoft Mark',           lang: 'en-US', pitch: 0.88, rate: 0.97, clip: '' },
-    { key: 'nami',    name: 'Nami — Female',   char: 'Nami',            voice: 'Google UK English Female', lang: 'en-GB', pitch: 1.16, rate: 1.03, clip: '' },
-    { key: 'itachi',  name: 'Itachi — Male',   char: 'Itachi Uchiha',   voice: 'Microsoft David',          lang: 'en-US', pitch: 0.84, rate: 0.93, clip: '' },
-    { key: 'mikasa',  name: 'Mikasa — Female', char: 'Mikasa Ackerman', voice: 'Google US English Female', lang: 'en-US', pitch: 1.13, rate: 0.98, clip: '' },
-    { key: 'levi',    name: 'Levi — Male',     char: 'Levi Ackerman',   voice: 'Microsoft Mark',           lang: 'en-US', pitch: 0.82, rate: 0.95, clip: '' }
+    { key: 'naruto',  name: 'Naruto — Male',   char: 'Naruto Uzumaki',  voice: 'Google US English Male',   lang: 'en-US', pitch: 0.92, rate: 1.02, clip: 'Assets/Voice/naruto.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'hinata',  name: 'Hinata — Female', char: 'Hinata Hyuga',    voice: 'Google US English Female', lang: 'en-US', pitch: 1.22, rate: 0.96, clip: 'Assets/Voice/hinata.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'gojo',    name: 'Gojo — Male',     char: 'Satoru Gojo',     voice: 'Microsoft David',          lang: 'en-US', pitch: 0.86, rate: 0.98, clip: 'Assets/Voice/gojo.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'alya',    name: 'Alya — Female',   char: 'Alya César',      voice: 'Google UK English Female', lang: 'en-GB', pitch: 1.18, rate: 1.0,  clip: 'Assets/Voice/alya.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'luffy',   name: 'Luffy — Male',    char: 'Monkey D. Luffy', voice: 'Google US English Male',   lang: 'en-US', pitch: 0.98, rate: 1.05, clip: 'Assets/Voice/luffy.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'madara',  name: 'Madara — Male',   char: 'Madara Uchiha',   voice: 'Microsoft David',          lang: 'en-US', pitch: 0.78, rate: 0.94, clip: 'Assets/Voice/madara.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'sakura',  name: 'Sakura — Female', char: 'Sakura Haruno',   voice: 'Google US English Female', lang: 'en-US', pitch: 1.26, rate: 1.0,  clip: 'Assets/Voice/sakura.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'sasuke',  name: 'Sasuke — Male',   char: 'Sasuke Uchiha',   voice: 'Microsoft Mark',           lang: 'en-US', pitch: 0.88, rate: 0.97, clip: 'Assets/Voice/sasuke.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'nami',    name: 'Nami — Female',   char: 'Nami',            voice: 'Google UK English Female', lang: 'en-GB', pitch: 1.16, rate: 1.03, clip: 'Assets/Voice/nami.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'itachi',  name: 'Itachi — Male',   char: 'Itachi Uchiha',   voice: 'Microsoft David',          lang: 'en-US', pitch: 0.84, rate: 0.93, clip: 'Assets/Voice/itachi.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'mikasa',  name: 'Mikasa — Female', char: 'Mikasa Ackerman', voice: 'Google US English Female', lang: 'en-US', pitch: 1.13, rate: 0.98, clip: 'Assets/Voice/mikasa.mp3?v=' + VOICE_PACK_VERSION },
+    { key: 'levi',    name: 'Levi — Male',     char: 'Levi Ackerman',   voice: 'Microsoft Mark',           lang: 'en-US', pitch: 0.82, rate: 0.95, clip: 'Assets/Voice/levi.mp3?v=' + VOICE_PACK_VERSION }
   ];
   var synthUtter = null;
   var testAudio = null;
