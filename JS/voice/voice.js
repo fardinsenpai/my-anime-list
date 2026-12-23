@@ -66,10 +66,10 @@
   /* ── Phonetic / Fuzzy Matcher & Constraints (Injected) ── */
   (function() {
     var s1 = document.createElement('script');
-    s1.src = 'JS/voice/voice-fuzzy.js?v=202612220005';
+    s1.src = 'JS/voice/voice-fuzzy.js?v=202612230001';
     document.head.appendChild(s1);
     var s2 = document.createElement('script');
-    s2.src = 'JS/voice/voice-constraints.js?v=202612220005';
+    s2.src = 'JS/voice/voice-constraints.js?v=202612230001';
     document.head.appendChild(s2);
   })();
 
@@ -104,6 +104,7 @@
     '<span class="voice-island-dot" aria-hidden="true"></span>' +
     '<span class="voice-island-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' +
     '<span id="voiceIslandText">Voice off</span>' +
+    '<span class="voice-island-status" id="voiceIslandStatus" role="status" aria-live="polite" hidden></span>' +
     '<span class="voice-island-avatar" id="voiceIslandAvatar" aria-hidden="true"></span>' +
     '<button type="button" class="voice-island-close" id="voiceIslandClose" aria-label="Close voice">&times;</button>';
   document.body.appendChild(island);
@@ -143,6 +144,10 @@
       '</div>' +
       '<div class="vc-head-meta">' +
         '<div class="vc-title"><span class="vc-title-main">Voice Control</span> <span class="vc-name-tag" id="vcNameTag">(Default)</span></div>' +
+        '<div class="vc-identity" id="vcIdentity">' +
+          '<span class="vc-identity-chip"><span class="vc-identity-label">Avatar</span> <b id="vcAvatarName">Default</b></span>' +
+          '<span class="vc-identity-chip"><span class="vc-identity-label">Voice</span> <b id="vcVoiceName">Naruto Uzumaki</b></span>' +
+        '</div>' +
         '<div class="vc-sub" id="vcSub">Ready · tap Start or type a command</div>' +
       '</div>' +
       '<div class="vc-head-controls">' +
@@ -204,9 +209,15 @@
         </div>
         <div class="vc-anilist-picker" id="vcAniListPicker" hidden>
           <div class="vc-picker-head">
-            <input type="text" class="vc-name-input" id="vcAniQuery" placeholder="Search AniList characters (Gojo, Naruto, Hinata…)" autocomplete="off">
-            <button type="button" class="vc-opt-btn is-accent" id="vcAniSearchBtn">Search</button>
+            <input type="text" class="vc-name-input" id="vcAniQuery" placeholder="Search characters (Gojo, Naruto, Hinata…)" autocomplete="off">
+            <button type="button" class="vc-opt-btn is-accent" id="vcAniSearchBtn">Search AniList</button>
             <button type="button" class="vc-opt-btn" id="vcAniCloseBtn">Close</button>
+          </div>
+          <div class="vc-src-row" role="group" aria-label="Avatar search sources">
+            <span class="vc-src-label">Search source:</span>
+            <button type="button" class="vc-src-btn is-active" id="vcSrcAniList">AniList</button>
+            <button type="button" class="vc-src-btn" id="vcSrcJikan">MyAnimeList · Jikan</button>
+            <button type="button" class="vc-src-btn" id="vcSrcKitsu">Kitsu</button>
           </div>
           <div class="vc-anilist-grid" id="vcAniGrid"></div>
           <div class="vc-picker-foot">
@@ -461,6 +472,7 @@
       window.VoiceConstraints.cancel();
     }
     clearPendingSpeech();
+    clearIslandStatus();
     isPaused = true;
     listening = false;
     engineIdle = false;
@@ -525,7 +537,44 @@
     islandText.style.maxWidth = 'min(calc(100vw - 178px), ' + maxW + 'px)';
     island.classList.toggle('is-long-text', len > 34);
   }
+  var islandStatusTimer = null;
+  var islandStatusDoneTimer = null;
+  function clearIslandStatus() {
+    if (islandStatusTimer) { clearTimeout(islandStatusTimer); islandStatusTimer = null; }
+    if (islandStatusDoneTimer) { clearTimeout(islandStatusDoneTimer); islandStatusDoneTimer = null; }
+    var el = document.getElementById('voiceIslandStatus');
+    if (el) { el.hidden = true; el.textContent = ''; el.classList.remove('is-live'); }
+  }
+  function startIslandCountdown(label, seconds) {
+    clearIslandStatus();
+    var el = document.getElementById('voiceIslandStatus');
+    if (!el) return;
+    var textLabel = String(label || 'Opening').replace(/(?:\.\.\.|…)$/g, '').trim() || 'Opening';
+    var left = Math.max(1, parseInt(seconds, 10) || 3);
+    function tick() {
+      if (!el.isConnected) return;
+      if (left > 0) {
+        el.hidden = false;
+        el.classList.add('is-live');
+        el.textContent = textLabel + ' in ' + left + 's';
+        left -= 1;
+        islandStatusTimer = setTimeout(tick, 1000);
+      } else {
+        el.hidden = false;
+        el.classList.add('is-live');
+        el.textContent = textLabel + ' now…';
+        islandStatusTimer = null;
+        islandStatusDoneTimer = setTimeout(function () {
+          islandStatusDoneTimer = null;
+          el.hidden = true;
+          el.classList.remove('is-live');
+        }, 1200);
+      }
+    }
+    tick();
+  }
   function setIsland(state, text) {
+    if (state === 'off' || state === 'error') clearIslandStatus();
     island.className = 'voice-island is-show' + (state ? ' is-' + state : '');
     if (text !== undefined) {
       islandText.textContent = text || '';
@@ -565,6 +614,7 @@
   }
   function hideIsland() {
     if (islandHideTimer) { clearTimeout(islandHideTimer); islandHideTimer = null; }
+    clearIslandStatus();
     island.classList.remove('is-show');
     island.className = 'voice-island';
   }
@@ -581,6 +631,7 @@
     var av = panel.querySelector('.vc-avatar');
     if (av) av.innerHTML = avatarInnerHtml();
     renderIslandAvatar();
+    if (typeof updateHeaderName === 'function') updateHeaderName();
   }
   function renderIslandAvatar() {
     if (!islandAvatarEl) return;
@@ -1068,6 +1119,7 @@
       return;
     }
     if (listening && running && !isPaused) return;
+    clearIslandStatus();
     listening = true;
     stopRequested = false;
     isPaused = false;
@@ -1095,6 +1147,7 @@
     stopRequested = true;
     engineIdle = false;
     clearPendingSpeech();
+    clearIslandStatus();
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     if (listenRestoreTimer) { clearTimeout(listenRestoreTimer); listenRestoreTimer = null; }
     clearSilenceTimer();
@@ -1152,6 +1205,7 @@
       .replace(/হোম\s*পেজ|হোমপেজ/g, ' home page ')
       .replace(/হোমে|হোম/g, ' home ')
       .replace(/হট\s*টেকস|হট\s*টেক্স|হট\s*টেক/g, ' hot takes ')
+      .replace(/হট/g, ' hot takes ')
       .replace(/ওয়িশ\s*লিস্ট|ওয়িশলিস্ট|উইশ\s*লিস্ট|উইশলিস্ট/g, ' wish list ')
       .replace(/টিয়ার\s*লিস্ট|টায়ার\s*লিস্ট|টিয়ারলিস্ট|টায়ারলিস্ট/g, ' tier list ')
       .replace(/অ্যানিমে\s*ডুয়েল|এনিমে\s*ডুয়েল|অ্যানিমে\s*যুদ্ধ|এনিমে\s*যুদ্ধ/g, ' anime duel ')
@@ -1239,9 +1293,13 @@
       .replace(/\b(?:game|games)\s*hub\b/g, 'games hub')
       .replace(/\btop\s*(?:five|5)\s*(?:picks?|pix|pixs|pick)\b/g, 'top five picks')
       .replace(/\btop\s*(?:secret|secrets|secrects?)\b/g, 'top secrets')
-      .replace(/\b(?:why|wai|wife)\s*(?:foo|fu|food)\b/g, 'waifu')
+      .replace(/\b(?:why|wai|wife)\s*(?:foo|fu|food)\b/g, ' waifu')
+      .replace(/\b(?:white|which|witch|wish|wesh|whish|wis)\s*(?:list|lest|least|lisp|lits|last|less|lost)\b/g, 'wish list')
+      .replace(/\bwish\s*(?:lost|last|less|les)\b/g, 'wish list')
+      .replace(/\b(?:tire|tear|teer|tier|teir)\s*(?:list|lest|least|lisp|lust)\b/g, 'tier list')
+      .replace(/\b(?:hut|haat|haught|hott|hut)\s*(?:takes?|picks?|teks?|tex|tax)\b/g, 'hot takes')
       .replace(/\bai\s*chat\b|\ba\s*i\s*chat\b/g, 'ai chat')
-      .replace(/\bduel\s*(?:ranking|rankings|rank)\b/g, 'duel leaderboard');
+      .replace(/\bduel\s*(?:ranking|rankings|rank)\b/g, ' duel leaderboard');
   }
   function applySpeechCorrections(s) {
     return String(s || '')
@@ -1260,7 +1318,8 @@
       .replace(/\b(?:downlod|downlaod|downlode|downlaud)\b/g, 'download')
       .replace(/\b(?:opne|opn|opem|oppen)\b/g, 'open')
       .replace(/\b(?:cloze|clos|clsoe)\b/g, 'close')
-      .replace(/\b(?:plz|pls|please)\b/g, ' ')
+      .replace(/\b(?:plz|pls|please|uh+|um+|erm+|hmm+|ah+|eh+)\b/g, ' ')
+      .replace(/\b(?:ocean|open)\s+(?:hot|hut|haat)\b/g, 'open hot')
       .replace(/\b(?:niye\s+jao|niye\s+ja|niye\s+cholo)\b/g, 'go')
       .replace(/\b(?:bondho\s+koro|bondho\s+kor|bondho)\b/g, 'close')
       .replace(/\b(?:khulo|kholo|khule\s+dao|kholo\s+do)\b/g, 'open')
@@ -1290,6 +1349,16 @@
     if (s.indexOf(' ') !== -1) s = s.replace(/\s+do$/, '');
     return s;
   }
+  /* Strict site rule: ANY spoken/typed command containing “hot” means Hot Takes automatically (no confirmation required). */
+  function enforceHotRule(s) {
+    var rawStr = String(s || '').toLowerCase();
+    if (/\bhot\b/.test(rawStr) || /হট/.test(rawStr)) {
+      return 'open hot takes';
+    }
+    var out = rawStr.replace(/\bhot\b(?:\s+(?:takes?|taks?|teks?|tex|techs?|picks?|pix|kicks?|cakes?|kakes?|tacks?|tax|tags?|take))?/g, 'hot takes');
+    out = out.replace(/(?:^|\s)(?:hot\s+takes)(?:\s+hot\s+takes)+(?=\s|$)/g, ' hot takes');
+    return out.replace(/\s+/g, ' ').trim();
+  }
   function canonicalizeCommand(raw) {
     var s = norm(raw);
     s = englishDigits(s);
@@ -1300,9 +1369,9 @@
     s = reorderTrailingCommandVerb(s);
     s = englishDigits(s)
       .replace(/\bgo\s+to\s+home\s+page\b/g, 'go home')
-      .replace(/\bhome\s+page\b/g, 'home page')
-      .replace(/\s+/g, ' ').trim();
-    return s;
+      .replace(/\bhome\s+page\b/g, 'home page');
+    s = enforceHotRule(s);
+    return s.replace(/\s+/g, ' ').trim();
   }
   function call(fn) { if (typeof fn === 'function') fn(); }
   function clickEl(sel) {
@@ -1654,6 +1723,10 @@
     msg = String(msg == null ? '' : msg);
     context.lastResult = msg;
     setIsland('success', msg);
+    if (island.dataset && island.dataset.vcConfirm) {
+      delete island.dataset.vcConfirm;
+      island.classList.remove('is-suggesting');
+    }
     say(msg.replace(/[⚔🎙✨🔥]/g, '').trim());
     scheduleListenRestore();
   }
@@ -4037,6 +4110,11 @@
     var depth = opts._depth || 0;
     if (depth > 4) return false;
 
+    if (depth === 0 && !opts._fromAI) {
+      var countdownLabel = /\b(?:open|go|show|start|play|launch|navigate|dashboard|leaderboard)\b|\b(?:hot takes|wish list|tier list|home page|voice settings|games hub)\b|\b(?:home|settings|games|sudoku|duel|tournament|analysis|waifu)\b/.test(s) ? 'Opening' : 'Running';
+      startIslandCountdown(countdownLabel, 3);
+    }
+
     if (!opts._fromAI) {
       context.lastRaw = rawTrim;
       context.lastCommand = s;
@@ -4059,6 +4137,23 @@
         }
         return executeCompoundLocally(compoundParts, rawTrim, depth);
       }
+    }
+
+    /* Strict rule: ANY command containing Hot means Hot Takes — direct, no confirm, no AI. */
+    var rawHot = /\bhot\b/.test(rawNorm) || /হট/.test(rawNorm) || /\bhot takes\b/.test(s);
+    if (rawHot || /\bhot takes\b/.test(s)) {
+      context.activeView = 'hot takes';
+      if (clickEl('#hotTakesBtn')) {
+        rememberAction('open', 'Hot Takes', { activeView: 'hot takes' });
+        ok('Hot Takes opened');
+      } else if (document.getElementById('hotTakesContainer')) {
+        context.activeView = 'hot takes';
+        rememberAction('open', 'Hot Takes', { activeView: 'hot takes' });
+        ok('Hot Takes is already open');
+      } else {
+        fail('Hot Takes not found');
+      }
+      return true;
     }
 
     /* voice on/off/pause/resume */
@@ -4613,6 +4708,9 @@
     openPanel: openPanel,
     closePanel: closePanel,
     execute: executeCommand,
+    startCountdown: startIslandCountdown,
+    clearStatus: clearIslandStatus,
+    getAvatarName: currentAvatarDisplayName,
     isSupported: supported,
     isListening: function () { return listening; },
     isPaused: function () { return isPaused; },
@@ -4637,9 +4735,36 @@
   function displayName() {
     return String(settingsState.customName || settingsState.voiceName || 'Default').trim() || 'Default';
   }
+  function currentAvatarDisplayName() {
+    var kind = settingsState.avatarKind || 'default';
+    if (kind === 'default' || !settingsState.avatarSrc) return 'Default';
+    if (kind === 'waifu' || kind === 'anilist') {
+      var list = Array.isArray(settingsState.customAvatars) ? settingsState.customAvatars : [];
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (c && c.kind === kind && c.src === settingsState.avatarSrc) {
+          var n = String(c.name || '').trim();
+          if (n && n !== 'Default') return n;
+        }
+      }
+      return kind === 'waifu' ? 'Waifu character' : 'AniList character';
+    }
+    return 'Default';
+  }
   function updateHeaderName() {
     var tag = document.getElementById('vcNameTag');
-    if (tag) tag.textContent = '(' + displayName() + ')';
+    if (tag) tag.textContent = '(Default)'; /* always shown beside Voice Control */
+    var avName = document.getElementById('vcAvatarName');
+    if (avName) avName.textContent = currentAvatarDisplayName();
+    var voiceName = document.getElementById('vcVoiceName');
+    if (voiceName) {
+      var v = voiceList[settingsState.voiceIndex] || voiceList[0];
+      var label = v ? (v.char || v.name || 'Default') : 'Default';
+      if (settingsState.voiceName && settingsState.voiceName !== 'Default' && settingsState.voiceName !== label) {
+        label += ' · ' + settingsState.voiceName;
+      }
+      voiceName.textContent = label;
+    }
   }
 
   function openSettings() {
@@ -5124,7 +5249,7 @@
           var src = btn.getAttribute('data-ani-src');
           var name = btn.getAttribute('data-ani-name') || 'Character';
           if (!src) return;
-          addCustomAvatar('anilist', 'Default', src);
+          addCustomAvatar('anilist', name, src);
           var picker = document.getElementById('vcAniListPicker');
           if (picker) picker.hidden = true;
           say(name + ' avatar added.');
@@ -5192,6 +5317,97 @@
     var picker = document.getElementById('vcAniListPicker');
     if (picker) picker.hidden = true;
   });
+
+  /* Secondary avatar search sources beside the existing AniList fetcher. */
+  var voiceAniSource = 'anilist';
+  function setVoiceAniSourceUI(source) {
+    voiceAniSource = source || 'anilist';
+    [['vcSrcAniList', 'anilist'], ['vcSrcJikan', 'jikan'], ['vcSrcKitsu', 'kitsu']].forEach(function (p) {
+      var b = document.getElementById(p[0]);
+      if (b) b.classList.toggle('is-active', p[1] === voiceAniSource);
+    });
+  }
+  function searchVoiceAlt(source, retry) {
+    var input = document.getElementById('vcAniQuery');
+    var query = input ? String(input.value || '').trim() : '';
+    setVoiceAniSourceUI(source);
+    if (aniState.busy) {
+      retry = retry || 0;
+      if (retry < 30) { setTimeout(function () { searchVoiceAlt(source, retry + 1); }, 300); }
+      return;
+    }
+    var fn = source === 'jikan' ? window.fetchJikanCharacters : (source === 'kitsu' ? window.fetchKitsuCharacters : null);
+    aniState.query = query;
+    aniState.page = 1;
+    aniState.hasNext = false;
+    aniState.list = [];
+    aniState.busy = true;
+    aniState.error = '';
+    renderAniGrid();
+    if (typeof fn !== 'function') {
+      aniState.busy = false;
+      aniState.error = 'This source is unavailable right now.';
+      renderAniGrid();
+      return;
+    }
+    var requestedSource = source;
+    fn(query, 1, 24).then(function (r) {
+      if (voiceAniSource !== requestedSource) return;
+      aniState.list = (r && r.list) || [];
+      aniState.hasNext = !!(r && r.hasNext);
+      aniState.busy = false;
+      aniState.error = '';
+      renderAniGrid();
+    }).catch(function (err) {
+      if (voiceAniSource !== requestedSource) return;
+      aniState.busy = false;
+      aniState.error = ((err && err.message) || 'Source unavailable') + ' — try AniList or another source.';
+      renderAniGrid();
+    });
+  }
+  document.getElementById('vcSrcAniList').addEventListener('click', function () {
+    if (voiceAniSource !== 'anilist') aniState.busy = false;
+    setVoiceAniSourceUI('anilist');
+    searchAniList();
+  });
+  document.getElementById('vcSrcJikan').addEventListener('click', function () { searchVoiceAlt('jikan'); });
+  document.getElementById('vcSrcKitsu').addEventListener('click', function () { searchVoiceAlt('kitsu'); });
+  /* Capture guard: the untouched AniList Search handler must not be blocked by an alt request. */
+  document.getElementById('vcAniSearchBtn').addEventListener('click', function () {
+    if (voiceAniSource !== 'anilist') aniState.busy = false;
+  }, true);
+  document.getElementById('vcAniSearchBtn').addEventListener('click', function () { setVoiceAniSourceUI('anilist'); });
+  document.getElementById('vcAniQuery').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && voiceAniSource !== 'anilist') { aniState.busy = false; setVoiceAniSourceUI('anilist'); }
+  }, true);
+  document.getElementById('vcAniQuery').addEventListener('keydown', function () { setVoiceAniSourceUI('anilist'); });
+  /* Capture guard so "Load more" stays on the selected secondary source. */
+  document.getElementById('vcAniMoreBtn').addEventListener('click', function (e) {
+    if (voiceAniSource === 'anilist') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!aniState.hasNext || aniState.busy) return;
+    var source = voiceAniSource;
+    var fn = source === 'jikan' ? window.fetchJikanCharacters : window.fetchKitsuCharacters;
+    if (typeof fn !== 'function') return;
+    aniState.busy = true;
+    aniState.error = '';
+    renderAniGrid();
+    var nextPage = (aniState.page || 1) + 1;
+    fn(aniState.query, nextPage, 24).then(function (r) {
+      if (voiceAniSource !== source) return;
+      aniState.page = nextPage;
+      aniState.list = aniState.list.concat((r && r.list) || []);
+      aniState.hasNext = !!(r && r.hasNext);
+      aniState.busy = false;
+      renderAniGrid();
+    }).catch(function (err) {
+      if (voiceAniSource !== source) return;
+      aniState.busy = false;
+      aniState.error = ((err && err.message) || 'Could not load more');
+      renderAniGrid();
+    });
+  }, true);
 
   /* ── dynamic island presets (26 anime-inspired glow designs) ── */
   var islandPresets = [

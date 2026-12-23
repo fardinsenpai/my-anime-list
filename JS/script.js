@@ -4708,6 +4708,177 @@ async function fetchCharacters(query, page) {
   return { list: pg.characters || [], hasNext: !!(pg.pageInfo && pg.pageInfo.hasNextPage) };
 }
 
+/* ── Secondary avatar character sources (beside the untouched AniList fetcher) ──
+   Both return the same { list: [{ id, name:{ full }, image:{ medium, large } }], hasNext }
+   shape, so the existing galleries and click handlers work without changing AniList. */
+var CHAR_SOURCE = 'anilist';
+
+function syncCharSourceButtons(source) {
+  source = source || 'anilist';
+  document.querySelectorAll('.av-source-btn[data-char-source]').forEach(function (b) {
+    var on = b.getAttribute('data-char-source') === source;
+    b.classList.toggle('on', on);
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+window.fetchJikanCharacters = async function(query, page, perPage) {
+  page = Math.max(1, parseInt(page, 10) || 1);
+  var limit = Math.min(25, Math.max(1, parseInt(perPage, 10) || 24));
+  var q = String(query == null ? '' : query).trim();
+  var url = q
+    ? 'https://api.jikan.moe/v4/characters?q=' + encodeURIComponent(q) + '&order_by=favorites&sort=desc&page=' + page + '&limit=' + limit
+    : 'https://api.jikan.moe/v4/top/characters?page=' + page + '&limit=' + limit;
+  var res;
+  try {
+    res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  } catch (e) {
+    throw new Error('MyAnimeList/Jikan is unavailable here (blocked/CORS/network)');
+  }
+  if (res.status === 429) throw new Error('MyAnimeList/Jikan rate limit — wait a few seconds or use AniList/Kitsu');
+  if (!res.ok) throw new Error('MyAnimeList/Jikan error ' + res.status);
+  var j;
+  try { j = await res.json(); } catch (e2) { throw new Error('MyAnimeList/Jikan returned an unreadable response'); }
+  var data = Array.isArray(j && j.data) ? j.data : [];
+  var list = data.map(function(c) {
+    var im = (c && c.images) || {};
+    var jpg = im.jpg || {};
+    var webp = im.webp || {};
+    var medium = webp.image_url || jpg.image_url || '';
+    var large = webp.large_image_url || jpg.large_image_url || medium;
+    return {
+      id: 'jikan-' + String((c && c.mal_id) || Math.random().toString(36).slice(2)),
+      source: 'jikan',
+      name: { full: String((c && (c.name || c.name_kanji)) || 'Character') },
+      image: { medium: medium, large: large }
+    };
+  }).filter(function(c) { return c.image.medium || c.image.large; });
+  var pg = (j && j.pagination) || {};
+  return { list: list, hasNext: typeof pg.has_next_page === 'boolean' ? pg.has_next_page : list.length >= limit };
+};
+
+window.fetchKitsuCharacters = async function(query, page, perPage) {
+  page = Math.max(1, parseInt(page, 10) || 1);
+  var limit = Math.min(20, Math.max(1, parseInt(perPage, 10) || 18));
+  var offset = (page - 1) * limit;
+  var q = String(query == null ? '' : query).trim();
+  var url = 'https://kitsu.io/api/edge/characters?page[limit]=' + limit + '&page[offset]=' + offset;
+  if (q) url += '&filter[name]=' + encodeURIComponent(q);
+  var res;
+  try {
+    res = await fetch(url, { headers: { 'Accept': 'application/vnd.api+json, application/json' } });
+  } catch (e) {
+    throw new Error('Kitsu is unavailable here (blocked/CORS/network)');
+  }
+  if (res.status === 429) throw new Error('Kitsu rate limit — wait a moment or use AniList/MyAnimeList');
+  if (!res.ok) throw new Error('Kitsu error ' + res.status);
+  var j;
+  try { j = await res.json(); } catch (e2) { throw new Error('Kitsu returned an unreadable response'); }
+  var data = Array.isArray(j && j.data) ? j.data : [];
+  var list = data.map(function(c) {
+    var at = (c && c.attributes) || {};
+    var im = at.image || {};
+    var medium = im.medium || im.large || im.original || im.small || '';
+    var large = im.large || im.original || im.medium || medium;
+    return {
+      id: 'kitsu-' + String((c && c.id) || Math.random().toString(36).slice(2)),
+      source: 'kitsu',
+      name: { full: String(at.canonicalName || at.name || 'Character') },
+      image: { medium: medium, large: large }
+    };
+  }).filter(function(c) { return c.image.medium || c.image.large; });
+  var nextLink = j && j.links && j.links.next;
+  return { list: list, hasNext: !!nextLink };
+};
+
+async function loadAlternateCharacters(source, inputId, retry) {
+  var el = inputId ? document.getElementById(inputId) : null;
+  var q = el ? String(el.value || '').trim() : String(CHAR_STATE.query || '').trim();
+  CHAR_SOURCE = source;
+  syncCharSourceButtons(source);
+  if (CHAR_STATE.busy) {
+    retry = retry || 0;
+    if (retry < 30) {
+      setTimeout(function() {
+        if (CHAR_SOURCE === source) loadAlternateCharacters(source, inputId, retry + 1);
+      }, 280);
+    }
+    return;
+  }
+  var fetcher = source === 'jikan' ? window.fetchJikanCharacters : window.fetchKitsuCharacters;
+  CHAR_STATE.query = q;
+  CHAR_STATE.page = 1;
+  CHAR_STATE.hasNext = false;
+  CHAR_STATE.list = [];
+  CHAR_STATE.busy = true;
+  CHAR_STATE.error = '';
+  renderCharGrids();
+  if (typeof fetcher !== 'function') {
+    CHAR_STATE.busy = false;
+    CHAR_STATE.error = 'This avatar source is unavailable right now — try AniList or Kitsu.';
+    renderCharGrids();
+    return;
+  }
+  try {
+    var r = await fetcher(q, 1, 24);
+    if (CHAR_SOURCE !== source) return;
+    CHAR_STATE.list = (r && r.list) || [];
+    CHAR_STATE.hasNext = !!(r && r.hasNext);
+    CHAR_STATE.error = CHAR_STATE.list.length ? '' : 'No characters found — try another name or source.';
+  } catch (e) {
+    if (CHAR_SOURCE !== source) return;
+    CHAR_STATE.error = ((e && e.message) || 'Source unavailable') + ' — try AniList or another source.';
+  }
+  if (CHAR_SOURCE === source) {
+    CHAR_STATE.busy = false;
+    renderCharGrids();
+  }
+}
+
+async function loadMoreAlternateCharacters() {
+  var source = CHAR_SOURCE;
+  if (source === 'anilist' || CHAR_STATE.busy || !CHAR_STATE.hasNext) return;
+  var fetcher = source === 'jikan' ? window.fetchJikanCharacters : window.fetchKitsuCharacters;
+  if (typeof fetcher !== 'function') return;
+  var nextPage = (CHAR_STATE.page || 1) + 1;
+  CHAR_STATE.busy = true;
+  CHAR_STATE.error = '';
+  renderCharGrids();
+  try {
+    var r = await fetcher(CHAR_STATE.query, nextPage, 24);
+    if (CHAR_SOURCE !== source) return;
+    CHAR_STATE.page = nextPage;
+    CHAR_STATE.list = CHAR_STATE.list.concat((r && r.list) || []);
+    CHAR_STATE.hasNext = !!(r && r.hasNext);
+  } catch (e) {
+    if (CHAR_SOURCE !== source) return;
+    CHAR_STATE.error = ((e && e.message) || 'Could not load more') + ' — try another source.';
+  }
+  if (CHAR_SOURCE === source) {
+    CHAR_STATE.busy = false;
+    renderCharGrids();
+  }
+}
+
+function searchCharacterSource(source, inputId) {
+  source = source || 'anilist';
+  if (source === 'anilist') {
+    if (CHAR_SOURCE !== 'anilist') CHAR_STATE.busy = false;
+    CHAR_SOURCE = 'anilist';
+    syncCharSourceButtons('anilist');
+    return searchCharacters(inputId);
+  }
+  CHAR_SOURCE = source;
+  syncCharSourceButtons(source);
+  return loadAlternateCharacters(source, inputId, 0);
+}
+
+function retryCharSource() {
+  if (CHAR_SOURCE !== 'anilist') return loadAlternateCharacters(CHAR_SOURCE, null, 0);
+  return loadCharacters(true);
+}
+
 async function loadCharacters(replace) {
   if (CHAR_STATE.busy) return;
   CHAR_STATE.busy = true;
@@ -4728,6 +4899,7 @@ async function loadCharacters(replace) {
 }
 
 async function searchCharacters(inputId) {
+  if (CHAR_SOURCE !== 'anilist') return loadAlternateCharacters(CHAR_SOURCE, inputId, 0);
   var el = inputId ? document.getElementById(inputId) : null;
   CHAR_STATE.query = el ? (el.value || '').trim() : '';
   CHAR_STATE.page = 1;
@@ -4735,6 +4907,7 @@ async function searchCharacters(inputId) {
 }
 
 async function resetCharSearch(inputId) {
+  if (CHAR_SOURCE !== 'anilist') { CHAR_STATE.busy = false; CHAR_SOURCE = 'anilist'; syncCharSourceButtons('anilist'); }
   var el = inputId ? document.getElementById(inputId) : null;
   if (el) el.value = '';
   CHAR_STATE.query = '';
@@ -4743,6 +4916,7 @@ async function resetCharSearch(inputId) {
 }
 
 async function loadMoreCharacters() {
+  if (CHAR_SOURCE !== 'anilist') { await loadMoreAlternateCharacters(); return; }
   if (!CHAR_STATE.hasNext) return;
   CHAR_STATE.page += 1;
   await loadCharacters(false);
@@ -4760,7 +4934,7 @@ function renderCharGrids() {
   var html;
   if (CHAR_STATE.error) {
     html = '<div class="av-note av-note-err">⚠ ' + CHAR_STATE.error.replace(/[<>]/g, '') +
-           '<br><button class="av-mini" onclick="loadCharacters(true)">↻ RETRY</button></div>';
+           '<br><button class="av-mini" onclick="retryCharSource()">↻ RETRY</button></div>';
   } else if (CHAR_STATE.busy && !CHAR_STATE.list.length) {
     html = '<div class="av-note">Loading anime characters…</div>';
   } else if (!CHAR_STATE.list.length) {
@@ -4885,10 +5059,15 @@ function renderChatSettings() {
       '<button class="av-nav" onclick="scrollChatAvatarStrip(1)" aria-label="next 3">▶</button>' +
     '</div>' +
     '<div class="cs-note">◀ ▶ moves 3 avatars at a time · 9 presets in total.</div>' +
-    '<div class="cs-sec">🎴 Anime characters <span class="cs-src">AniList</span></div>' +
+    '<div class="cs-sec">🎴 Anime characters <span class="cs-src">AniList · MyAnimeList · Kitsu</span></div>' +
     '<div class="cs-search">' +
       '<input type="text" id="csCharQuery" value="' + (CHAR_STATE.query || '').replace(/"/g, '&quot;') + '" placeholder="Search a character — naruto, levi, goku…" onkeydown="if(event.key===\'Enter\'){event.preventDefault();searchCharacters(\'csCharQuery\');}">' +
       '<button onclick="searchCharacters(\'csCharQuery\')" aria-label="Search characters">🔎</button>' +
+    '</div>' +
+    '<div class="av-sources" role="group" aria-label="Character search sources">' +
+      '<button type="button" class="av-source-btn on" data-char-source="anilist" onclick="searchCharacterSource(\'anilist\',\'csCharQuery\')">AniList</button>' +
+      '<button type="button" class="av-source-btn" data-char-source="jikan" onclick="searchCharacterSource(\'jikan\',\'csCharQuery\')">MyAnimeList · Jikan</button>' +
+      '<button type="button" class="av-source-btn" data-char-source="kitsu" onclick="searchCharacterSource(\'kitsu\',\'csCharQuery\')">Kitsu</button>' +
     '</div>' +
     '<div class="av-grid" data-char-target="my" id="csCharGrid"></div>' +
     '<div class="cs-actions">' +
@@ -11202,7 +11381,8 @@ function authUserFrom(session) {
     avatar: authPhoto(m.avatar_url || m.picture || ''),
     // the blue tick means "confirmed", not just "signed in"
     confirmed: oauthConfirmed,
-    oauth: oauthConfirmed
+    oauth: oauthConfirmed,
+    provider: provider
   };
 }
 
@@ -11534,6 +11714,734 @@ function authTakeoverRedirect(client) {
   });
 }
 
+/* ══════════════════════════════════════════════════════════════════════
+   🎴 PLAYER PROFILE — inline Supabase name editing + Change Avatar modal
+   Reuses existing Supabase auth metadata, game_uids.updateProfile RPC,
+   local avatar storage, waifus[] and the untouched AniList fetcher.
+   ══════════════════════════════════════════════════════════════════════ */
+var ACAV = {
+  modal: null,
+  draftValue: '',
+  draftSource: 'default',
+  draftLabel: 'Default avatar',
+  tab: 'upload',
+  charSource: 'anilist',
+  charQuery: '',
+  charPage: 1,
+  charHasNext: false,
+  charList: [],
+  charBusy: false,
+  charError: '',
+  charSeq: 0,
+  saving: false,
+  returnFocus: null,
+  noteTimer: null
+};
+
+function acavEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function acavProviderLabel() {
+  var p = String((AUTH_USER && AUTH_USER.provider) || '').toLowerCase();
+  if (p === 'google') return 'Google';
+  if (p === 'github') return 'GitHub';
+  if (p === 'apple') return 'Apple';
+  return 'Sign-in';
+}
+function acavGameProfileAvatar(value) {
+  value = String(value || '');
+  if (!value) return '';
+  if (/^preset:[a-z0-9-]+$/.test(value)) return value;
+  var m = /^img:(https?:\/\/[^\s'"]+)$/i.exec(value);
+  if (m && m[1].length <= 480) return m[1];
+  return null; /* large uploaded data URL: keep it in browser storage only */
+}
+function acavLabelForValue(value, source) {
+  if (!value) {
+    if (googleAvatarValue()) return acavProviderLabel() + ' sign-in photo';
+    return 'Default avatar';
+  }
+  if (/^preset:/.test(value)) {
+    var p = /^preset:([a-z0-9-]+)$/.exec(value);
+    return (p && AVATAR_PRESETS[p[1]] && AVATAR_PRESETS[p[1]].label) || 'Preset avatar';
+  }
+  if (value === googleAvatarValue()) return acavProviderLabel() + ' sign-in photo';
+  if (source === 'upload' || /^img:data:/i.test(value)) return 'Uploaded photo';
+  return source === 'waifu' ? 'Waifu character' : 'Anime character avatar';
+}
+function acavPaintPreview(el, value) {
+  if (!el) return;
+  var actual = value || googleAvatarValue() || (typeof avatarValue === 'function' ? 'preset:person' : '');
+  var img = /^img:(.+)$/.exec(actual || '');
+  if (img) {
+    el.innerHTML = '';
+    var im = document.createElement('img');
+    im.alt = '';
+    im.onerror = function () {
+      el.innerHTML = '<span class="acav-preview-fallback">🎴</span>';
+    };
+    im.src = img[1];
+    el.appendChild(im);
+    return;
+  }
+  var pre = /^preset:([a-z0-9-]+)$/.exec(actual || '');
+  var preset = pre && AVATAR_PRESETS[pre[1]];
+  if (preset) {
+    el.innerHTML = preset.svg || '<span class="acav-preview-fallback">🎴</span>';
+    return;
+  }
+  el.innerHTML = '<span class="acav-preview-fallback">🎴</span>';
+}
+
+function findAccountUidInfo() {
+  if (!AUTH_USER) return Promise.resolve(null);
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem('game_player_v1') || 'null'); } catch (e) {}
+  if (cached && cached.id === AUTH_USER.id && /^\d{4}$/.test(String(cached.uid || ''))) {
+    return Promise.resolve({ uid: String(cached.uid), cachedName: cached.name || '', cachedAvatar: cached.avatar || '' });
+  }
+  var contacts = [];
+  if (AUTH_USER.email) contacts.push(String(AUTH_USER.email).trim());
+  if (AUTH_USER.phone) contacts.push(String(AUTH_USER.phone).trim());
+  if (!contacts.length || !window.GameUid || typeof window.GameUid.lookupByContact !== 'function') {
+    return Promise.resolve(null);
+  }
+  return window.GameUid.lookupByContact(contacts[0]).then(function (uid) {
+    if (!uid && contacts[1]) return window.GameUid.lookupByContact(contacts[1]);
+    return uid;
+  }).then(function (uid) {
+    return /^\d{4}$/.test(String(uid || '')) ? { uid: String(uid), cachedName: '', cachedAvatar: '' } : null;
+  }).catch(function () { return null; });
+}
+function updateCachedGamePlayer(patch) {
+  if (!AUTH_USER) return;
+  try {
+    var p = JSON.parse(localStorage.getItem('game_player_v1') || 'null');
+    if (p && p.id === AUTH_USER.id && patch) {
+      Object.keys(patch).forEach(function (k) { p[k] = patch[k]; });
+      localStorage.setItem('game_player_v1', JSON.stringify(p));
+    }
+  } catch (e) {}
+}
+function setAccountPopNote(text, state) {
+  var note = document.getElementById('accountPopNote');
+  if (!note) return;
+  if (ACAV.noteTimer) { clearTimeout(ACAV.noteTimer); ACAV.noteTimer = null; }
+  if (!text) { note.hidden = true; note.textContent = ''; note.className = 'account-pop-note'; return; }
+  note.hidden = false;
+  note.textContent = text;
+  note.className = 'account-pop-note' + (state ? ' is-' + state : '');
+  ACAV.noteTimer = setTimeout(function () {
+    ACAV.noteTimer = null;
+    note.hidden = true;
+  }, 3200);
+}
+function resetAccountNameEditor() {
+  var ed = document.getElementById('accountNameEditor');
+  var msg = document.getElementById('accountNameMsg');
+  var inp = document.getElementById('accountNameInput');
+  var btn = document.getElementById('accountNameSaveBtn');
+  if (ed) ed.hidden = true;
+  if (msg) { msg.textContent = ''; msg.className = 'account-pop-msg'; }
+  if (inp) inp.disabled = false;
+  if (btn) btn.disabled = false;
+}
+function openAccountNameEditor() {
+  if (!AUTH_USER) return;
+  var ed = document.getElementById('accountNameEditor');
+  var inp = document.getElementById('accountNameInput');
+  var msg = document.getElementById('accountNameMsg');
+  if (!ed || !inp) return;
+  ed.hidden = false;
+  inp.value = AUTH_USER.name || AUTH_USER.first || '';
+  inp.disabled = false;
+  if (msg) { msg.textContent = ''; msg.className = 'account-pop-msg'; }
+  setTimeout(function () {
+    try { inp.focus(); inp.select(); } catch (e) {}
+  }, 30);
+}
+async function saveAccountNameFromEditor() {
+  if (!AUTH_USER) { setAccountPopNote('Sign in first to edit your name.', 'error'); return; }
+  var inp = document.getElementById('accountNameInput');
+  var btn = document.getElementById('accountNameSaveBtn');
+  var msg = document.getElementById('accountNameMsg');
+  if (!inp || !btn) return;
+  var raw = String(inp.value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (raw.length < 2) {
+    if (msg) { msg.textContent = 'Enter a name with at least 2 characters.'; msg.className = 'account-pop-msg is-error'; }
+    try { inp.focus(); } catch (e) {}
+    return;
+  }
+  var upper = raw.toUpperCase();
+  var parts = upper.split(' ');
+  var firstPart = parts[0] || upper;
+  var rest = parts.slice(1).join(' ');
+  btn.disabled = true;
+  inp.disabled = true;
+  if (msg) { msg.textContent = 'Saving to Supabase…'; msg.className = 'account-pop-msg'; }
+  try {
+    var c = authClient();
+    if (!c) throw new Error('Supabase is not available right now.');
+    var sessRes = await c.auth.getSession();
+    var session = sessRes && sessRes.data && sessRes.data.session;
+    if (!session || !session.user) throw new Error('Your session expired — sign in again.');
+    var existing = Object.assign({}, session.user.user_metadata || {});
+    var meta = Object.assign({}, existing, {
+      name: upper,
+      full_name: upper,
+      first_name: firstPart,
+      given_name: firstPart,
+      last_name: rest
+    });
+    var upd = await c.auth.updateUser({ data: meta });
+    if (upd && upd.error) throw upd.error;
+    AUTH_USER.name = upper;
+    AUTH_USER.first = firstPart;
+    /* Mirror the chosen name into the existing game_uids profile if one exists. */
+    try {
+      var uidInfo = await findAccountUidInfo();
+      if (uidInfo && window.GameUid && typeof window.GameUid.updateProfile === 'function') {
+        await window.GameUid.updateProfile({
+          uid: uidInfo.uid,
+          name: upper,
+          avatar: uidInfo.cachedAvatar || ''
+        });
+        updateCachedGamePlayer({ name: upper });
+      }
+    } catch (e2) {}
+    renderAccountUI();
+    try { if (document.getElementById('csStrip')) refreshChatAvatarSelection(); } catch (e3) {}
+    if (msg) { msg.textContent = 'Saved to Supabase ✓'; msg.className = 'account-pop-msg is-ok'; }
+    setAccountPopNote('Player name saved ✓', 'ok');
+    inp.disabled = false;
+    btn.disabled = false;
+    setTimeout(function () {
+      var ed = document.getElementById('accountNameEditor');
+      if (ed && !ed.hidden) ed.hidden = true;
+    }, 750);
+  } catch (e4) {
+    if (msg) { msg.textContent = 'Could not save: ' + ((e4 && e4.message) || 'Supabase request failed'); msg.className = 'account-pop-msg is-error'; }
+    inp.disabled = false;
+    btn.disabled = false;
+  }
+}
+
+function acavSetStatus(text, state) {
+  var el = document.getElementById('acavStatus');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'acav-status' + (state ? ' is-' + state : '');
+}
+function acavRefreshProviderUI() {
+  var modal = ACAV.modal;
+  if (!modal) return;
+  var has = !!googleAvatarValue();
+  var provider = acavProviderLabel();
+  var tab = modal.querySelector('#acavSigninTab');
+  if (tab) { tab.hidden = !has; tab.disabled = !has; }
+  var prev = modal.querySelector('#acavProviderPreview');
+  var title = modal.querySelector('#acavProviderTitle');
+  var text = modal.querySelector('#acavProviderText');
+  var useBtn = modal.querySelector('#acavUseProvider');
+  if (prev) {
+    if (has) {
+      prev.innerHTML = '';
+      var im = document.createElement('img');
+      im.alt = '';
+      im.onerror = function () { prev.innerHTML = '<span class="acav-preview-fallback">⭐</span>'; };
+      im.src = googleAvatarValue().replace(/^img:/, '');
+      prev.appendChild(im);
+    } else {
+      prev.innerHTML = '<span class="acav-preview-fallback">⭐</span>';
+    }
+  }
+  if (title) title.textContent = has ? provider + ' profile photo' : 'Sign-in photo unavailable';
+  if (text) {
+    text.textContent = has
+      ? 'Use the default photo from your signed-in ' + provider + ' account. It is used automatically until you choose another avatar.'
+      : 'Your sign-in provider did not share a profile photo. Upload a picture or pick an AniList / Waifu avatar instead.';
+  }
+  if (useBtn) {
+    useBtn.hidden = !has;
+    useBtn.textContent = 'Use my ' + provider + ' photo';
+  }
+}
+function acavRenderStage() {
+  var modal = ACAV.modal;
+  if (!modal) return;
+  var preview = modal.querySelector('#acavPreview');
+  var name = modal.querySelector('#acavName');
+  var hint = modal.querySelector('#acavHint');
+  acavPaintPreview(preview, ACAV.draftValue);
+  var label = ACAV.draftLabel || acavLabelForValue(ACAV.draftValue, ACAV.draftSource);
+  if (name) name.textContent = label;
+  if (hint) {
+    if (ACAV.draftSource === 'signin') hint.textContent = 'Using your ' + acavProviderLabel() + ' sign-in profile photo.';
+    else if (ACAV.draftSource === 'upload') hint.textContent = 'Local upload selected — tap Save Avatar to apply it.';
+    else if (ACAV.draftSource === 'anilist') hint.textContent = 'Anime character selected — tap Save Avatar to apply it.';
+    else if (ACAV.draftSource === 'waifu') hint.textContent = 'Waifu List character selected — tap Save Avatar to apply it.';
+    else if (ACAV.draftSource === 'preset') hint.textContent = 'Preset avatar selected — tap Save Avatar to apply it.';
+    else hint.textContent = 'Pick a source below, then tap Save Avatar.';
+  }
+  acavSyncSelections();
+}
+function acavSyncSelections() {
+  var modal = ACAV.modal;
+  if (!modal) return;
+  modal.querySelectorAll('[data-acav-value]').forEach(function (el) {
+    var on = !!ACAV.draftValue && el.getAttribute('data-acav-value') === ACAV.draftValue;
+    el.classList.toggle('is-selected', on);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  var providerBtn = modal.querySelector('#acavUseProvider');
+  if (providerBtn) providerBtn.classList.toggle('is-selected', !ACAV.draftValue && ACAV.draftSource === 'signin' && !!googleAvatarValue());
+}
+function acavPickDraft(value, source, label) {
+  value = value || '';
+  if (value && !validAvatarValue(value)) {
+    acavSetStatus('That image link is not supported. Pick another avatar or upload a picture.', 'error');
+    return;
+  }
+  ACAV.draftValue = value;
+  ACAV.draftSource = source || 'default';
+  ACAV.draftLabel = label || acavLabelForValue(value, source);
+  acavRenderStage();
+  acavSetStatus('');
+}
+function acavResetDraft() {
+  var explicit = '';
+  try { explicit = (MY_AVATAR && MY_AVATAR.user) || localStorage.getItem(MY_AVATAR_KEYS.user) || ''; } catch (e) {}
+  if (!validAvatarValue(explicit)) explicit = '';
+  if (explicit) {
+    var src = 'anilist';
+    if (/^preset:/.test(explicit)) src = 'preset';
+    else if (/^img:data:/i.test(explicit)) src = 'upload';
+    else if (explicit === googleAvatarValue()) src = 'signin';
+    ACAV.draftValue = explicit;
+    ACAV.draftSource = src;
+    ACAV.draftLabel = acavLabelForValue(explicit, src);
+  } else if (googleAvatarValue()) {
+    ACAV.draftValue = '';
+    ACAV.draftSource = 'signin';
+    ACAV.draftLabel = acavProviderLabel() + ' sign-in photo';
+  } else {
+    ACAV.draftValue = '';
+    ACAV.draftSource = 'default';
+    ACAV.draftLabel = 'Default avatar';
+  }
+  acavRenderStage();
+}
+function acavSetTab(tab) {
+  var modal = ACAV.modal;
+  if (!modal) return;
+  if (tab === 'signin' && !googleAvatarValue()) tab = 'upload';
+  ACAV.tab = tab || 'upload';
+  modal.querySelectorAll('[data-acav-tab]').forEach(function (b) {
+    var on = b.getAttribute('data-acav-tab') === ACAV.tab;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  modal.querySelectorAll('[data-acav-panel]').forEach(function (p) {
+    p.classList.toggle('is-active', p.getAttribute('data-acav-panel') === ACAV.tab);
+  });
+  if (ACAV.tab === 'anilist') {
+    acavRenderCharGrid();
+    if (!ACAV.charList.length && !ACAV.charBusy && !ACAV.charError) acavSearchCharacters(true);
+  }
+}
+function acavRenderCharGrid() {
+  var modal = ACAV.modal;
+  if (!modal) return;
+  var grid = modal.querySelector('#acavCharGrid');
+  var status = modal.querySelector('#acavCharStatus');
+  var more = modal.querySelector('#acavCharMore');
+  if (!grid) return;
+  var sourceName = ACAV.charSource === 'jikan' ? 'MyAnimeList · Jikan' : (ACAV.charSource === 'kitsu' ? 'Kitsu' : 'AniList');
+  modal.querySelectorAll('[data-acav-source]').forEach(function (b) {
+    var on = b.getAttribute('data-acav-source') === ACAV.charSource;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  if (ACAV.charBusy && !ACAV.charList.length) {
+    grid.innerHTML = '<div class="acav-grid-note">Loading anime characters from ' + acavEsc(sourceName) + '…</div>';
+  } else if (ACAV.charError && !ACAV.charList.length) {
+    grid.innerHTML = '<div class="acav-grid-note is-error">⚠ ' + acavEsc(ACAV.charError) +
+      '<br><button type="button" class="acav-mini-btn" data-acav-retry="1">↻ RETRY</button></div>';
+  } else if (!ACAV.charList.length) {
+    grid.innerHTML = '<div class="acav-grid-note">No characters found — try another name or source.</div>';
+  } else {
+    var html = '';
+    if (ACAV.charError) html += '<div class="acav-grid-note is-error">⚠ ' + acavEsc(ACAV.charError) + '</div>';
+    html += ACAV.charList.map(function (c, i) {
+      var src = (c && c.image && (c.image.medium || c.image.large)) || '';
+      var full = (c && c.image && (c.image.large || c.image.medium)) || src;
+      var name = String((c && c.name && c.name.full) || 'Character');
+      var value = full ? 'img:' + full : '';
+      return '<button type="button" class="acav-tile' + (ACAV.draftValue && ACAV.draftValue === value ? ' is-selected' : '') +
+        '" data-acav-tile="' + i + '" data-acav-value="' + acavEsc(value) + '" title="' + acavEsc(name) + '">' +
+        '<span class="acav-tile-media"><span class="acav-tile-fallback">🎴</span>' +
+        (src ? '<img loading="lazy" decoding="async" alt="" src="' + acavEsc(src) + '">' : '') + '</span>' +
+        '<span class="acav-tile-name">' + acavEsc(name) + '</span></button>';
+    }).join('');
+    grid.innerHTML = html;
+    grid.querySelectorAll('.acav-tile img').forEach(function (im) {
+      im.onerror = function () { im.style.display = 'none'; };
+    });
+  }
+  if (status) {
+    status.textContent = ACAV.charBusy
+      ? 'Loading from ' + sourceName + '…'
+      : (ACAV.charError ? '' : (ACAV.charList.length ? ACAV.charList.length + ' characters · ' + sourceName : ''));
+  }
+  if (more) more.hidden = !(ACAV.charHasNext && !ACAV.charBusy && ACAV.charList.length > 0);
+}
+async function acavSearchCharacters(reset) {
+  var modal = ACAV.modal;
+  if (!modal) return;
+  if (!reset && (ACAV.charBusy || !ACAV.charHasNext)) return;
+  var qEl = modal.querySelector('#acavCharQuery');
+  var query = qEl ? String(qEl.value || '').trim() : '';
+  if (reset) {
+    ACAV.charQuery = query;
+    ACAV.charPage = 1;
+    ACAV.charList = [];
+    ACAV.charHasNext = false;
+    ACAV.charError = '';
+  }
+  var seq = ++ACAV.charSeq;
+  var source = ACAV.charSource;
+  var page = reset ? 1 : ((ACAV.charPage || 1) + 1);
+  ACAV.charBusy = true;
+  if (reset) ACAV.charError = '';
+  acavRenderCharGrid();
+  try {
+    var r;
+    if (source === 'anilist') {
+      r = await fetchCharacters(ACAV.charQuery, page); /* untouched AniList fetcher */
+    } else {
+      var fetcher = source === 'jikan' ? window.fetchJikanCharacters : window.fetchKitsuCharacters;
+      if (typeof fetcher !== 'function') throw new Error('This source is unavailable right now');
+      r = await fetcher(ACAV.charQuery, page, 24);
+    }
+    if (seq !== ACAV.charSeq) return;
+    ACAV.charList = reset ? ((r && r.list) || []) : ACAV.charList.concat((r && r.list) || []);
+    ACAV.charPage = page;
+    ACAV.charHasNext = !!(r && r.hasNext);
+    ACAV.charError = ACAV.charList.length ? '' : 'No characters found — try another name or source.';
+  } catch (err) {
+    if (seq !== ACAV.charSeq) return;
+    var msg = (err && err.message) || 'Could not reach the avatar source';
+    if (!/source|AniList|Jikan|Kitsu|rate limit|network|CORS|blocked/i.test(msg)) msg += ' — try AniList or another source.';
+    ACAV.charError = msg;
+  }
+  if (seq === ACAV.charSeq) {
+    ACAV.charBusy = false;
+    acavRenderCharGrid();
+  }
+}
+function acavRenderWaifuGrid() {
+  var modal = ACAV.modal;
+  if (!modal) return;
+  var grid = modal.querySelector('#acavWaifuGrid');
+  if (!grid) return;
+  var list = [];
+  try { if (typeof waifus !== 'undefined' && Array.isArray(waifus)) list = waifus; } catch (e) {}
+  if (!list.length) {
+    grid.innerHTML = '<div class="acav-grid-note">Waifu List is unavailable right now.</div>';
+    return;
+  }
+  grid.innerHTML = list.map(function (w, i) {
+    var src = String((w && w.img) || '');
+    var name = String((w && w.name) || 'Waifu');
+    var value = src ? 'img:' + src : '';
+    return '<button type="button" class="acav-tile' + (ACAV.draftValue && ACAV.draftValue === value ? ' is-selected' : '') +
+      '" data-acav-waifu="' + i + '" data-acav-value="' + acavEsc(value) + '" title="' + acavEsc(name) + '">' +
+      '<span class="acav-tile-media"><span class="acav-tile-fallback">💖</span>' +
+      (src ? '<img loading="lazy" decoding="async" alt="" src="' + acavEsc(src) + '">' : '') + '</span>' +
+      '<span class="acav-tile-name">' + acavEsc(name) + '</span></button>';
+  }).join('');
+  grid.querySelectorAll('.acav-tile img').forEach(function (im) {
+    im.onerror = function () { im.style.display = 'none'; };
+  });
+}
+async function acavSaveSelection() {
+  if (ACAV.saving) return;
+  var modal = ACAV.modal;
+  if (!modal) return;
+  var saveBtn = modal.querySelector('#acavSave');
+  var value = ACAV.draftValue || '';
+  if (value && !validAvatarValue(value)) {
+    acavSetStatus('Choose a valid avatar first.', 'error');
+    return;
+  }
+  ACAV.saving = true;
+  if (saveBtn) saveBtn.disabled = true;
+  acavSetStatus('Saving avatar…', '');
+  var saved = false;
+  try { saved = saveMyAvatar('user', value); } catch (e) { saved = false; }
+  if (!saved) {
+    ACAV.saving = false;
+    if (saveBtn) saveBtn.disabled = false;
+    acavSetStatus('Could not save this avatar — browser storage may be full. Try a smaller upload.', 'error');
+    return;
+  }
+  try { repaintAllAvatars(); } catch (e1) {}
+  try { if (typeof refreshChatAvatarSelection === 'function') refreshChatAvatarSelection(); } catch (e2) {}
+  try { if (typeof updateMyAvatarPreview === 'function') updateMyAvatarPreview(); } catch (e3) {}
+  try { renderAccountUI(); } catch (e4) {}
+  try { if (document.getElementById('awGoogleBtn')) awGoogleBtn.hidden = !googleAvatarValue(); } catch (e5) {}
+  /* Reuse existing Supabase game profile persistence when the avatar is compact enough. */
+  try {
+    var profileAvatar = acavGameProfileAvatar(value);
+    if (profileAvatar !== null) {
+      var uidInfo = await findAccountUidInfo();
+      if (uidInfo && window.GameUid && typeof window.GameUid.updateProfile === 'function') {
+        var profileName = uidInfo.cachedName || (AUTH_USER && AUTH_USER.name) || 'Player';
+        await window.GameUid.updateProfile({ uid: uidInfo.uid, name: profileName, avatar: profileAvatar });
+        updateCachedGamePlayer({ avatar: profileAvatar });
+      }
+    }
+  } catch (e6) {}
+  ACAV.saving = false;
+  if (saveBtn) saveBtn.disabled = false;
+  acavSetStatus('Avatar saved ✓', 'ok');
+  setTimeout(function () {
+    closeAccountAvatarModal();
+    setAccountPopNote('Avatar saved ✓', 'ok');
+  }, 420);
+}
+
+function ensureAccountAvatarModal() {
+  if (ACAV.modal && ACAV.modal.isConnected) return ACAV.modal;
+  var modal = document.createElement('div');
+  modal.id = 'accountAvatarModal';
+  modal.className = 'acav-overlay';
+  modal.hidden = true;
+  modal.innerHTML =
+    '<div class="acav-card" role="dialog" aria-modal="true" aria-labelledby="acavTitle">' +
+      '<div class="acav-head">' +
+        '<div>' +
+          '<div class="acav-kicker">PLAYER CUSTOMIZATION</div>' +
+          '<h2 class="acav-title" id="acavTitle">CHANGE AVATAR</h2>' +
+        '</div>' +
+        '<button type="button" class="acav-x" id="acavCloseBtn" aria-label="Close avatar picker">✕</button>' +
+      '</div>' +
+      '<div class="acav-stage">' +
+        '<div class="acav-preview" id="acavPreview"></div>' +
+        '<div class="acav-stage-info">' +
+          '<div class="acav-mini-label">Selected avatar</div>' +
+          '<div class="acav-name" id="acavName">Default avatar</div>' +
+          '<div class="acav-hint" id="acavHint">Pick a source below, then tap Save Avatar.</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="acav-tabs" role="tablist" aria-label="Avatar sources">' +
+        '<button type="button" class="acav-tab is-active" data-acav-tab="upload" role="tab" aria-selected="true">📷 Upload</button>' +
+        '<button type="button" class="acav-tab" data-acav-tab="anilist" role="tab" aria-selected="false">🎴 AniList Avatar</button>' +
+        '<button type="button" class="acav-tab" data-acav-tab="waifu" role="tab" aria-selected="false">💖 Waifu List</button>' +
+        '<button type="button" class="acav-tab" data-acav-tab="signin" id="acavSigninTab" role="tab" aria-selected="false">⭐ Sign-in Photo</button>' +
+      '</div>' +
+      '<div class="acav-panels">' +
+        '<section class="acav-panel is-active" data-acav-panel="upload">' +
+          '<input type="file" id="acavFileInput" accept="image/*" hidden>' +
+          '<button type="button" class="acav-upload-btn" id="acavUploadBtn">📷 Choose image from device</button>' +
+          '<div class="acav-panel-note">JPG, PNG or WebP — resized locally into a small square avatar and saved in this browser.</div>' +
+          '<div class="acav-inline-msg" id="acavUploadMsg" aria-live="polite"></div>' +
+        '</section>' +
+        '<section class="acav-panel" data-acav-panel="anilist">' +
+          '<div class="acav-search-row"><input type="text" id="acavCharQuery" maxlength="40" autocomplete="off" placeholder="Search anime characters — Gojo, Naruto, Hinata…"></div>' +
+          '<div class="acav-source-row" role="group" aria-label="Character search sources">' +
+            '<button type="button" class="acav-source-btn is-active" data-acav-source="anilist" aria-pressed="true">AniList</button>' +
+            '<button type="button" class="acav-source-btn" data-acav-source="jikan" aria-pressed="false">MyAnimeList · Jikan</button>' +
+            '<button type="button" class="acav-source-btn" data-acav-source="kitsu" aria-pressed="false">Kitsu</button>' +
+          '</div>' +
+          '<div class="acav-grid" id="acavCharGrid" aria-live="polite"></div>' +
+          '<div class="acav-more-row"><span class="acav-char-status" id="acavCharStatus"></span><button type="button" class="acav-mini-btn" id="acavCharMore" hidden>Load more</button></div>' +
+        '</section>' +
+        '<section class="acav-panel" data-acav-panel="waifu">' +
+          '<div class="acav-panel-note">Pick a character from the site\'s Waifu List gallery.</div>' +
+          '<div class="acav-grid acav-waifu-grid" id="acavWaifuGrid"></div>' +
+        '</section>' +
+        '<section class="acav-panel" data-acav-panel="signin">' +
+          '<div class="acav-signin-card">' +
+            '<div class="acav-provider-preview" id="acavProviderPreview"></div>' +
+            '<div class="acav-signin-copy">' +
+              '<b id="acavProviderTitle">Sign-in photo</b>' +
+              '<span id="acavProviderText"></span>' +
+              '<button type="button" class="acav-upload-btn acav-provider-btn" id="acavUseProvider">Use sign-in photo</button>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+      '</div>' +
+      '<div class="acav-status" id="acavStatus" role="status" aria-live="polite"></div>' +
+      '<div class="acav-actions">' +
+        '<button type="button" class="acav-btn acav-btn-ghost" id="acavCancel">Cancel</button>' +
+        '<button type="button" class="acav-btn acav-btn-save" id="acavSave">Save Avatar</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(modal);
+  ACAV.modal = modal;
+
+  modal.addEventListener('click', function (e) {
+    /* Keep document-level account-menu close handlers from firing through the modal. */
+    e.stopPropagation();
+    if (e.target === modal) { closeAccountAvatarModal(); return; }
+    var tabBtn = e.target.closest && e.target.closest('[data-acav-tab]');
+    if (tabBtn && !tabBtn.disabled) { acavSetTab(tabBtn.getAttribute('data-acav-tab')); return; }
+    var srcBtn = e.target.closest && e.target.closest('[data-acav-source]');
+    if (srcBtn) {
+      ACAV.charSource = srcBtn.getAttribute('data-acav-source') || 'anilist';
+      ACAV.charList = [];
+      ACAV.charError = '';
+      ACAV.charHasNext = false;
+      acavSearchCharacters(true);
+      return;
+    }
+    var charTile = e.target.closest && e.target.closest('[data-acav-tile]');
+    if (charTile) {
+      var ci = parseInt(charTile.getAttribute('data-acav-tile'), 10);
+      var c = ACAV.charList[ci];
+      if (!c) return;
+      var curl = (c.image && (c.image.large || c.image.medium)) || '';
+      if (!curl) { acavSetStatus('That character art could not be loaded — try another.', 'error'); return; }
+      acavPickDraft('img:' + curl, 'anilist', String((c.name && c.name.full) || 'Anime character'));
+      return;
+    }
+    var waifuBtn = e.target.closest && e.target.closest('[data-acav-waifu]');
+    if (waifuBtn) {
+      var wi = parseInt(waifuBtn.getAttribute('data-acav-waifu'), 10);
+      var w = (typeof waifus !== 'undefined' && waifus[wi]) || null;
+      if (!w || !w.img) return;
+      acavPickDraft('img:' + w.img, 'waifu', String(w.name || 'Waifu character'));
+      return;
+    }
+    if (e.target.closest && e.target.closest('#acavUseProvider')) {
+      if (!googleAvatarValue()) { acavSetStatus('No sign-in photo is available — pick another source.', 'error'); return; }
+      acavPickDraft('', 'signin', acavProviderLabel() + ' sign-in photo');
+      return;
+    }
+    if (e.target.closest && e.target.closest('#acavUploadBtn')) {
+      var fi = modal.querySelector('#acavFileInput');
+      if (fi) fi.click();
+      return;
+    }
+    if (e.target.closest && e.target.closest('#acavCharMore')) { acavSearchCharacters(false); return; }
+    if (e.target.closest && e.target.closest('[data-acav-retry]')) { acavSearchCharacters(true); return; }
+    if (e.target.closest && e.target.closest('#acavCloseBtn')) { closeAccountAvatarModal(); return; }
+    if (e.target.closest && e.target.closest('#acavCancel')) { closeAccountAvatarModal(); return; }
+    if (e.target.closest && e.target.closest('#acavSave')) { acavSaveSelection(); return; }
+  });
+
+  var fi = modal.querySelector('#acavFileInput');
+  if (fi) fi.addEventListener('change', async function () {
+    var file = fi.files && fi.files[0];
+    fi.value = '';
+    var umsg = modal.querySelector('#acavUploadMsg');
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) {
+      if (umsg) { umsg.textContent = 'Please choose an image file.'; umsg.className = 'acav-inline-msg is-error'; }
+      return;
+    }
+    if (umsg) { umsg.textContent = 'Preparing image…'; umsg.className = 'acav-inline-msg'; }
+    try {
+      var dataUrl = await resizeAvatarImage(file, 128);
+      if (!dataUrl) throw new Error('Could not read that image');
+      acavPickDraft('img:' + dataUrl, 'upload', 'Uploaded photo');
+      if (umsg) { umsg.textContent = 'Image ready — tap Save Avatar to apply it.'; umsg.className = 'acav-inline-msg is-ok'; }
+    } catch (err) {
+      if (umsg) { umsg.textContent = 'Could not read that image. Try a JPG, PNG or WebP.'; umsg.className = 'acav-inline-msg is-error'; }
+    }
+  });
+
+  var qEl = modal.querySelector('#acavCharQuery');
+  if (qEl) qEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      acavSearchCharacters(true);
+    }
+  });
+  acavRenderWaifuGrid();
+  return modal;
+}
+
+function openAccountAvatarModal() {
+  if (!AUTH_USER) { chatToast('Sign in first to change your avatar ✨'); return; }
+  if (typeof chatToast === 'function') { try { if (document.getElementById('chatBox')) chatToast(''); } catch (e0) {} }
+  var modal = ensureAccountAvatarModal();
+  ACAV.returnFocus = document.activeElement;
+  ACAV.charSeq++;
+  ACAV.charBusy = false;
+  ACAV.charError = '';
+  ACAV.charList = [];
+  ACAV.charHasNext = false;
+  ACAV.charPage = 1;
+  ACAV.charQuery = '';
+  ACAV.charSource = 'anilist';
+  ACAV.saving = false;
+  var fi = modal.querySelector('#acavFileInput');
+  if (fi) fi.value = '';
+  var umsg = modal.querySelector('#acavUploadMsg');
+  if (umsg) { umsg.textContent = ''; umsg.className = 'acav-inline-msg'; }
+  acavSetStatus('');
+  var saveBtn = modal.querySelector('#acavSave');
+  if (saveBtn) saveBtn.disabled = false;
+  acavRefreshProviderUI();
+  acavResetDraft();
+  acavRenderWaifuGrid();
+  acavRenderCharGrid();
+  acavSetTab('upload');
+  modal.hidden = false;
+  document.body.classList.add('acav-open');
+  requestAnimationFrame(function () { modal.classList.add('is-open'); });
+  setTimeout(function () {
+    var b = modal.querySelector('#acavUploadBtn');
+    if (b) { try { b.focus(); } catch (e) {} }
+  }, 60);
+}
+function closeAccountAvatarModal() {
+  if (!ACAV.modal || ACAV.modal.hidden) return;
+  ACAV.modal.classList.remove('is-open');
+  ACAV.modal.hidden = true;
+  document.body.classList.remove('acav-open');
+  ACAV.charSeq++;
+  ACAV.charBusy = false;
+  var focusEl = ACAV.returnFocus;
+  ACAV.returnFocus = null;
+  if (focusEl && focusEl.focus) { try { focusEl.focus(); } catch (e) {} }
+}
+
+function initAccountProfileUI() {
+  if (window.__accountProfileUIWired) return;
+  window.__accountProfileUIWired = true;
+  var editBtn = document.getElementById('accountNameEditBtn');
+  if (editBtn) editBtn.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var ed = document.getElementById('accountNameEditor');
+    if (ed && !ed.hidden) resetAccountNameEditor();
+    else openAccountNameEditor();
+  });
+  var saveBtn = document.getElementById('accountNameSaveBtn');
+  if (saveBtn) saveBtn.addEventListener('click', function (e) { e.preventDefault(); saveAccountNameFromEditor(); });
+  var cancelBtn = document.getElementById('accountNameCancelBtn');
+  if (cancelBtn) cancelBtn.addEventListener('click', function (e) { e.preventDefault(); resetAccountNameEditor(); });
+  var nameInput = document.getElementById('accountNameInput');
+  if (nameInput) nameInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); saveAccountNameFromEditor(); }
+    else if (e.key === 'Escape') { e.preventDefault(); resetAccountNameEditor(); }
+  });
+  var changeBtn = document.getElementById('accountChangeAvatarBtn');
+  if (changeBtn) changeBtn.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    openAccountAvatarModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    if (ACAV.modal && !ACAV.modal.hidden) { e.preventDefault(); closeAccountAvatarModal(); }
+  });
+}
 function initGoogleAuth() {
   var btn = document.getElementById('accountBtn');
   var popBtn = document.getElementById('accountPopBtn');
@@ -11564,6 +12472,7 @@ function initGoogleAuth() {
     gsiClosePop();
   });
 
+  initAccountProfileUI();
   renderAccountUI();
   authReportRedirectError();
 

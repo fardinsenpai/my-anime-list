@@ -38,7 +38,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="CSS/style.css?v=202612220007">
+  <link rel="stylesheet" href="CSS/style.css?v=202612230001">
   <link rel="stylesheet" href="CSS/theme-light.css?v=202612150009">
   <link rel="stylesheet" href="CSS/features.css?v=202612150009">
   <link rel="stylesheet" href="CSS/chat-styles.css?v=202612150009">
@@ -47,7 +47,7 @@
   <link rel="stylesheet" href="CSS/tournament.css?v=202612150009">
 <link rel="stylesheet" href="CSS/search-suggest.css?v=202612150009">
 <link rel="stylesheet" href="CSS/anime-games.css?v=202612150009">
-  <link rel="stylesheet" href="CSS/voice/voice.css?v=202612220001">
+  <link rel="stylesheet" href="CSS/voice/voice.css?v=202612230001">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Exo+2:wght@400;600;700&family=Yuji+Syuku&family=Bangers&family=Poppins:wght@400;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet">
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5K9SC6DG"></script>
   <script>
@@ -87,15 +87,38 @@
         <span class="account-av" id="accountAv" hidden></span>
         <span class="account-txt" id="accountTxt">Sign in</span>
       </button>
-      <div class="account-pop" id="accountPop" hidden>
+      <div class="account-pop" id="accountPop" hidden role="dialog" aria-label="Player profile">
+        <div class="account-pop-glow" aria-hidden="true"></div>
         <div class="account-pop-head">
-          <span class="account-pop-av" id="accountPopAv" hidden></span>
-          <div>
-            <div class="account-pop-name" id="accountPopName">—</div>
-            <div class="account-pop-mail" id="accountPopMail">—</div>
-            <div class="account-pop-uid" id="accountPopUid" hidden></div>
+          <div class="account-pop-av-wrap">
+            <span class="account-pop-av" id="accountPopAv" hidden></span>
+            <span class="account-pop-role">PLAYER</span>
           </div>
+          <div class="account-pop-name-row">
+            <div class="account-pop-name" id="accountPopName">—</div>
+            <button class="account-pop-pencil" id="accountNameEditBtn" type="button" aria-label="Edit player name" title="Edit name">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20h4.2L19.4 8.8a2.1 2.1 0 0 0 0-3L18.2 4.6a2.1 2.1 0 0 0-3 0L4 15.8V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.6 6.2l4.2 4.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            </button>
+          </div>
+          <div class="account-pop-mail-label">Email / Mobile</div>
+          <div class="account-pop-mail" id="accountPopMail">—</div>
+          <div class="account-pop-uid" id="accountPopUid" hidden></div>
+          <div class="account-pop-name-editor" id="accountNameEditor" hidden>
+            <label for="accountNameInput">Player name</label>
+            <div class="account-pop-edit-row">
+              <input id="accountNameInput" type="text" maxlength="40" autocomplete="name" placeholder="Your name">
+              <button id="accountNameSaveBtn" type="button">Save</button>
+              <button id="accountNameCancelBtn" type="button">Cancel</button>
+            </div>
+            <div class="account-pop-msg" id="accountNameMsg" aria-live="polite"></div>
+          </div>
+          <button class="account-pop-change" id="accountChangeAvatarBtn" type="button">
+            <span class="account-pop-change-ic" aria-hidden="true">🎴</span>
+            <span class="account-pop-change-txt"><b>Change Avatar</b><small>Upload · AniList · Waifu List · Sign-in photo</small></span>
+            <span class="account-pop-change-arrow" aria-hidden="true">›</span>
+          </button>
         </div>
+        <div class="account-pop-note" id="accountPopNote" aria-live="polite" hidden></div>
         <button class="account-pop-btn" id="accountPopBtn" type="button"><svg class="account-pop-ic" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3.4v8.2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M6.9 6.6a7.6 7.6 0 1 0 10.2 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg><span>Sign out</span></button>
       </div>
 
@@ -1894,10 +1917,15 @@
         </div>
         <div class="cs-note">◀ ▶ moves 3 avatars at a time · 9 presets in total.</div>
 
-        <div class="cs-sec">🎴 Anime characters <span class="cs-src=">AniList</span></div>
+        <div class="cs-sec">🎴 Anime characters <span class="cs-src">AniList · MyAnimeList · Kitsu</span></div>
         <div class="cs-search">
           <input type="text" id="awCharQuery" placeholder="Search a character — naruto, levi, goku…" onkeydown="if(event.key==='Enter'){event.preventDefault();searchCharacters('awCharQuery');}">
           <button type="button" onclick="searchCharacters('awCharQuery')" aria-label="Search characters">🔎</button>
+        </div>
+        <div class="av-sources" role="group" aria-label="Character search sources">
+          <button type="button" class="av-source-btn on" data-char-source="anilist" onclick="searchCharacterSource('anilist','awCharQuery')">AniList</button>
+          <button type="button" class="av-source-btn" data-char-source="jikan" onclick="searchCharacterSource('jikan','awCharQuery')">MyAnimeList · Jikan</button>
+          <button type="button" class="av-source-btn" data-char-source="kitsu" onclick="searchCharacterSource('kitsu','awCharQuery')">Kitsu</button>
         </div>
         <div class="av-grid" data-char-target="my" id="awCharGrid"></div>
         <div class="cs-actions">
@@ -1918,11 +1946,11 @@
 <script src="JS/site-knowledge.js?v=202612150009"></script>
 <script src="JS/anime-data.js?v=202612150009"></script>
 <script src="JS/watch-links.js?v=202612150009"></script>
-<script src="JS/script.js?v=202612220006"></script>
+<script src="JS/script.js?v=202612230001"></script>
 <script src="JS/login-otp.js?v=202612150009"></script>
 <script src="JS/wishlist.js?v=202612150009"></script>
 <script src="JS/chat-cloud.js?v=202612150009"></script>
-<script src="JS/voice/voice.js?v=202612220005"></script>
+<script src="JS/voice/voice.js?v=202612230001"></script>
 
 <!-- === 💖 WISH LIST === -->
 <div class="wl-overlay" id="wlOverlay" hidden>
