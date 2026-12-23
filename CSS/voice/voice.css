@@ -341,6 +341,36 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.vc-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 2px;
+  min-width: 0;
+}
+.vc-identity-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: #d9ecff;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vc-identity-label {
+  color: #7ef7ff;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+.vc-identity-chip b {
+  font-weight: 800;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #voiceAvatarPanel.is-listening .vc-sub { color: #2ee6a8; }
 #voiceAvatarPanel.is-paused .vc-sub { color: #ffd700; }
 

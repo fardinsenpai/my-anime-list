@@ -145,8 +145,8 @@
       '<div class="vc-head-meta">' +
         '<div class="vc-title"><span class="vc-title-main">Voice Control</span> <span class="vc-name-tag" id="vcNameTag">(Default)</span></div>' +
         '<div class="vc-identity" id="vcIdentity">' +
-          '<span class="vc-identity-chip"><span class="vc-identity-label">Avatar</span> <b id="vcAvatarName">Default</b></span>' +
-          '<span class="vc-identity-chip"><span class="vc-identity-label">Voice</span> <b id="vcVoiceName">Naruto Uzumaki</b></span>' +
+          '<div class="vc-identity-chip"><span class="vc-identity-label">Avatar:</span> <b id="vcAvatarName">Default</b></div>' +
+          '<div class="vc-identity-chip"><span class="vc-identity-label">Voice:</span> <b id="vcVoiceName">Naruto Uzumaki</b></div>' +
         '</div>' +
         '<div class="vc-sub" id="vcSub">Ready · tap Start or type a command</div>' +
       '</div>' +

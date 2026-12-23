@@ -6883,7 +6883,73 @@ body.perf-no-glow .owner-hero img { transition: none !important; }
   .avw-card .av-nav { height: 64px; }
 }
 
-.account-pop-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.account-pop-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+.account-pop-av-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-pop-role {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 1px;
+  color: #8f8fa6;
+}
+.account-pop-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-pop-pencil {
+  background: none;
+  border: none;
+  padding: 4px;
+  color: #8f8fa6;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.account-pop-pencil:hover { color: #F5C518; }
+.account-pop-mail-label {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 0.8px;
+  color: #6e6e88;
+  margin-bottom: 2px;
+}
+.account-pop-change {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  margin-top: 8px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.2s;
+}
+.account-pop-change:hover { background: rgba(255,255,255,0.1); }
+.account-pop-change-txt {
+  display: flex;
+  flex-direction: column;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.8rem;
+  flex: 1;
+}
+.account-pop-change-txt small {
+  color: #8f8fa6;
+  font-size: 0.7rem;
+}
+.account-pop-change-arrow { font-size: 1.2rem; color: #8f8fa6; }
 .account-pop-av {
   width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
