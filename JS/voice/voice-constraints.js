@@ -71,6 +71,10 @@
         '<span class="vthought-title">Did you mean' + (choices.length > 1 ? ' one of these' : '') + '?</span>' +
       '</div>' +
       '<div class="vthought-options">' + buttonsHtml + '</div>' +
+      '<div class="vthought-timer" aria-live="off">' +
+        '<span class="vthought-timer-bar"><i data-vthought-timer-bar></i></span>' +
+        '<span class="vthought-timer-text" data-vthought-timer></span>' +
+      '</div>' +
       '<div class="vthought-foot">' +
         '<span class="vthought-hint">' + (choices.length > 1 ? 'Pick the right command' : 'Tap the bubble to run it') + '</span>' +
         '<button type="button" class="vthought-cancel" data-vthought-cancel="1">Cancel</button>' +
@@ -86,6 +90,7 @@
     var done = false;
     var placeRaf = null;
     var timeoutId = null;
+    var countdownId = null;
     var resizeObserver = null;
     var mutationObserver = null;
 
@@ -170,6 +175,7 @@
       if (done) return false;
       done = true;
       if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+      if (countdownId) { clearInterval(countdownId); countdownId = null; }
       if (placeRaf != null) { cancelRaf(placeRaf); placeRaf = null; }
       window.removeEventListener('resize', schedulePlace);
       window.removeEventListener('orientationchange', schedulePlace);
@@ -261,9 +267,27 @@
     });
 
     activeCleanup = cleanup;
+    var totalMs = Math.max(1000, parseInt(opts.timeout, 10) || 9000);
+    var endsAt = Date.now() + totalMs;
+    var timerText = bubble.querySelector('[data-vthought-timer]');
+    var timerFill = bubble.querySelector('[data-vthought-timer-bar]');
+    function tickCountdown() {
+      if (done) return;
+      var leftMs = Math.max(0, endsAt - Date.now());
+      var secs = Math.max(1, Math.ceil(leftMs / 1000));
+      if (timerText) timerText.textContent = 'Auto-close in ' + secs + 's';
+      if (timerFill) timerFill.style.width = Math.max(0, Math.min(100, (leftMs / totalMs) * 100)).toFixed(1) + '%';
+      if (leftMs <= 0) {
+        if (countdownId) { clearInterval(countdownId); countdownId = null; }
+        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        cleanup(false);
+      }
+    }
+    tickCountdown();
+    countdownId = setInterval(tickCountdown, 100);
     timeoutId = setTimeout(function () {
       cleanup(false);
-    }, opts.timeout || 9000);
+    }, totalMs + 150);
     return true;
   }
 

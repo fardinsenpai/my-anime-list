@@ -389,6 +389,13 @@
       desc: 'Two anime, one bracket. Who wins the power fight? Ten rounds of bracket action.' },
     { key: 'genre', title: 'Genre Rush', icon: '🏷️', tag: 'QUICK',
       desc: 'Fifteen seconds a card. Which genre does this anime belong to?' },
+    /* ═══════════ NEW GUESS GAMES ═══════════ */
+    { key: 'dialogue', title: 'Guess the Dialogue', icon: '🎙️', tag: 'DIALOGUE',
+      desc: 'A famous anime line appears in English, Japanese or Hindi. Guess which character spoke it in five rounds.' },
+    { key: 'animewords', title: 'Anime in Words', icon: '🧩', tag: 'CLUE WORDS',
+      desc: 'One special clue word, one anime title. 400+ curated words from easy to very hard - search your answer.' },
+    { key: 'nameanime', title: 'Name of an Anime', icon: '🎬', tag: 'PROMPTS',
+      desc: 'Random prompts: starting letter, ending letter, word count, common words or numbers. Skip shows only the top 3.' },
     { key: 'arcade', title: 'Action Arcade', icon: '🕹️', tag: 'ITCH.IO',
       desc: 'Real action and anime games from itch.io, playable right here. Some come with their source code.' },
     /* ═══════════ 2-PLAYER MINI-GAMES ═══════════ */
@@ -446,6 +453,9 @@
     fight: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3L9 15h6l-3 10 11-13h-6z"/><path d="M6 24l3 3M26 24l-3 3"/></svg>',
     power: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10v12M23 10v12M12 16h8"/><path d="M5 11v10M27 11v10"/></svg>',
     genre: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14L14 4l12 12-10 10z"/><circle cx="11.5" cy="10.5" r="1.7" fill="currentColor" stroke="none"/></svg>',
+    dialogue: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="4" width="10" height="16" rx="5"/><path d="M7 15a9 9 0 0 0 18 0M16 24v4M11 28h10"/><path d="M4 11c1.5 1.5 1.5 4.5 0 6M28 11c-1.5 1.5-1.5 4.5 0 6" opacity=".6"/></svg>',
+    animewords: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h22v14H14l-6 5v-5H5z"/><path d="M11 12h10M11 16h6"/><circle cx="24" cy="23" r="4"/><path d="M27 26l3 3"/></svg>',
+    nameanime: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="24" height="18" rx="3"/><path d="M9 12h7M9 17h4M9 21h6"/><path d="M20 12l4 4-4 4M24 16h-5"/></svg>',
     arcade: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="12" width="25" height="16" rx="4"/><path d="M12 16v4M10 18h4"/><circle cx="21" cy="18" r="2.6"/></svg>',
     relic: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="10"/><path d="M6 22l8-8M26 22l-8-8"/><path d="M10 14l-2 8M22 14l2 8"/><circle cx="14" cy="10" r="4"/></svg>',
     tug: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16h20"/><path d="M10 20l4-10M22 20l-4-10"/><path d="M14 6l8 12"/><path d="M18 6l-8 12"/></svg>',
@@ -509,6 +519,9 @@
     kunai: ['Wait for the STRIKE signal — do not tap early.', 'Tap as soon as STRIKE appears.', 'Early taps lose the round.', 'Best of five rounds wins the duel.'],
     ttt: ['Take turns placing kunai and shuriken on the 3×3 grid.', 'Claim a cell that is still empty.', 'Align three marks in a row, column or diagonal to win.', 'If the grid fills with no winner, it is a draw.'],
     quote: ['Read the emoji clue shown on screen.', 'Type the anime title it points to.', 'A correct answer scores a point; a wrong one passes the turn.', 'Best of seven rounds wins.'],
+    dialogue: ['A famous anime dialogue appears in English, Japanese or Hindi.', 'Read or replay the line, then type the character who spoke it.', 'Spelling is forgiving - minor typos count as correct.', 'Five rounds, one point each. Use Skip if you are stuck.'],
+    animewords: ['One special clue word is shown - it belongs to one anime.', 'Type the anime title in the search-style answer box and press SUBMIT.', 'Minor spelling mistakes are accepted as correct.', 'Five rounds, one point each. Easy and very hard clues are mixed.'],
+    nameanime: ['A random prompt appears: starting letter, ending letter, word count, common word or number.', 'Type any anime title that fits the prompt - multiple answers may be valid.', 'Spelling is forgiving; any matching title is accepted.', 'Skip shows only the top 3 matching answers, not the whole list. Five rounds.'],
     arcade: ['Browse the itch.io arcade cabinets.', 'Press NEXT GAME to see another action title.', 'Open a game in an embedded frame, or open itch.io in a new tab.', 'No account is needed to play.']
   };
 
@@ -690,7 +703,7 @@
         window.GameUid.isTaken(uid, current.uid).then(function (taken) {
           if (taken) throw new Error('That UID is already in use.');
           error.textContent = 'Saving…';
-          return window.GameUid.updateProfile({ uid: uid, name: name, avatar: selectedAvatar });
+          return window.GameUid.updateProfile({ uid: uid, oldUid: current.uid || '', name: name, avatar: selectedAvatar });
         }).then(function (updated) {
           player = Object.assign({}, current, updated);
           writePlayer(player);
@@ -1506,6 +1519,11 @@
       if (host) host.innerHTML = boardHtml(rows, 'No scores yet - be the first!', 'row');
     });
 
+    var matchReviews = '';
+    [a, b].forEach(function (r) {
+      if (!r || !Array.isArray(r.history) || !r.history.length) return;
+      matchReviews += summaryHtml(r.history, r.player.name + ' · ROUND REVIEW');
+    });
     ['agHud', 'agQType', 'agInRow', 'agSkipRow', 'agNextRow'].forEach(function (id) {
       var c = wrap.querySelector('#' + id); if (c) c.hidden = true;
     });
@@ -1517,6 +1535,7 @@
         '<div class="ag-match-scores">' + row(a) + row(b) + '</div>' +
         '<div class="ag-result-time">Higher score wins — tie goes to less time</div>' +
         '<div class="ag-saved-note" id="agSavedNote">Checking the leaderboard…</div>' +
+        matchReviews +
         '<div class="ag-result-actions">' +
           '<button class="ag-btn ag-btn--go" id="agAgain">PLAY AGAIN</button>' +
           '<button class="ag-btn ag-btn--ghost" id="agBackHub">ALL GAMES</button>' +
@@ -1545,10 +1564,13 @@
       clickFreshStart();
     });
   }
-  function finishRoomSeries(key, score, wrap, max) {
+  function finishRoomSeries(key, score, wrap, max, history) {
     var runMs = elapsedMs();
     stopTimer();
-    roomSeries.results.push({ key: key, score: score, max: max, ms: runMs });
+    roomSeries.results.push({
+      key: key, score: score, max: max, ms: runMs,
+      history: Array.isArray(history) ? history.slice() : []
+    });
     var isLast = roomSeries.index + 1 >= roomSeries.games.length;
     if (window.GameRooms && typeof window.GameRooms.pushResult === 'function') {
       window.GameRooms.pushResult(
@@ -1567,12 +1589,14 @@
     if (overall) overall.hidden = false;
     var completed = roomSeries.index + 1;
     if (completed < roomSeries.games.length) {
+      var seriesReview = summaryHtml(summaryForGame(GAME_BY_KEY[key], score, max, history));
       wrap.querySelector('#agStage').innerHTML =
         '<div class="ag-result ag-room-series-result">' +
           '<div class="ag-result-bubble">' + esc(GAME_BY_KEY[key].title) + ' complete</div>' +
           '<div class="ag-result-score">' + score + ' / ' + max + '</div>' +
           '<p class="ag-start-note">' + esc(roomSeries.mode === 'tournament' ? 'Tournament round ' : 'Series game ') +
             completed + ' of ' + roomSeries.games.length + '</p>' +
+          seriesReview +
           '<button class="ag-btn ag-btn--go" id="agSeriesNext">NEXT GAME ▸</button>' +
         '</div>';
       wrap.querySelector('#agSeriesNext').onclick = function () {
@@ -1649,6 +1673,32 @@
     var details = completedBoth
       ? 'Higher score wins; ties go to the faster finish.'
       : esc(otherPlayer.name) + ' is still playing';
+    var localReview = [];
+    (roomSeries.results || []).forEach(function (result) {
+      if (!result || !Array.isArray(result.history) || !result.history.length) return;
+      var gameTitle = GAME_BY_KEY[result.key] ? GAME_BY_KEY[result.key].title : result.key;
+      result.history.forEach(function (item) {
+        var copy = Object.assign({}, item);
+        if (roomSeries.games.length > 1) copy.question = gameTitle + ' · ' + (copy.question || 'Round');
+        localReview.push(copy);
+      });
+    });
+    if (!localReview.length) {
+      (roomSeries.results || []).forEach(function (result) {
+        if (!result) return;
+        var g = GAME_BY_KEY[result.key];
+        localReview.push({
+          question: (g ? g.title : result.key) + (roomSeries.games.length > 1 ? ' — full run' : ''),
+          yourAnswer: result.score + ' / ' + result.max + ' points',
+          correctAnswer: 'Best possible: ' + result.max + ' / ' + result.max + ' points',
+          correct: result.score >= result.max,
+          neutral: true,
+          yourLabel: 'Your result',
+          rightLabel: 'Goal'
+        });
+      });
+    }
+    var roomReviewHtml = summaryHtml(localReview, 'YOUR ROUND REVIEW');
     var stage = roomSeries.wrap.querySelector('#agStage');
     if (!stage) return;
     stage.innerHTML =
@@ -1661,6 +1711,7 @@
             : '<div class="ag-room-still-playing">' + details + '</div>') +
         '</div>' +
         (completedBoth ? '<div class="ag-result-time">' + details + '</div>' : '') +
+        roomReviewHtml +
         '<div class="ag-room-final-actions">' +
           (completedBoth
             ? '<button class="ag-btn ag-btn--go" id="agRoomSeriesAgain">PLAY AGAIN</button>' +
@@ -1906,7 +1957,8 @@
 
     var api = {
       stage: stage, wrap: wrap, key: key, score: 0, round: 0, rounds: 5,
-      finish: function (score, max) { finishGame(key, score, wrap, max); }
+      history: [], _historySlots: {},
+      finish: function (score, max) { finishGame(key, score, wrap, max, api.history); }
     };
 
     /* the skip strip: the text and the red stickman are the same button */
@@ -2172,9 +2224,11 @@
   function answerRow(api, id, placeholder, onSubmit, withSkip, opts) {
     opts = opts || {};
     var host = (api.wrap && api.wrap.querySelector('#agInRow')) || api.stage;
+    var inputType = opts.type === 'search' ? 'search' : 'text';
+    var inputPlaceholder = placeholder || 'My Guess';
     host.innerHTML =
       '<div class="ag-answer-row">' +
-        '<input class="ag-answer-input" id="' + id + '" type="text" placeholder="My Guess" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="My Guess">' +
+        '<input class="ag-answer-input" id="' + id + '" type="' + inputType + '" placeholder="' + esc(inputPlaceholder) + '" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="' + esc(inputPlaceholder) + '">' +
         '<button class="ag-btn ag-btn--go" id="' + id + 'Go">SUBMIT</button>' +
       '</div>';
     var input = host.querySelector('#' + id);
@@ -2348,6 +2402,10 @@
       '</div>';
     answerRow(api, 'agCardInput', 'Type the anime title…', function (v) {
       var ok = answerMatches(v, api.answer, api.alt);
+      recordHistory(api, {
+        question: 'Clue: ' + api.clues.slice(0, api.clueIndex + 1).join(' • '),
+        yourAnswer: v, correctAnswer: api.answer, correct: ok, skipped: v == null
+      });
       if (ok) {
         api.score += Math.max(0, Math.round(api.points * 10) / 10);
         api.stage.insertAdjacentHTML('beforeend',
@@ -2457,6 +2515,10 @@
       '</div>';
     answerRow(api, 'agCharInput', 'Type the character name…', function (v) {
       var ok = answerMatches(v, api.answer, api.alt);
+      recordHistory(api, {
+        question: 'Who is this? (' + c.anime + (c.role ? ' · ' + c.role : '') + ')',
+        yourAnswer: v, correctAnswer: c.name + ' (' + c.anime + ')', correct: ok, skipped: v == null
+      });
       if (ok) {
         api.score++;
         api.stage.insertAdjacentHTML('beforeend',
@@ -2521,6 +2583,10 @@
       '<div class="ag-emoji-meta">' + (genre ? '<span class="ag-emoji-genre">' + esc(genre) + '</span>' : '') + (year ? '<span class="ag-emoji-year">' + year + '</span>' : '') + '</div>';
     answerRow(api, 'agEmojiInput', 'Type the anime title…', function (v) {
       var ok = answerMatches(v, api.answer, api.alt);
+      recordHistory(api, {
+        question: 'Emoji: ' + (sets[title] || []).join(' '),
+        yourAnswer: v, correctAnswer: api.answer, correct: ok, skipped: v == null
+      });
       if (ok) {
         api.score++;
         api.stage.insertAdjacentHTML('beforeend', '<div class="ag-verdict ok">Correct! <b>' + esc(api.answer) + '</b></div>');
@@ -2569,9 +2635,19 @@
       '</div>';
     /* the red strip skips: it gives the call away through the LOL line */
     api._answerText = api.truth ? 'TRUE' : 'FALSE';
-    api._onSkip = function () { skipVerdict(api, api._answerText, nextTfRound); };
+    api._onSkip = function () {
+      recordHistory(api, {
+        question: f[0], yourAnswer: 'Skipped', correctAnswer: api._answerText,
+        correct: false, skipped: true
+      });
+      skipVerdict(api, api._answerText, nextTfRound);
+    };
     function answered(said) {
       var ok = (said === api.truth);
+      recordHistory(api, {
+        question: f[0], yourAnswer: said ? 'TRUE' : 'FALSE', correctAnswer: api._answerText,
+        correct: ok, skipped: false
+      });
       if (ok) api.score++;
       var explanation = String(f[2] || (api.truth
         ? 'The statement matches the anime canon.'
@@ -2621,6 +2697,7 @@
            guess always use the same letters, so the length always matches */
         api.word = picked.title.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
         api.guesses = [];
+        api._wordleSeq = 1;
         api.round = 1;
         api.rounds = 6;
         drawWordle(api);
@@ -2666,6 +2743,12 @@
         '</div>');
       revealFeedback(api);
       if (win || api.guesses.length >= 6) {
+        recordHistory(api, {
+          slot: 'wordle:' + (api._wordleSeq || 1),
+          question: 'Guess the title (' + want.length + ' letters)',
+          yourAnswer: api.guesses.map(function (g) { return String(g).toUpperCase(); }).join(' → '),
+          correctAnswer: api.answer, correct: win, skipped: false
+        });
         setTimeout(function () { api.finish(win ? 1 : 0, 1); }, HOLD_WRONG);
       } else {
         setTimeout(function () { drawWordle(api); }, 1400);
@@ -2674,6 +2757,11 @@
     /* skip reveals the answer and moves to a fresh title instead of sticking
        on a fake result card */
     api._onSkip = function () {
+      recordHistory(api, {
+        slot: 'wordle:' + (api._wordleSeq || 1),
+        question: 'Guess the title (' + api.word.replace(/ /g, '').length + ' letters)',
+        yourAnswer: 'Skipped', correctAnswer: api.answer, correct: false, skipped: true
+      });
       skipVerdict(api, api.answer, function (a) { nextWordleRound(a); });
     };
   }
@@ -2688,6 +2776,7 @@
     api.answer = picked.title;
     api.word = picked.title.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
     api.guesses = [];
+    api._wordleSeq = (api._wordleSeq || 1) + 1;
     api.round = 1;
     drawWordle(api);
   }
@@ -2733,6 +2822,10 @@
       '<div class="ag-scramble ag-scramble--words">' + esc(mixed) + '</div>';
     answerRow(api, 'agScrambleInput', 'Type the title…', function (v) {
       var ok = answerMatches(v, api.answer, api.alt);
+      recordHistory(api, {
+        question: 'Unscramble: ' + mixed,
+        yourAnswer: v, correctAnswer: api.answer, correct: ok, skipped: v == null
+      });
       if (ok) {
         api.score++;
         api.stage.insertAdjacentHTML('beforeend', '<div class="ag-verdict ok">Correct! <b>' + esc(api.answer) + '</b></div>');
@@ -2773,6 +2866,10 @@
       '<div class="ag-prompt">What is the Anime name?</div>';
     answerRow(api, 'agInitialsInput', 'Type the anime title…', function (v) {
       var ok = answerMatches(v, api.answer, api.alt);
+      recordHistory(api, {
+        question: 'Initials: ' + initialsDisplay + ' · ' + hint,
+        yourAnswer: v, correctAnswer: api.answer, correct: ok, skipped: v == null
+      });
       if (ok) {
         api.score++;
         var sc = api.wrap && api.wrap.querySelector('#agHudScore');
@@ -2787,6 +2884,336 @@
   }
 
 
+
+  /* ══════════════════════════════════════════════════════════════════════
+     7B. GUESS THE DIALOGUE — curated EN / JA / HI lines, 5 rounds
+     ══════════════════════════════════════════════════════════════════════ */
+  function dialogueStopSpeech() {
+    try { if (window.speechSynthesis && window.speechSynthesis.cancel) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function dialogueLanguageLabel(lang) {
+    if (lang === 'ja') return '日本語 · Japanese';
+    if (lang === 'hi') return 'हिन्दी · Hindi';
+    return 'English';
+  }
+  function dialogueSpeak(item, orb, btn) {
+    dialogueStopSpeech();
+    if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
+      if (btn) btn.textContent = '🔇 Audio not supported';
+      return;
+    }
+    try {
+      var u = new window.SpeechSynthesisUtterance(item.text);
+      u.lang = item.lang === 'ja' ? 'ja-JP' : (item.lang === 'hi' ? 'hi-IN' : 'en-US');
+      u.rate = item.lang === 'en' ? 0.94 : 0.84;
+      u.pitch = 1;
+      var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      var wanted = u.lang.slice(0, 2).toLowerCase();
+      var voice = null;
+      for (var i = 0; i < voices.length; i++) {
+        if (String(voices[i].lang || '').toLowerCase().indexOf(wanted) === 0) { voice = voices[i]; break; }
+      }
+      if (voice) u.voice = voice;
+      if (orb) orb.classList.add('is-speaking');
+      if (btn) btn.classList.add('is-playing');
+      var finish = function () {
+        if (orb) orb.classList.remove('is-speaking');
+        if (btn) btn.classList.remove('is-playing');
+      };
+      u.onend = finish;
+      u.onerror = finish;
+      window.speechSynthesis.speak(u);
+    } catch (e) {
+      if (orb) orb.classList.remove('is-speaking');
+      if (btn) btn.classList.remove('is-playing');
+    }
+  }
+  function buildDialogueGame(api) {
+    startScreen(api, 'dialogue', 'GUESS THE DIALOGUE',
+      'A famous anime dialogue appears in English, Japanese or Hindi. Read it, listen to it, and name the character who spoke it. Spelling is forgiving.',
+      'agDialogueStart', function () {
+        var pool = (window.ANIME_DIALOGUES || []).filter(function (d) { return d && d.text && d.speaker; });
+        if (!pool.length) {
+          api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">Dialogue list missing</div>' +
+            '<p class="ag-start-note">The curated dialogue pool could not be loaded.</p></div>';
+          return;
+        }
+        api.pool = pool;
+        api.round = 0;
+        api.rounds = 5;
+        api.score = 0;
+        nextDialogueRound(api);
+      });
+  }
+  function nextDialogueRound(api) {
+    dialogueStopSpeech();
+    if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
+    api.round++;
+    var item = pickQuestion(api.pool, function (d) { return d.speaker + '|' + d.text; });
+    if (!item) return api.finish(api.score, api.rounds);
+    api.answer = item.speaker;
+    api.alt = item.alt || [];
+    api._roundItem = item;
+    var lang = item.lang || 'en';
+    api.stage.innerHTML = roundHead(api, 'Round ' + api.round + ' of ' + api.rounds + ' · Guess the speaker') +
+      '<div class="ag-dialogue">' +
+        '<div class="ag-dialogue-orb" id="agDialogueOrb" aria-hidden="true">' +
+          '<span class="ag-dialogue-rays"></span>' +
+          '<span class="ag-dialogue-ring"></span>' +
+          '<span class="ag-dialogue-core">?</span>' +
+        '</div>' +
+        '<div class="ag-dialogue-meta">' +
+          '<span class="ag-dialogue-lang">' + esc(dialogueLanguageLabel(lang)) + '</span>' +
+          '<span class="ag-dialogue-rounddots" aria-hidden="true">' +
+            [1, 2, 3, 4, 5].map(function (n) {
+              return '<i class="' + (n <= api.round ? 'is-on' : '') + (n === api.round ? ' is-now' : '') + '"></i>';
+            }).join('') +
+          '</span>' +
+        '</div>' +
+        '<div class="ag-dialogue-card">' +
+          '<div class="ag-dialogue-text">“' + esc(item.text) + '”</div>' +
+          (item.romaji ? '<div class="ag-dialogue-romaji">' + esc(item.romaji) + '</div>' : '') +
+          (item.translation ? '<div class="ag-dialogue-trans">' + esc(item.translation) + '</div>' : '') +
+        '</div>' +
+        '<button type="button" class="ag-dialogue-replay" id="agDialogueReplay">🔊 Play again</button>' +
+      '</div>';
+    var orb = api.stage.querySelector('#agDialogueOrb');
+    var replay = api.stage.querySelector('#agDialogueReplay');
+    if (replay) {
+      replay.onclick = function () {
+        replay.textContent = '🔊 Play again';
+        dialogueSpeak(item, orb, replay);
+      };
+    }
+    scheduleMiniTimeout(function () {
+      if (api.stage && api.stage.querySelector('#agDialogueOrb') === orb) dialogueSpeak(item, orb, replay);
+    }, 280);
+    answerRow(api, 'agDialogueInput', 'Type the character name…', function (v) {
+      silenceOrb();
+      var ok = answerMatches(v, api.answer, api.alt);
+      recordHistory(api, {
+        question: '“' + item.text + '”',
+        yourAnswer: v, correctAnswer: item.speaker + ' (' + item.anime + ')',
+        correct: ok, skipped: v == null
+      });
+      if (ok) {
+        api.score++;
+        var sc = api.wrap && api.wrap.querySelector('#agHudScore');
+        if (sc) sc.textContent = api.score;
+        api.stage.insertAdjacentHTML('beforeend',
+          '<div class="ag-verdict ok">Correct! <b>' + esc(item.speaker) + '</b> · ' + esc(item.anime) + '</div>');
+        revealFeedback(api);
+        scheduleMiniTimeout(function () { nextDialogueRound(api); }, HOLD_RIGHT);
+      } else {
+        wrongAnswer(api, item.speaker + ' (' + item.anime + ')', nextDialogueRound);
+      }
+    }, true, { search: false });
+    function silenceOrb() {
+      dialogueStopSpeech();
+      if (orb) orb.classList.remove('is-speaking');
+      if (replay) replay.classList.remove('is-playing');
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     7C. ANIME IN WORDS — 400+ curated special clue words, 5 rounds
+     ══════════════════════════════════════════════════════════════════════ */
+  function buildAnimeWordsGame(api) {
+    var clueMap = window.ANIME_WORD_CLUES || {};
+    var altMap = window.ANIME_WORD_ALTS || {};
+    var entries = Object.keys(clueMap).map(function (clue) {
+      var answer = clueMap[clue];
+      return { clue: clue, answer: answer, alt: altMap[answer] || [] };
+    });
+    startScreen(api, 'animewords', 'ANIME IN WORDS',
+      'One special clue word, one anime. Type the title in the search box - easy words hide famous series and hard words test a true fan.',
+      'agWordsStart', function () {
+        if (!entries.length) {
+          api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">Clue list missing</div>' +
+            '<p class="ag-start-note">The curated clue word list could not be loaded.</p></div>';
+          return;
+        }
+        api.pool = entries;
+        api.round = 0;
+        api.rounds = 5;
+        api.score = 0;
+        nextWordsRound(api);
+      });
+  }
+  function nextWordsRound(api) {
+    if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
+    api.round++;
+    var item = pickQuestion(api.pool, function (e) { return e.clue; });
+    if (!item) return api.finish(api.score, api.rounds);
+    api.answer = item.answer;
+    api.alt = item.alt;
+    api.stage.innerHTML = roundHead(api, 'Which anime does this clue belong to?') +
+      '<div class="ag-word-clue">' +
+        '<div class="ag-word-kicker">SPECIAL CLUE WORD</div>' +
+        '<div class="ag-word-text">' + esc(item.clue) + '</div>' +
+        '<div class="ag-word-sub">One word · one series</div>' +
+      '</div>';
+    answerRow(api, 'agWordsInput', 'Search the anime title…', function (v) {
+      var ok = answerMatches(v, item.answer, item.alt);
+      recordHistory(api, {
+        question: 'Clue word: ' + item.clue,
+        yourAnswer: v, correctAnswer: item.answer, correct: ok, skipped: v == null
+      });
+      if (ok) {
+        api.score++;
+        var sc = api.wrap && api.wrap.querySelector('#agHudScore');
+        if (sc) sc.textContent = api.score;
+        api.stage.insertAdjacentHTML('beforeend',
+          '<div class="ag-verdict ok">Correct! <b>' + esc(item.answer) + '</b></div>');
+        revealFeedback(api);
+        scheduleMiniTimeout(function () { nextWordsRound(api); }, HOLD_RIGHT);
+      } else {
+        wrongAnswer(api, item.answer, nextWordsRound);
+      }
+    }, true, { type: 'search' });
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     7D. NAME OF AN ANIME — randomized prompts, multi-answer, top-3 skip
+     ══════════════════════════════════════════════════════════════════════ */
+  function buildNameAnimePrompts() {
+    var dbList = buildDb();
+    var seen = {};
+    var titles = [];
+    dbList.forEach(function (a) {
+      var t = String(a.title || '').trim();
+      if (!t) return;
+      var k = t.toLowerCase();
+      if (seen[k]) return;
+      seen[k] = 1;
+      titles.push({ title: t, id: a.id || 9999 });
+    });
+    titles.sort(function (a, b) { return a.id - b.id; });
+    var prompts = [];
+    function add(key, category, label, answers) {
+      var unique = [];
+      answers.forEach(function (t) { if (unique.indexOf(t) === -1) unique.push(t); });
+      if (!unique.length) return;
+      prompts.push({ key: key, category: category, label: label, answers: unique });
+    }
+    var starts = {}, ends = {}, words = {};
+    titles.forEach(function (t) {
+      var clean = t.title.replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!clean) return;
+      var first = clean.charAt(0).toUpperCase();
+      var last = clean.charAt(clean.length - 1).toUpperCase();
+      if (/[A-Z]/.test(first)) (starts[first] = starts[first] || []).push(t.title);
+      if (/[A-Z]/.test(last)) (ends[last] = ends[last] || []).push(t.title);
+      var wc = clean.split(/\s+/).filter(Boolean).length;
+      if (wc >= 1 && wc <= 6) (words[wc] = words[wc] || []).push(t.title);
+    });
+    Object.keys(starts).sort().forEach(function (ch) {
+      add('start:' + ch, 'STARTING LETTER', 'Anime starting with the letter "' + ch + '"', starts[ch]);
+    });
+    Object.keys(ends).sort().forEach(function (ch) {
+      add('end:' + ch, 'ENDING LETTER', 'Anime ending with the letter "' + ch + '"', ends[ch]);
+    });
+    [1, 2, 3, 4, 5, 6].forEach(function (n) {
+      if (words[n]) add('words:' + n, 'WORD COUNT', 'Anime title with ' + n + ' word' + (n > 1 ? 's' : ''), words[n]);
+    });
+    var themes = ['my', 'the', 'hero', 'skill', 'life', 'love', 'school', 'magic', 'world', 'demon', 'lord', 'king', 'sword', 'girl', 'day', 'night', 'blue', 'red', 'black', 'white', 'star', 'moon', 'sun', 'fire', 'water', 'wind', 'heart', 'dream', 'game', 'death', 'blood', 'soul', 'shadow', 'light', 'dark', 'high', 'another', 'reincarnated', 'strongest', 'villain', 'princess', 'academy', 'dungeon', 'village', 'ninja', 'pirate', 'angel', 'devil', 'dragon', 'god', 'goddess', 'reborn', 'reincarnation', 'marriage', 'married', 'sister', 'brother', 'friend', 'friends', 'class', 'club', 'idol', 'detective', 'doctor', 'assassin', 'hunter', 'warrior', 'samurai', 'knight', 'wizard', 'witch', 'alchemist', 'farmer', 'farm', 'shop', 'store', 'restaurant'];
+    themes.forEach(function (theme) {
+      var re = new RegExp('(^|[^a-z0-9])' + theme + '([^a-z0-9]|$)', 'i');
+      var ans = titles.filter(function (t) { return re.test(t.title); }).map(function (t) { return t.title; });
+      if (ans.length) add('has:' + theme, 'COMMON WORD', 'Anime containing the word "' + theme + '"', ans);
+    });
+    var num2 = [], num3 = [], byNum = {};
+    titles.forEach(function (t) {
+      var found = t.title.match(/\d+/g) || [];
+      found.forEach(function (raw) {
+        var digits = raw.replace(/^0+(?=\d)/, '');
+        if (digits.length === 2) {
+          if (num2.indexOf(t.title) === -1) num2.push(t.title);
+          (byNum[digits] = byNum[digits] || []).push(t.title);
+        }
+        if (digits.length === 3) {
+          if (num3.indexOf(t.title) === -1) num3.push(t.title);
+          (byNum[digits] = byNum[digits] || []).push(t.title);
+        }
+      });
+    });
+    if (num2.length) add('num:2digit', 'NUMBER', 'Anime containing a 2-digit number', num2);
+    if (num3.length) add('num:3digit', 'NUMBER', 'Anime containing a 3-digit number', num3);
+    Object.keys(byNum).sort().forEach(function (num) {
+      add('num:' + num, 'NUMBER', 'Anime containing the number ' + num, byNum[num]);
+    });
+    return prompts;
+  }
+  function buildNameAnimeGame(api) {
+    startScreen(api, 'nameanime', 'NAME OF AN ANIME',
+      'Every round gives a random clue: a starting letter, an ending letter, word count, a common word or a number. Any anime that fits is accepted.',
+      'agNameAnimeStart', function () {
+        var pool = buildNameAnimePrompts();
+        if (!pool.length) {
+          api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">Anime list missing</div>' +
+            '<p class="ag-start-note">The site anime list could not be loaded.</p></div>';
+          return;
+        }
+        api.pool = pool;
+        api.round = 0;
+        api.rounds = 5;
+        api.score = 0;
+        nextNameAnimeRound(api);
+      });
+  }
+  function nextNameAnimeRound(api) {
+    if (api.round >= api.rounds) return api.finish(api.score, api.rounds);
+    api.round++;
+    var prompt = pickQuestion(api.pool, function (p) { return p.key; });
+    if (!prompt) return api.finish(api.score, api.rounds);
+    var top3 = prompt.answers.slice(0, 3);
+    var top3Text = top3.join(' / ');
+    api.answer = prompt.answers[0];
+    api.alt = prompt.answers.slice(1);
+    api._top3Text = top3Text;
+    api._answerText = top3Text;
+    api.stage.innerHTML = roundHead(api, prompt.category + ' · ' + prompt.answers.length + ' possible answer' + (prompt.answers.length > 1 ? 's' : '')) +
+      '<div class="ag-name-clue">' +
+        '<div class="ag-name-kicker">' + esc(prompt.category) + '</div>' +
+        '<div class="ag-name-prompt">' + esc(prompt.label) + '</div>' +
+        '<div class="ag-name-note">Any anime that fits the clue is accepted · Skip shows the top 3</div>' +
+      '</div>';
+    var input = answerRow(api, 'agNameInput', 'Type an anime title…', function (v) {
+      var matched = null;
+      if (v) {
+        for (var i = 0; i < prompt.answers.length; i++) {
+          if (answerMatches(v, prompt.answers[i], [])) { matched = prompt.answers[i]; break; }
+        }
+      }
+      recordHistory(api, {
+        question: prompt.label,
+        yourAnswer: v, correctAnswer: matched || top3Text,
+        correct: !!matched, skipped: !v
+      });
+      if (matched) {
+        api.score++;
+        var sc = api.wrap && api.wrap.querySelector('#agHudScore');
+        if (sc) sc.textContent = api.score;
+        api.stage.insertAdjacentHTML('beforeend',
+          '<div class="ag-verdict ok">Correct! <b>' + esc(matched) + '</b></div>');
+        revealFeedback(api);
+        scheduleMiniTimeout(function () { nextNameAnimeRound(api); }, HOLD_RIGHT);
+      } else {
+        wrongAnswer(api, top3Text, nextNameAnimeRound);
+      }
+    }, true, { search: false });
+    api._onSkip = function () {
+      if (input) input.disabled = true;
+      var go = api.wrap && api.wrap.querySelector('#agNameInputGo');
+      if (go) go.disabled = true;
+      recordHistory(api, {
+        question: prompt.label,
+        yourAnswer: 'Skipped', correctAnswer: top3Text,
+        correct: false, skipped: true
+      });
+      skipVerdict(api, top3Text, nextNameAnimeRound);
+    };
+  }
 
   /* ══════════════════════════════════════════════════════════════════════
      8. ANIME MEMORY
@@ -2827,6 +3254,11 @@
     api._answerText = uniq.length ? uniq.join(', ') : 'all six pairs';
     api._onSkip = function () {
       api.cards.forEach(function (c) { c.done = true; });
+      recordHistory(api, {
+        question: 'Find all six anime pairs',
+        yourAnswer: 'Skipped after ' + api.moves + ' moves',
+        correctAnswer: api._answerText, correct: false, skipped: true
+      });
       skipVerdict(api, api._answerText, function (a) { a.finish(Math.max(1, 13 - a.moves), 12); });
     };
     api.stage.querySelectorAll('.ag-mem').forEach(function (b) {
@@ -2847,6 +3279,11 @@
           api.flipped = [];
           setTimeout(function () { drawMemory(api); }, 450);
           if (!api.cards.some(function (x) { return !x.done; })) {
+            recordHistory(api, {
+              question: 'Find all six anime pairs',
+              yourAnswer: 'Found all 6 pairs in ' + api.moves + ' moves',
+              correctAnswer: 'All 6 pairs matched', correct: true, skipped: false
+            });
             api.stage.insertAdjacentHTML('beforeend',
               '<div class="ag-verdict ok">All ' + (api.cards.length / 2) + ' pairs found in ' + api.moves + ' moves!</div>');
             setTimeout(function () { api.finish(Math.max(1, 13 - api.moves), 12); }, 1400);
@@ -2891,12 +3328,26 @@
       '<button class="ag-btn ag-btn--go ag-btn--big" id="agTimelineGo">LOCK THE ORDER</button>';
     /* the red strip skips: it hands over the right order through the LOL line */
     api._answerText = api.five.map(function (a) { return a.title + ' (' + a.year + ')'; }).join(' → ');
-    api._onSkip = function () { skipVerdict(api, api._answerText, nextTimelineRound); };
+    var timelineQuestion = 'Oldest to newest: ' + api.five.map(function (a) { return a.title; }).join(' · ');
+    api._onSkip = function () {
+      recordHistory(api, {
+        question: timelineQuestion, yourAnswer: 'Skipped',
+        correctAnswer: api._answerText, correct: false, skipped: true
+      });
+      skipVerdict(api, api._answerText, nextTimelineRound);
+    };
     drawTimeline(api);
     api.stage.querySelector('#agTimelineGo').onclick = function () {
       var years = api.order.map(function (a) { return a.year; });
       var right = 0;
       for (var i = 1; i < years.length; i++) if (years[i] > years[i - 1]) right++;
+      recordHistory(api, {
+        question: timelineQuestion,
+        yourAnswer: api.order.map(function (a) { return a.title; }).join(' → '),
+        correctAnswer: api._answerText,
+        correct: right === 4, partial: right > 0 && right < 4, skipped: false,
+        note: right + ' of 4 positions correct.'
+      });
       api.score += right;
       api.stage.insertAdjacentHTML('beforeend',
         '<div class="ag-verdict ' + (right >= 3 ? 'ok' : 'no') + '">' + right + ' of 4 positions correct.</div>');
@@ -2979,6 +3430,11 @@
       api.hit = true;
       clearInterval(timer);
       var good = api.powerPos >= 68 && api.powerPos <= 92;
+      recordHistory(api, {
+        question: 'Power window: ' + mine.title + ' vs ' + foe.title,
+        yourAnswer: 'Hit at ' + Math.round(api.powerPos || 0) + '% power',
+        correctAnswer: 'Hit between 68% and 92% power', correct: good, skipped: false
+      });
       if (good) api.score++;
       api.stage.insertAdjacentHTML('beforeend',
         '<div class="ag-verdict ' + (good ? 'ok' : 'no') + '">' + (good ? 'PERFECT HIT!' : 'Missed the window…') + '</div>');
@@ -2988,6 +3444,10 @@
     api._answerText = 'a hit between 68% and 92% power';
     api._onSkip = function () {
       clearInterval(timer);
+      recordHistory(api, {
+        question: 'Power window: ' + mine.title + ' vs ' + foe.title,
+        yourAnswer: 'Skipped', correctAnswer: api._answerText, correct: false, skipped: true
+      });
       skipVerdict(api, api._answerText, nextFightRound);
     };
   }
@@ -3037,9 +3497,20 @@
       '</div>';
     /* the red strip skips and names the stronger one */
     api._answerText = strong.a.title;
-    api._onSkip = function () { skipVerdict(api, api._answerText, nextPowerRound); };
+    var powerQuestion = 'Who is stronger? ' + pair[0].a.title + ' vs ' + pair[1].a.title;
+    api._onSkip = function () {
+      recordHistory(api, {
+        question: powerQuestion, yourAnswer: 'Skipped', correctAnswer: strong.a.title,
+        correct: false, skipped: true
+      });
+      skipVerdict(api, api._answerText, nextPowerRound);
+    };
     function answer(chosen) {
       var ok = chosen === strong;
+      recordHistory(api, {
+        question: powerQuestion, yourAnswer: chosen.a.title, correctAnswer: strong.a.title,
+        correct: ok, skipped: false
+      });
       if (ok) api.score++;
       api.stage.insertAdjacentHTML('beforeend',
         '<div class="ag-verdict ' + (ok ? 'ok' : 'no') + '">' +
@@ -3072,7 +3543,11 @@
     api.stage.innerHTML = roundHead(api, 'Which genre?') +
       '<div class="ag-poster"><img src="' + esc(a.poster) + '" alt=""></div>' +
       '<div class="ag-q">' + esc(a.title) + '</div>';
-    var box = optionsHtml(wrong, right, function (ok) {
+    var box = optionsHtml(wrong, right, function (ok, picked) {
+      recordHistory(api, {
+        question: 'Which genre? ' + a.title, yourAnswer: picked,
+        correctAnswer: right, correct: ok, skipped: false
+      });
       if (ok) api.score++;
       api.stage.insertAdjacentHTML('beforeend',
         '<div class="ag-verdict ' + (ok ? 'ok' : 'no') + '">' + (ok ? 'Correct!' : 'It is ' + esc(right)) + '</div>');
@@ -3081,17 +3556,113 @@
     api.stage.appendChild(box);
     /* the red strip skips and names the genre */
     api._answerText = right;
-    api._onSkip = function () { skipVerdict(api, right, nextGenreRound); };
+    api._onSkip = function () {
+      recordHistory(api, {
+        question: 'Which genre? ' + a.title, yourAnswer: 'Skipped',
+        correctAnswer: right, correct: false, skipped: true
+      });
+      skipVerdict(api, right, nextGenreRound);
+    };
   }
 
   /* ─────────────────────────────────────────── the end of a game */
-  function finishGame(key, score, wrap, max) {
+  function recordHistory(api, entry) {
+    if (!api || !entry) return;
+    if (!api.history) api.history = [];
+    if (!api._historySlots) api._historySlots = {};
+    var slot = String(entry.slot == null ? 'main' : entry.slot);
+    var slotKey = String(api.round || 0) + '|' + slot;
+    if (api._historySlots[slotKey]) return;
+    api._historySlots[slotKey] = 1;
+    var skipped = !!entry.skipped;
+    var rawYour = entry.yourAnswer == null ? '' : String(entry.yourAnswer).trim();
+    api.history.push({
+      round: api.round || api.history.length + 1,
+      question: String(entry.question == null ? '' : entry.question).trim(),
+      yourAnswer: rawYour || (skipped ? 'Skipped' : '—'),
+      correctAnswer: String(entry.correctAnswer == null ? '' : entry.correctAnswer).trim(),
+      correct: !!entry.correct,
+      skipped: skipped,
+      partial: !!entry.partial,
+      neutral: !!entry.neutral,
+      note: entry.note ? String(entry.note).trim() : '',
+      yourLabel: entry.yourLabel || 'Your answer',
+      rightLabel: entry.rightLabel || 'Correct answer'
+    });
+  }
+
+  function summaryForGame(g, score, max, history) {
+    var items = Array.isArray(history) ? history.slice() : [];
+    if (!items.length) {
+      items.push({
+        round: 1,
+        question: (g && g.title ? g.title : 'Game') + ' — full run',
+        yourAnswer: score + ' / ' + max + ' points',
+        correctAnswer: 'Best possible: ' + max + ' / ' + max + ' points',
+        correct: score >= max,
+        neutral: true,
+        yourLabel: 'Your result',
+        rightLabel: 'Goal'
+      });
+    }
+    return items;
+  }
+
+  function summaryHtml(items, heading) {
+    if (!items || !items.length) return '';
+    var correct = 0, wrong = 0, skipped = 0, partial = 0;
+    items.forEach(function (it) {
+      if (it.neutral) return;
+      if (it.skipped) skipped++;
+      else if (it.partial) partial++;
+      else if (it.correct) correct++;
+      else wrong++;
+    });
+    var meta = [];
+    if (correct) meta.push(correct + ' correct');
+    if (wrong) meta.push(wrong + ' wrong');
+    if (partial) meta.push(partial + ' partial');
+    if (skipped) meta.push(skipped + ' skipped');
+    if (!meta.length) meta.push(items.length + ' round' + (items.length === 1 ? '' : 's'));
+    var cards = items.map(function (it, index) {
+      var cls = 'is-no', state = 'Wrong', badge = '✕';
+      if (it.neutral) { cls = 'is-info'; state = 'Completed'; badge = '•'; }
+      else if (it.skipped) { cls = 'is-skip'; state = 'Skipped'; badge = '↷'; }
+      else if (it.partial) { cls = 'is-partial'; state = 'Partial'; badge = '◐'; }
+      else if (it.correct) { cls = 'is-ok'; state = 'Correct'; badge = '✓'; }
+      var q = it.question || ('Round ' + (index + 1));
+      var you = it.yourAnswer || (it.skipped ? 'Skipped' : '—');
+      var right = it.correctAnswer || '—';
+      return '<div class="ag-summary-item ' + cls + '">' +
+        '<div class="ag-summary-top">' +
+          '<span class="ag-summary-badge" aria-hidden="true">' + badge + '</span>' +
+          '<span class="ag-summary-no">Q' + esc(String(index + 1)) + '</span>' +
+          '<span class="ag-summary-state">' + state + '</span>' +
+        '</div>' +
+        '<div class="ag-summary-q">' + esc(q) + '</div>' +
+        '<div class="ag-summary-lines">' +
+          '<div class="ag-summary-line ag-summary-line--you"><span>' + esc(it.yourLabel || 'Your answer') + '</span><b>' + esc(you) + '</b></div>' +
+          '<div class="ag-summary-line ag-summary-line--right"><span>' + esc(it.rightLabel || 'Correct answer') + '</span><b>' + esc(right) + '</b></div>' +
+        '</div>' +
+        (it.note ? '<div class="ag-summary-note">' + esc(it.note) + '</div>' : '') +
+      '</div>';
+    }).join('');
+    return '<div class="ag-summary" aria-label="Round review">' +
+      '<div class="ag-summary-head">' +
+        '<div class="ag-summary-title">' + esc(heading || 'ROUND REVIEW') + '</div>' +
+        '<div class="ag-summary-meta">' + esc(meta.join(' · ')) + '</div>' +
+      '</div>' +
+      '<div class="ag-summary-list">' + cards + '</div>' +
+    '</div>';
+  }
+
+  function finishGame(key, score, wrap, max, history) {
     clearPageLocks();
     clearMiniGameTimers();
     var g = GAME_BY_KEY[key];
     max = max || 5;
     if (roomSeries && roomSeries.currentKey === key) {
-      finishRoomSeries(key, score, wrap, max);
+      finishRoomSeries(key, score, wrap, max, history);
       return;
     }
     if (window.GameRooms && typeof window.GameRooms.pushResult === 'function') {
@@ -3102,7 +3673,10 @@
     if (match && match.key === key) {
       var turnMs = elapsedMs();
       stopTimer();
-      match.results[match.turn] = { score: score, max: max, ms: turnMs, player: match.players[match.turn] };
+      match.results[match.turn] = {
+        score: score, max: max, ms: turnMs, player: match.players[match.turn],
+        history: Array.isArray(history) ? history.slice() : []
+      };
       if (match.turn === 0) {
         match.turn = 1;
         player = match.players[1];
@@ -3145,6 +3719,7 @@
     if (overall) overall.hidden = false;
     var total = fmtTime(elapsedMs());
     var verdict = rankOf(score, max);
+    var reviewHtml = summaryHtml(summaryForGame(g, score, max, history));
     wrap.querySelector('#agStage').innerHTML =
       '<div class="ag-result">' +
         '<div class="ag-result-head">' +
@@ -3155,6 +3730,7 @@
         '<div class="ag-result-time">TOTAL TIME <b>' + total + '</b></div>' +
         '<div class="ag-result-best">Your best here: ' + best + '</div>' +
         '<div class="ag-saved-note" id="agSavedNote">Checking the board…</div>' +
+        reviewHtml +
         '<div class="ag-result-actions">' +
           '<button class="ag-btn ag-btn--go" id="agAgain">PLAY AGAIN</button>' +
           '<button class="ag-btn ag-btn--ghost" id="agBackHub">ALL GAMES</button>' +
@@ -3220,6 +3796,11 @@
           roomGameAction = null;
           if (cpuTimer) clearTimeout(cpuTimer);
           api.score = result === 'draw' ? 0 : (result === localMark ? 1 : 0);
+          recordHistory(api, {
+            question: room ? 'Live Tic-Tac-Toe' : 'Tic-Tac-Toe vs CPU',
+            yourAnswer: result === 'draw' ? 'Draw' : (result === localMark ? 'Won as ' + localMark : 'Lost to ' + result),
+            correctAnswer: 'Three in a row wins', correct: result === localMark, skipped: false
+          });
           roundHead(api, 'Match complete');
           api.stage.innerHTML =
             '<div class="ag-result-bubble">' + esc(result === 'draw' ? 'DRAW!' : result + ' WINS!') + '</div>' +
@@ -4330,7 +4911,11 @@
         var candidates = choices(pool.map(function (anime) { return anime.title; }), answer.title, 4);
         api.stage.innerHTML = '<div class="ag-mini-game"><div class="ag-mini-status">Round ' + api.round + ' / ' + api.rounds + ' · score ' + api.score + '</div>' +
           '<div class="ag-mini-clue">' + esc(clue) + '</div></div>';
-        var buttons = optionsHtml(candidates, answer.title, function (correct) {
+        var buttons = optionsHtml(candidates, answer.title, function (correct, picked) {
+          recordHistory(api, {
+            question: clue, yourAnswer: picked, correctAnswer: answer.title,
+            correct: correct, skipped: false
+          });
           if (correct) api.score++;
           api.stage.insertAdjacentHTML('beforeend', '<p class="ag-mini-feedback">' +
             (correct ? 'Correct!' : 'Answer: ' + esc(answer.title)) + '</p>');
@@ -4354,6 +4939,11 @@
         button.onclick = function () {
           if (!active) {
             clearTimeout(delay);
+            recordHistory(api, {
+              question: 'Kunai reflex round ' + api.round,
+              yourAnswer: 'Tapped early', correctAnswer: 'Wait for STRIKE, then tap',
+              correct: false, skipped: false
+            });
             button.textContent = 'EARLY!';
             button.disabled = true;
             scheduleMiniTimeout(next, 500);
@@ -4361,7 +4951,14 @@
           }
           active = false;
           var reaction = Date.now() - startedAt;
-          api.score += reaction < 450 ? 3 : reaction < 800 ? 2 : 1;
+          var points = reaction < 450 ? 3 : reaction < 800 ? 2 : 1;
+          api.score += points;
+          recordHistory(api, {
+            question: 'Kunai reflex round ' + api.round,
+            yourAnswer: reaction + ' ms', correctAnswer: 'Wait for STRIKE, then tap (under 800 ms)',
+            correct: reaction < 800, partial: reaction >= 800, skipped: false,
+            note: points + ' point' + (points === 1 ? '' : 's') + ' scored.'
+          });
           button.textContent = reaction + ' ms';
           button.disabled = true;
           scheduleMiniTimeout(next, 550);
@@ -4452,6 +5049,9 @@
     fight: buildFightGame,
     power: buildPowerGame,
     genre: buildGenreGame,
+    dialogue: buildDialogueGame,
+    animewords: buildAnimeWordsGame,
+    nameanime: buildNameAnimeGame,
     arcade: buildArcadeGame,
     relic: buildRecentMiniGame,
     tug: buildRecentMiniGame,

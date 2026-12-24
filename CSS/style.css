@@ -7092,18 +7092,25 @@ body.perf-no-glow .owner-hero img { transition: none !important; }
   box-sizing: border-box;
   width: min(460px, 100%);
   max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px 14px 14px;
+  padding: 16px 14px 0;
   border-radius: 18px;
   border: 1px solid rgba(0, 242, 254, .35);
   background: radial-gradient(circle at 15% 0%, rgba(0, 242, 254, .12), transparent 55%), linear-gradient(170deg, #0d1422, #05070d);
   box-shadow: 0 26px 70px rgba(0, 0, 0, .85), 0 0 30px -14px rgba(0, 242, 254, .45);
   color: #eaf6ff;
   font-family: 'Rajdhani', 'Exo 2', system-ui, sans-serif;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.acav-card::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.acav-card > * { flex: 0 0 auto; }
 .acav-head {
   display: flex;
   align-items: flex-start;
@@ -7393,8 +7400,15 @@ body.perf-no-glow .owner-hero img { transition: none !important; }
 .acav-status.is-ok { color: #2ee6a8; }
 .acav-status.is-error { color: #ff8a9d; }
 .acav-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
   display: flex;
   gap: 8px;
+  margin: 0 -14px;
+  padding: 10px 14px 14px;
+  background: linear-gradient(180deg, rgba(5, 7, 13, 0), #05070d 32%);
+  box-shadow: 0 -10px 20px -10px rgba(0, 0, 0, .8);
 }
 .acav-btn {
   flex: 1;
@@ -7422,9 +7436,10 @@ body.perf-no-glow .owner-hero img { transition: none !important; }
 .acav-btn:disabled { opacity: .55; cursor: default; }
 body.acav-open { overflow: hidden !important; }
 @media (max-width: 420px) {
-  .acav-card { padding: 12px 10px; border-radius: 14px; }
+  .acav-card { padding: 12px 10px 0; border-radius: 14px; }
   .acav-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
   .acav-tab { font-size: 10px; padding: 6px 6px; }
+  .acav-actions { margin: 0 -10px; padding: 10px 10px 12px; }
 }
 .account-pop-av {
   width: 40px; height: 40px; border-radius: 50%;

@@ -540,6 +540,37 @@
   color: #ffd700;
   white-space: nowrap;
 }
+.vthought-timer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.vthought-timer-bar {
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  overflow: hidden;
+  min-width: 0;
+}
+.vthought-timer-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #00f2fe, #8a5cff 55%, #ff2d78);
+  transition: width .1s linear;
+}
+.vthought-timer-text {
+  flex: 0 0 auto;
+  font-family: 'Orbitron', 'Exo 2', sans-serif;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: .4px;
+  color: #ffd700;
+  white-space: nowrap;
+}
 .vthought-foot {
   display: flex;
   align-items: center;

@@ -24,6 +24,14 @@
     var all = localAll(); all[uid] = data || { uid: uid, created: new Date().toISOString() };
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) {}
   }
+  function localRemove(uid) {
+    uid = String(uid || '').trim();
+    if (!/^\d{4}$/.test(uid)) return;
+    var all = localAll();
+    if (!Object.prototype.hasOwnProperty.call(all, uid)) return;
+    delete all[uid];
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) {}
+  }
   function lookupByUid(uid) {
     uid = String(uid || '').trim();
     if (!/^\d{4}$/.test(uid)) return Promise.resolve(null);
@@ -117,6 +125,7 @@
   function updateProfile(data) {
     data = data || {};
     var uid = String(data.uid || '').trim();
+    var oldUid = String(data.oldUid || data.previousUid || '').trim();
     var name = String(data.name || '').trim().slice(0, 40);
     var avatar = String(data.avatar || '').slice(0, 500);
     if (!/^\d{4}$/.test(uid)) return Promise.reject(new Error('UID must be exactly 4 digits.'));
@@ -133,10 +142,12 @@
       });
     }).then(function (result) {
       if (result && result.error) throw result.error;
+      if (oldUid && oldUid !== uid) localRemove(oldUid);
       localSave(uid, { uid: uid, name: name, avatar: avatar, contact: (window.AUTH_USER && window.AUTH_USER.email) || '' });
       return { uid: uid, name: name, avatar: avatar };
     }).catch(function (error) {
       /* RPC may be missing on older deployments - still update this device. */
+      if (oldUid && oldUid !== uid) localRemove(oldUid);
       localSave(uid, { uid: uid, name: name, avatar: avatar, contact: (window.AUTH_USER && window.AUTH_USER.email) || '' });
       return { uid: uid, name: name, avatar: avatar };
     });
