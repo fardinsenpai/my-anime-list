@@ -9,6 +9,8 @@
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var supported = !!SR;
+  /* Slightly more alternatives can help disambiguate, but keep it reasonable
+     to avoid low-quality hypotheses overwhelming the scorer. */
   var savedVoiceLang = '';
   try { savedVoiceLang = localStorage.getItem('voiceLang') || ''; } catch (eLang) {}
   /* English is the primary default; Bangla remains a one-tap secondary option. */
@@ -37,9 +39,9 @@
   var pendingSpeechInterim = '';
   var pendingSpeechTimer = null;
   var pendingSpeechUpdatedAt = 0;
-  var SPEECH_SETTLE_MS = 240;
-  var SPEECH_TAIL_SETTLE_MS = 380;
-  var SPEECH_MAX_SETTLE_MS = 1100;
+  var SPEECH_SETTLE_MS = 280;    /* give a little extra time for trailing phonemes */
+  var SPEECH_TAIL_SETTLE_MS = 440; /* same for the tail settle */
+  var SPEECH_MAX_SETTLE_MS = 1300; /* cap the total wait so we don't stall */
 
   /* Optional audio-stream constraint probe (never blocks the Web Speech API). */
   var audioConstraintCheckedThisSession = false;
@@ -871,7 +873,7 @@
     if (!t) return true;
     var n = norm(t);
     if (!n || n.length < 2) return true;
-    if (/^(?:u+h?|u+m+|h?m+|a+h?|e+h?|e+r+m?|o+h?|h+a+n?|h+a+a+n?|the|a|an|and|or|to|of|it|is|i|you|we|they|he|she|ok|okay|ও|হুম|আ|এই|ওই|না|হ্যাঁ)$/.test(n)) return true;
+    if (/^(?:u+h?|u+m+|h?m+|a+h?|e+h?|e+r+m?|o+h?|h+a+n?|h+a+a+n?|the|a|an|and|or|to|of|it|is|i|you|we|they|he|she|ok|okay|ও|হুম|আ|এই|ওই|না|হ্যাঁ|হে|হয়)$/.test(n)) return true;
     var maxConf = 0;
     var list = candidates || pendingSpeechCandidates || [];
     for (var i = 0; i < list.length; i++) {
@@ -956,7 +958,7 @@
     r.lang = lang;
     r.continuous = true;
     r.interimResults = true;
-    r.maxAlternatives = 5;
+    r.maxAlternatives = 10;
 
     var sawNoSpeech = false;
     r.onstart = function () {
