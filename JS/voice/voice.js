@@ -143,7 +143,7 @@
         '</svg>' +
       '</div>' +
       '<div class="vc-head-meta">' +
-        '<div class="vc-title"><span class="vc-title-main">Voice Control</span> <span class="vc-name-tag" id="vcNameTag">(Default)</span></div>' +
+        '<div class="vc-title"><span class="vc-title-main">Voice Control</span></div>' +
         '<div class="vc-identity" id="vcIdentity">' +
           '<div class="vc-identity-chip"><span class="vc-identity-label">Avatar:</span> <b id="vcAvatarName">Default</b></div>' +
           '<div class="vc-identity-chip"><span class="vc-identity-label">Voice:</span> <b id="vcVoiceName">Naruto Uzumaki</b></div>' +
@@ -4752,8 +4752,6 @@
     return 'Default';
   }
   function updateHeaderName() {
-    var tag = document.getElementById('vcNameTag');
-    if (tag) tag.textContent = '(Default)'; /* always shown beside Voice Control */
     var avName = document.getElementById('vcAvatarName');
     if (avName) avName.textContent = currentAvatarDisplayName();
     var voiceName = document.getElementById('vcVoiceName');
