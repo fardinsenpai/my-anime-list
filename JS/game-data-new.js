@@ -10,7 +10,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Naruto"
     ],
-    "anime": "Naruto"
+    "anime": "Naruto",
+    "audio": "naruto-1"
   },
   {
     "lang": "en",
@@ -19,7 +20,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Naruto"
     ],
-    "anime": "Naruto"
+    "anime": "Naruto",
+    "audio": "naruto-2"
   },
   {
     "lang": "en",
@@ -28,7 +30,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Naruto"
     ],
-    "anime": "Naruto"
+    "anime": "Naruto",
+    "audio": "naruto-3"
   },
   {
     "lang": "en",
@@ -37,7 +40,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Madara"
     ],
-    "anime": "Naruto Shippuden"
+    "anime": "Naruto Shippuden",
+    "audio": "madara-1"
   },
   {
     "lang": "en",
@@ -1418,12 +1422,128 @@ window.ANIME_DIALOGUES = [
   }
 ];
 
-/* clue word -> anime title (strictly curated; 400+ entries) */
+/* clue word -> anime title (curated to iconic characters & balanced anime terms; ~200 entries) */
 window.ANIME_WORD_CLUES = {
-  "106": "Naruto",
-  "298": "Plunderer",
-  "1988": "Erased",
+  // Naruto / Naruto Shippuden (iconic)
   "Chidori": "Naruto",
+  "Rasengan": "Naruto",
+  "Hokage": "Naruto",
+  "Akatsuki": "Naruto",
+  "Hidden Leaf Village": "Naruto",
+  "Uchiha Clan": "Naruto",
+  "Sasuke Uchiha": "Naruto",
+  "Killer Bee": "Naruto Shippuden",
+  "Six Paths Sage Mode": "Naruto Shippuden",
+  "Fourth Shinobi World War": "Naruto Shippuden",
+  "Kaguya Otsutsuki": "Naruto Shippuden",
+  "Naruto vs Sasuke": "Naruto Shippuden",
+  "Hidan and Kakuzu": "Naruto Shippuden",
+  "Itachi's Truth": "Naruto Shippuden",
+  "Valley of the End": "Naruto Shippuden",
+
+  // One Piece (iconic)
+  "Gomu Gomu no Mi": "One Piece",
+  "Straw Hat Pirates": "One Piece",
+  "Grand Line": "One Piece",
+  "Pirate King": "One Piece",
+  "Devil Fruit": "One Piece",
+  "Marineford": "One Piece",
+  "Fish-Man Island": "One Piece",
+  "Haki": "One Piece",
+
+  // My Hero Academia (iconic)
+  "One For All": "My Hero Academia",
+  "All Might": "My Hero Academia",
+  "Plus Ultra": "My Hero Academia",
+  "U.A. High School": "My Hero Academia",
+  "Deku": "My Hero Academia",
+  "Quirk": "My Hero Academia",
+  "Class 1-A": "My Hero Academia",
+
+  // Black Clover (iconic)
+  "Asta": "Black Clover",
+  "Yuno": "Black Clover",
+  "Wizard King": "Black Clover",
+
+  // Bleach (iconic)
+  "Soul Reaper": "Bleach",
+  "Bankai": "Bleach",
+  "Hollow": "Bleach",
+  "Ichigo Kurosaki": "Bleach",
+  "Rukia Kuchiki": "Bleach",
+
+  // Fairy Tail (iconic)
+  "Natsu Dragneel": "Fairy Tail",
+  "Lucy Heartfilia": "Fairy Tail",
+  "Happy the Exceed": "Fairy Tail",
+
+  // Demon Slayer (iconic)
+  "Tanjiro Kamado": "Demon Slayer: Kimetsu no Yaiba",
+  "Nezuko Kamado": "Demon Slayer: Kimetsu no Yaiba",
+  "Kyojuro Rengoku": "Demon Slayer: Mugen Train",
+  "Water Breathing": "Demon Slayer: Kimetsu no Yaiba",
+  "Flame Hashira": "Demon Slayer: Mugen Train",
+
+  // Attack on Titan (iconic)
+  "Titans": "Attack on Titan",
+  "Wall Maria": "Attack on Titan",
+  "Survey Corps": "Attack on Titan",
+
+  // Death Note (iconic)
+  "Death Note": "Death Note",
+  "Shinigami": "Death Note",
+  "Light Yagami": "Death Note",
+
+  // Hunter x Hunter (iconic)
+  "Hunter Exam": "Hunter X Hunter",
+  "Nen": "Hunter X Hunter",
+  "Phantom Troupe": "Hunter X Hunter",
+
+  // Solo Leveling (iconic)
+  "Sung Jinwoo": "Solo Leveling",
+  "Shadow Monarch": "Solo Leveling",
+
+  // Jujutsu Kaisen (iconic)
+  "Cursed Energy": "Jujutsu Kaisen",
+  "Sukuna": "Jujutsu Kaisen",
+  "Satoru Gojo": "Jujutsu Kaisen",
+
+  // Spy X Family (iconic)
+  "Anya Forger": "Spy X Family",
+  "Loid Forger": "Spy X Family",
+  "Yor Forger": "Spy X Family",
+
+  // Vinland Saga (iconic)
+  "Thorfinn": "Vinland Saga",
+  "Askeladd": "Vinland Saga",
+
+  // Dr. Stone (iconic)
+  "Senku Ishigami": "Dr.Stone",
+  "Petrification": "Dr.Stone",
+
+  // One-Punch Man (iconic)
+  "Saitama": "One-Punch Man",
+  "Genos": "One-Punch Man",
+
+  // Mushoku Tensei (iconic)
+  "Rudeus Greyrat": "Mushoku Tensei Jobless Reincarnation",
+
+  // Baki Hanma (iconic)
+  "Yujiro Hanma": "Baki Hanma",
+
+  // Assassination Classroom (iconic)
+  "Koro-sensei": "Assassination Classroom",
+
+  // ReLife (iconic)
+  "Kaizaki Arata": "ReLife",
+
+  // Haikyuu!! (iconic)
+  "Shoyo Hinata": "Haikyuu!!",
+  "Karasuno": "Haikyuu!!",
+
+  // Tokyo Revengers (iconic)
+  "Mikey": "Tokyo Revengers",
+  "Draken": "Tokyo Revengers",
   "Rasengan": "Naruto",
   "Sound Village": "Naruto",
   "The Great Ninja War": "Naruto",

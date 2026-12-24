@@ -216,7 +216,6 @@
           <div class="vc-src-row" role="group" aria-label="Avatar search sources">
             <span class="vc-src-label">Search source:</span>
             <button type="button" class="vc-src-btn is-active" id="vcSrcAniList">AniList</button>
-            <button type="button" class="vc-src-btn" id="vcSrcJikan">MyAnimeList · Jikan</button>
             <button type="button" class="vc-src-btn" id="vcSrcKitsu">Kitsu</button>
           </div>
           <div class="vc-anilist-grid" id="vcAniGrid"></div>
@@ -5320,7 +5319,7 @@
   var voiceAniSource = 'anilist';
   function setVoiceAniSourceUI(source) {
     voiceAniSource = source || 'anilist';
-    [['vcSrcAniList', 'anilist'], ['vcSrcJikan', 'jikan'], ['vcSrcKitsu', 'kitsu']].forEach(function (p) {
+    [['vcSrcAniList', 'anilist'], ['vcSrcKitsu', 'kitsu']].forEach(function (p) {
       var b = document.getElementById(p[0]);
       if (b) b.classList.toggle('is-active', p[1] === voiceAniSource);
     });
@@ -5334,7 +5333,7 @@
       if (retry < 30) { setTimeout(function () { searchVoiceAlt(source, retry + 1); }, 300); }
       return;
     }
-    var fn = source === 'jikan' ? window.fetchJikanCharacters : (source === 'kitsu' ? window.fetchKitsuCharacters : null);
+    var fn = source === 'kitsu' ? window.fetchKitsuCharacters : null;
     aniState.query = query;
     aniState.page = 1;
     aniState.hasNext = false;
@@ -5368,7 +5367,6 @@
     setVoiceAniSourceUI('anilist');
     searchAniList();
   });
-  document.getElementById('vcSrcJikan').addEventListener('click', function () { searchVoiceAlt('jikan'); });
   document.getElementById('vcSrcKitsu').addEventListener('click', function () { searchVoiceAlt('kitsu'); });
   /* Capture guard: the untouched AniList Search handler must not be blocked by an alt request. */
   document.getElementById('vcAniSearchBtn').addEventListener('click', function () {
@@ -5386,7 +5384,7 @@
     e.stopImmediatePropagation();
     if (!aniState.hasNext || aniState.busy) return;
     var source = voiceAniSource;
-    var fn = source === 'jikan' ? window.fetchJikanCharacters : window.fetchKitsuCharacters;
+    var fn = source === 'kitsu' ? window.fetchKitsuCharacters : null;
     if (typeof fn !== 'function') return;
     aniState.busy = true;
     aniState.error = '';

@@ -345,20 +345,148 @@
     }
     return prev[b.length];
   }
+  // Canonical character name → list of acceptable aliases / display names
+  var CHARACTER_ALIASES = {
+    // Naruto characters
+    'naruto uzumaki': ['naruto', 'uzumaki', 'naruto uzumaki'],
+    'naruto': ['naruto uzumaki', 'uzumaki'],
+    'sasuke uchiha': ['sasuke', 'uchiha'],
+    'sasuke': ['sasuke uchiha', 'uchiha'],
+    'sakura haruno': ['sakura', 'haruno'],
+    'sakura': ['sakura haruno', 'haruno'],
+    'madara uchiha': ['madara', 'uchiha'],
+    'obito uchiha': ['obito', 'uchiha'],
+    'minato namikaze': ['minato', 'fourth hokage', 'yellow flash'],
+    'minato': ['minato namikaze', 'fourth hokage'],
+    'jiraiya': ['pervy sage', 'jirayia'],
+    'kakashi hatake': ['kakashi', 'hatake', 'copy nin'],
+    'kakashi': ['kakashi hatake', 'hatake'],
+    ' itachi uchiha': ['itachi', 'uchiha'],
+    'light yagami': ['light', 'yagami'],
+    'ryuk': ['ryuk'],
+    'mikasa ackerman': ['mikasa', 'ackerman'],
+    'eren yeager': ['eren', 'yeager'],
+    'armin arlert': ['armin', 'arlert'],
+    'levir rennwald': ['levi', 'rivai'],
+    'levi ackerman': ['levi', 'rivai'],
+    'kyojuro rengoku': ['rengoku'],
+    'zenitsu agatsuma': ['zenitsu'],
+    'inosuke hashibira': ['inosuke'],
+    'tanjiro kamado': ['tanjiro', 'kamado'],
+    'nezuko kamado': ['nezuko'],
+    'saitama': ['one punch man', 'caped baldy'],
+    'son goku': ['goku', 'dragon ball'],
+    'vegeta': ['vegeta'],
+    'piccolo': ['piccolo'],
+    'frieren': ['frieren'],
+    'subaru natzuki': ['subaru'],
+    'rem': ['rem'],
+    'karen kuzuryuu': ['kaede'],
+    'shoyo hinata': ['hinata'],
+    'izuku midoriya': ['deku', 'midoriya'],
+    'katsuki bakugo': ['bakugo'],
+    'toshinori yagi': ['all might', 'allmight'],
+    'rohan kishibe': ['rohan'],
+    'jotaro kujo': ['jotaro'],
+    'dio brando': ['dio'],
+    'joseph joestar': ['joseph', 'joJo'],
+    'monkey d. luffy': ['luffy'],
+    'rolo noa': ['nami'],
+    'nami': ['rolo noa'],
+    'usagi tsukino': ['sailor moon'],
+    'kinjiro de go': [],
+  };
+
+  function norm(s) {
+    if (s == null) return '';
+    return String(s)
+      .toLowerCase()
+      .replace(/[^\w\s]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function answerMatches(input, accepted, alt) {
     var a = norm(input);
     if (!a) return false;
+
+    // 1. Exact match against accepted or alt
     var list = [accepted].concat(alt || []);
     for (var i = 0; i < list.length; i++) {
       var b = norm(list[i]);
       if (!b) continue;
       if (a === b) return true;
+    }
+
+    // 2. Fuzzy match (partial word removal, Levenshtein)
+    list = [accepted].concat(alt || []);
+    for (var i = 0; i < list.length; i++) {
+      var b = norm(list[i]);
+      if (!b) continue;
       if (a.replace(/\s+/g, '') === b.replace(/\s+/g, '')) return true;
       if (b.length >= 4 && a.length >= 4 && (a.indexOf(b) > -1 || b.indexOf(a) > -1)) return true;
       var max = b.length >= 10 ? 3 : b.length >= 6 ? 2 : 1;
       if (Math.abs(a.length - b.length) <= max && levenshtein(a, b) <= max) return true;
     }
+
+    // 3. Alias dictionary lookup — check if input matches any alias for the accepted answer
+    var aNorm = norm(a);
+    // Check if the accepted answer has aliases defined
+    var aliases = CHARACTER_ALIASES[aNorm];
+    if (aliases) {
+      for (var j = 0; j < aliases.length; j++) {
+        if (norm(aliases[j]) === aNorm) {
+          // Input matches a known alias — validate against the canonical accepted answer
+          var b = norm(accepted);
+          if (aNorm === b || levenshtein(aNorm, b) <= 1) return true;
+        }
+      }
+    }
+
+    // 4. Rule-based open-ended matching (for "Name of an Anime" prompts)
+    // Use the full watchlist and alternate titles when accepted is an anime title pattern
+    if (aNorm.length >= 3) {
+      // Check for partial/abbreviated series names
+      var words = aNorm.split(/\s+/);
+      if (words.length >= 2) {
+        // Try matching first part against known anime
+        for (var k = 0; k < words.length - 1; k++) {
+          var prefix = words.slice(0, k + 1).join(' ');
+          if (prefix.length >= 3) {
+            // Check if input starts with a known anime prefix
+            if (isAnimeTitlePrefix(prefix)) return true;
+          }
+        }
+      }
+    }
+
     return false;
+  }
+
+  // Quick check if a word/prefix matches a known anime title prefix
+  function isAnimeTitlePrefix(test) {
+    // Common anime title prefixes that should be acceptably matched
+    var knownPrefixes = [
+      'hunter', 'hunter x hunter',
+      'one piece', 'op',
+      'naruto', 'shippuden',
+      'bleach',
+      'fullmetal alchemist', 'fmab',
+      'attack on titan', 'aot',
+      'death note',
+      'my hero academia', 'mha',
+      'jojo', 'joJo's bizarre adventure',
+      'demon slayer', 'kimetsu',
+      'one punch man', 'opm',
+      'pokemon',
+      'detective conan', 'case closed',
+      'sailor moon',
+      'fairy tail',
+      're zero', 'rezero',
+      'joJo',
+    ];
+    test = test.toLowerCase().replace(/[^\w\s]/g, '');
+    return knownPrefixes.some(function (p) { return test === p.toLowerCase() || test.startsWith(p.toLowerCase() + ' '); });
   }
 
   /* ─────────────────────────────────────────── the game list */
@@ -2896,37 +3024,68 @@
     if (lang === 'hi') return 'हिन्दी · Hindi';
     return 'English';
   }
+  // Dialogue audio manifest: maps audio IDs to file paths under Assets/audio/dialogues/
+  var dialogueAudioManifest = {
+    'naruto-1': 'Assets/audio/dialogues/naruto-1.mp3',
+    'naruto-2': 'Assets/audio/dialogues/naruto-2.mp3',
+    'naruto-3': 'Assets/audio/dialogues/naruto-3.mp3',
+    'madara-1': 'Assets/audio/dialogues/madara-1.mp3',
+    // Additional IDs will be added as assets are placed;
+    // missing entries will gracefully fall back to status notice.
+  };
+
+  function dialogueAudioStatus(orb, btn, message) {
+    if (orb) orb.classList.add('is-speaking');
+    if (btn) btn.textContent = message || '🔊';
+    // Schedule removal after a brief notice period
+    setTimeout(function () {
+      dialogueStopSpeech();
+      if (orb) orb.classList.remove('is-speaking');
+      if (btn) btn.textContent = '🔊 Play again';
+    }, 3000);
+  }
+
   function dialogueSpeak(item, orb, btn) {
     dialogueStopSpeech();
-    if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
-      if (btn) btn.textContent = '🔇 Audio not supported';
+    var audioId = item.audio || null;
+    var hasAudioFile = audioId && dialogueAudioManifest[audioId] ? true : false;
+
+    if (!hasAudioFile) {
+      // No audio manifest entry — show status notice, do NOT fall back to TTS
+      if (btn) btn.textContent = '🔇 Audio unavailable';
+      if (orb) orb.classList.add('is-speaking');
+      setTimeout(function () {
+        if (orb) orb.classList.remove('is-speaking');
+        if (btn) btn.textContent = '🔊 Play again';
+      }, 2000);
       return;
     }
-    try {
-      var u = new window.SpeechSynthesisUtterance(item.text);
-      u.lang = item.lang === 'ja' ? 'ja-JP' : (item.lang === 'hi' ? 'hi-IN' : 'en-US');
-      u.rate = item.lang === 'en' ? 0.94 : 0.84;
-      u.pitch = 1;
-      var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      var wanted = u.lang.slice(0, 2).toLowerCase();
-      var voice = null;
-      for (var i = 0; i < voices.length; i++) {
-        if (String(voices[i].lang || '').toLowerCase().indexOf(wanted) === 0) { voice = voices[i]; break; }
-      }
-      if (voice) u.voice = voice;
+
+    // Try to play the audio file
+    var audio = new window.Audio(dialogueAudioManifest[audioId]);
+    audio.onerror = function () {
+      // File not found or failed to load — show notice, no TTS fallback
+      if (btn) btn.textContent = '🔇 Audio file missing';
+      if (orb) orb.classList.add('is-speaking');
+      setTimeout(function () {
+        dialogueStopSpeech();
+        if (orb) orb.classList.remove('is-speaking');
+        if (btn) btn.textContent = '� Play again';
+      }, 2000);
+    };
+    audio.oncanplaythrough = function () {
       if (orb) orb.classList.add('is-speaking');
       if (btn) btn.classList.add('is-playing');
-      var finish = function () {
-        if (orb) orb.classList.remove('is-speaking');
-        if (btn) btn.classList.remove('is-playing');
-      };
-      u.onend = finish;
-      u.onerror = finish;
-      window.speechSynthesis.speak(u);
-    } catch (e) {
-      if (orb) orb.classList.remove('is-speaking');
-      if (btn) btn.classList.remove('is-playing');
-    }
+      audio.play();
+    };
+    // Fallthrough: if canplaythrough doesn't fire quickly, still attempt play
+    setTimeout(function () {
+      if (audio.readyState >= 3) {
+        if (orb) orb.classList.add('is-speaking');
+        if (btn) btn.classList.add('is-playing');
+        audio.play();
+      }
+    }, 100);
   }
   function buildDialogueGame(api) {
     startScreen(api, 'dialogue', 'GUESS THE DIALOGUE',

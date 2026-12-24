@@ -12,12 +12,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 28px 18px 60px;
-  background:
-    radial-gradient(900px 520px at 50% -10%, rgba(0, 242, 254, .14), transparent 62%),
-    radial-gradient(760px 480px at 8% 110%, rgba(255, 45, 120, .16), transparent 60%),
-    radial-gradient(760px 480px at 92% 110%, rgba(138, 92, 255, .16), transparent 60%),
-    rgba(5, 5, 12, .97);
-  backdrop-filter: blur(10px);
+  background: #000;
   font-family: 'Exo 2', system-ui, sans-serif;
 }
 .ag-scramble--words {
@@ -37,12 +32,22 @@
   text-align: center;
   text-transform: uppercase;
 }
+html, body { overflow-x: hidden; background: #000; margin: 0; padding: 0; height: 100%; }
+
 .ag-wrap {
   width: 100%;
   max-width: 1040px;
   animation: agIn .3s ease both;
 }
 .ag-wrap--game { max-width: 780px; }
+
+/* One-screen game layout: game containers fill available viewport minus topbar */
+.ag-game-screen { height: calc(100dvh - 80px); overflow-y: auto; }
+.ag-game-screen.no-stickman .ag-stickman { display: none; }
+
+/* Ensure no inner scrollbars on game content */
+.ag-game-screen::-webkit-scrollbar { display: none; }
+.ag-game-screen { -ms-overflow-style: none; scrollbar-width: none; }
 @keyframes agIn {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }

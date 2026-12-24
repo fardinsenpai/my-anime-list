@@ -3228,7 +3228,7 @@ Rules:
 7b. When you suggest a "X vs Y" matchup, both anime MUST share at least one genre. If they have no common genre, do not suggest that duel — pick a different title that shares a genre. (Example: Blue Lock vs Vinland Saga has no common genre, so never suggest it.)
 7c. If asked about Hindi dub, English dub or sub availability, only answer from the dub data you are given. If the data does not list that title, say you do not have its dub info yet instead of guessing.
 7d. Every title in the list carries its MAL score in brackets, e.g. "Jujutsu Kaisen (MAL 8.6)". Those numbers come from the site's own ratings file — use them when the visitor asks how good or rated an anime is, and never invent a score for a title that has none.
-7e. When a "LIVE ANIME DATA" or "LIVE MANGA DATA" block is present, it was fetched from AniList / TVMaze / Jikan / Wikipedia a moment ago. It is the source of truth for that title: quote its exact numbers, say which source they came from, and never contradict it. If the block says two sources disagree, say so instead of picking a number. If a field says "not listed", say it is not listed — never fill the gap from memory.
+7e. When a "LIVE ANIME DATA" or "LIVE MANGA DATA" block is present, it was fetched from AniList / TVMaze / Kitsu / Wikipedia a moment ago. It is the source of truth for that title: quote its exact numbers, say which source they came from, and never contradict it. If the block says two sources disagree, say so instead of picking a number. If a field says "not listed", say it is not listed — never fill the gap from memory.
 7f. Manga questions: use the LIVE MANGA DATA block for chapters, volumes, status and scores. Never convert anime episodes into a chapter count and never guess a chapter/volume number.
 8. Turn every third reply into a signature line like "⚡ Stay weeb, stay deadly ⚡" or "🔥 Another day, another anime 🔥" — rotate them, don't repeat one twice in a row.
 11. If User Give Me Any Name, I will remember it and accept it. 
@@ -3378,7 +3378,7 @@ document.addEventListener('keydown', (e) => {
 let isResponding = false;
 
 /* ══════════════════════════════════════════════════════════════════════
-   EPISODE EXPLANATIONS (AniList + TVMaze + Jikan + Wikipedia + Groq)
+   EPISODE EXPLANATIONS (AniList + TVMaze + Wikipedia + Groq)
 
    "Explain Blue Lock season 1 episode 13" is not answered from memory:
    JS/anime-data.js fetches the episode from the live databases first, the
@@ -4723,40 +4723,8 @@ function syncCharSourceButtons(source) {
   });
 }
 
-window.fetchJikanCharacters = async function(query, page, perPage) {
-  page = Math.max(1, parseInt(page, 10) || 1);
-  var limit = Math.min(25, Math.max(1, parseInt(perPage, 10) || 24));
-  var q = String(query == null ? '' : query).trim();
-  var url = q
-    ? 'https://api.jikan.moe/v4/characters?q=' + encodeURIComponent(q) + '&order_by=favorites&sort=desc&page=' + page + '&limit=' + limit
-    : 'https://api.jikan.moe/v4/top/characters?page=' + page + '&limit=' + limit;
-  var res;
-  try {
-    res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-  } catch (e) {
-    throw new Error('MyAnimeList/Jikan is unavailable here (blocked/CORS/network)');
-  }
-  if (res.status === 429) throw new Error('MyAnimeList/Jikan rate limit — wait a few seconds or use AniList/Kitsu');
-  if (!res.ok) throw new Error('MyAnimeList/Jikan error ' + res.status);
-  var j;
-  try { j = await res.json(); } catch (e2) { throw new Error('MyAnimeList/Jikan returned an unreadable response'); }
-  var data = Array.isArray(j && j.data) ? j.data : [];
-  var list = data.map(function(c) {
-    var im = (c && c.images) || {};
-    var jpg = im.jpg || {};
-    var webp = im.webp || {};
-    var medium = webp.image_url || jpg.image_url || '';
-    var large = webp.large_image_url || jpg.large_image_url || medium;
-    return {
-      id: 'jikan-' + String((c && c.mal_id) || Math.random().toString(36).slice(2)),
-      source: 'jikan',
-      name: { full: String((c && (c.name || c.name_kanji)) || 'Character') },
-      image: { medium: medium, large: large }
-    };
-  }).filter(function(c) { return c.image.medium || c.image.large; });
-  var pg = (j && j.pagination) || {};
-  return { list: list, hasNext: typeof pg.has_next_page === 'boolean' ? pg.has_next_page : list.length >= limit };
-};
+// Jikan/MAL avatar fetcher removed — only AniList and Kitsu remain active
+// window.fetchJikanCharacters = async function(query, page, perPage) { ... };
 
 window.fetchKitsuCharacters = async function(query, page, perPage) {
   page = Math.max(1, parseInt(page, 10) || 1);
@@ -4806,7 +4774,7 @@ async function loadAlternateCharacters(source, inputId, retry) {
     }
     return;
   }
-  var fetcher = source === 'jikan' ? window.fetchJikanCharacters : window.fetchKitsuCharacters;
+  var fetcher = source === 'kitsu' ? window.fetchKitsuCharacters : null;
   CHAR_STATE.query = q;
   CHAR_STATE.page = 1;
   CHAR_STATE.hasNext = false;
@@ -4839,7 +4807,7 @@ async function loadAlternateCharacters(source, inputId, retry) {
 async function loadMoreAlternateCharacters() {
   var source = CHAR_SOURCE;
   if (source === 'anilist' || CHAR_STATE.busy || !CHAR_STATE.hasNext) return;
-  var fetcher = source === 'jikan' ? window.fetchJikanCharacters : window.fetchKitsuCharacters;
+  var fetcher = source === 'kitsu' ? window.fetchKitsuCharacters : null;
   if (typeof fetcher !== 'function') return;
   var nextPage = (CHAR_STATE.page || 1) + 1;
   CHAR_STATE.busy = true;
@@ -5066,7 +5034,6 @@ function renderChatSettings() {
     '</div>' +
     '<div class="av-sources" role="group" aria-label="Character search sources">' +
       '<button type="button" class="av-source-btn on" data-char-source="anilist" onclick="searchCharacterSource(\'anilist\',\'csCharQuery\')">AniList</button>' +
-      '<button type="button" class="av-source-btn" data-char-source="jikan" onclick="searchCharacterSource(\'jikan\',\'csCharQuery\')">MyAnimeList · Jikan</button>' +
       '<button type="button" class="av-source-btn" data-char-source="kitsu" onclick="searchCharacterSource(\'kitsu\',\'csCharQuery\')">Kitsu</button>' +
     '</div>' +
     '<div class="av-grid" data-char-target="my" id="csCharGrid"></div>' +
@@ -12058,7 +12025,7 @@ function acavRenderCharGrid() {
   var status = modal.querySelector('#acavCharStatus');
   var more = modal.querySelector('#acavCharMore');
   if (!grid) return;
-  var sourceName = ACAV.charSource === 'jikan' ? 'MyAnimeList · Jikan' : (ACAV.charSource === 'kitsu' ? 'Kitsu' : 'AniList');
+  var sourceName = ACAV.charSource === 'kitsu' ? 'Kitsu' : 'AniList';
   modal.querySelectorAll('[data-acav-source]').forEach(function (b) {
     var on = b.getAttribute('data-acav-source') === ACAV.charSource;
     b.classList.toggle('is-active', on);
@@ -12121,7 +12088,7 @@ async function acavSearchCharacters(reset) {
     if (source === 'anilist') {
       r = await fetchCharacters(ACAV.charQuery, page); /* untouched AniList fetcher */
     } else {
-      var fetcher = source === 'jikan' ? window.fetchJikanCharacters : window.fetchKitsuCharacters;
+      var fetcher = source === 'kitsu' ? window.fetchKitsuCharacters : null;
       if (typeof fetcher !== 'function') throw new Error('This source is unavailable right now');
       r = await fetcher(ACAV.charQuery, page, 24);
     }
@@ -12133,7 +12100,7 @@ async function acavSearchCharacters(reset) {
   } catch (err) {
     if (seq !== ACAV.charSeq) return;
     var msg = (err && err.message) || 'Could not reach the avatar source';
-    if (!/source|AniList|Jikan|Kitsu|rate limit|network|CORS|blocked/i.test(msg)) msg += ' — try AniList or another source.';
+    if (!/source|AniList|Kitsu|rate limit|network|CORS|blocked/i.test(msg)) msg += ' — try AniList or another source.';
     ACAV.charError = msg;
   }
   if (seq === ACAV.charSeq) {
@@ -12253,7 +12220,6 @@ function ensureAccountAvatarModal() {
           '<div class="acav-search-row"><input type="text" id="acavCharQuery" maxlength="40" autocomplete="off" placeholder="Search anime characters — Gojo, Naruto, Hinata…"></div>' +
           '<div class="acav-source-row" role="group" aria-label="Character search sources">' +
             '<button type="button" class="acav-source-btn is-active" data-acav-source="anilist" aria-pressed="true">AniList</button>' +
-            '<button type="button" class="acav-source-btn" data-acav-source="jikan" aria-pressed="false">MyAnimeList · Jikan</button>' +
             '<button type="button" class="acav-source-btn" data-acav-source="kitsu" aria-pressed="false">Kitsu</button>' +
           '</div>' +
           '<div class="acav-grid" id="acavCharGrid" aria-live="polite"></div>' +
