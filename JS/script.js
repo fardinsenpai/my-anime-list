@@ -13,6 +13,64 @@ var APP_BASE_PATH = (function () {
   return path.replace(/\/JS\/script\.js$/i, '').replace(/\/$/, '');
 })();
 
+/* ── LAZY SCRIPTS ───────────────────────────────────────────────────────
+   Anime Quest and Anime Web Games are heavy (about 850 KB of data + code).
+   Their scripts are not in index.html any more: they load the first time the
+   visitor opens the section. Loads run one after the other so the data files
+   keep their order (game-data-extra.js patches window.GUESS_CLUES). */
+var APP_SCRIPT_BASE = (function () {
+  var script = document.currentScript;
+  if (script && script.src) return script.src.replace(/\/JS\/script\.js(\?.*)?$/i, '/');
+  return new URL('./', document.baseURI).href;
+})();
+var _lazyScriptLoads = {};
+function loadLazyScript(path) {
+  if (_lazyScriptLoads[path]) return _lazyScriptLoads[path];
+  _lazyScriptLoads[path] = new Promise(function (resolve, reject) {
+    var s = document.createElement('script');
+    s.src = APP_SCRIPT_BASE + path;
+    s.async = false;
+    s.onload = function () { resolve(path); };
+    s.onerror = function () { delete _lazyScriptLoads[path]; reject(new Error('Could not load ' + path)); };
+    (document.head || document.documentElement).appendChild(s);
+  });
+  return _lazyScriptLoads[path];
+}
+function loadLazyScripts(paths) {
+  return paths.reduce(function (p, path) {
+    return p.then(function () { return loadLazyScript(path); });
+  }, Promise.resolve());
+}
+var QUEST_SCRIPTS = ['JS/quest-data.js?v=202612150009'];
+var GAMES_SCRIPTS = [
+  'JS/game-data.js?v=202612150009',
+  'JS/game-data-extra.js?v=202612150009',
+  'JS/game-data-facts.js?v=202612150009',
+  'JS/game-data-new.js?v=202612250001',
+  'JS/uid-system.js?v=202612240005',
+  'JS/anime-games.js?v=202612250004'
+];
+function loadQuestScripts() {
+  if (typeof QUEST_ANIME_LIST !== 'undefined' && typeof QUEST_BANK !== 'undefined') return Promise.resolve();
+  return loadLazyScripts(QUEST_SCRIPTS);
+}
+function loadGamesScripts() {
+  if (window.AnimeGames && typeof window.AnimeGames.open === 'function') return Promise.resolve();
+  return loadLazyScripts(GAMES_SCRIPTS);
+}
+/* The side menu calls openGamesHub() directly. Until anime-games.js has
+   loaded, this small stand-in loads it first. anime-games.js replaces it
+   with its own function when it arrives. */
+function openGamesHub() {
+  if (window.AnimeGames && typeof window.AnimeGames.open === 'function') {
+    window.AnimeGames.open();
+    return;
+  }
+  loadGamesScripts().then(function () {
+    if (window.AnimeGames && typeof window.AnimeGames.open === 'function') window.AnimeGames.open();
+  }).catch(function (e) { if (window.console) console.error('games load:', e); });
+}
+
 (function preloadGuideModel() {
   try {
     var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -762,7 +820,11 @@ window.addEventListener('popstate', function () {
       }
       if (typeof closeMenu === 'function') closeMenu();
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      initQuest();
+      loadQuestScripts().then(function () {
+        if (typeof initQuest === 'function') initQuest();
+      }).catch(function (err) {
+        if (window.console) console.error('quest load:', err);
+      });
     };
   }
 
@@ -9085,9 +9147,11 @@ document.addEventListener('click', function(e) {
       }
       /* section aliases that were historically mistyped under /games/ */
       if (gname === 'top-5' || gname === 'top5' || gname === 'analysis' || gname === 'hot-takes' || gname === 'top-secrets') return true;
+      /* the games list is not loaded yet on a cold open - trust the name */
+      if (!window.AnimeGames && gname) return true;
       return false;
     }
-    var known = ['/analysis', '/top-5', '/top-secrets', '/hot-takes', '/tier-list', '/aoy', '/waifus', '/tournament', '/anime-duel'];
+    var known = ['/analysis', '/top-5', '/top-secrets', '/hot-takes', '/tier-list', '/aoy', '/waifus', '/tournament', '/anime-duel', '/anime-quest', '/anime-games'];
     for (var i = 0; i < known.length; i++) {
       if (path === known[i] || path.indexOf(known[i] + '/') === 0) return true;
     }
@@ -9121,6 +9185,11 @@ document.addEventListener('click', function(e) {
       showAllAwardWinners();
     } else if (p.endsWith('/waifus') && typeof openWaifus === 'function') {
       openWaifus();
+    } else if (/\/anime-games\/?$/.test(p)) {
+      openGamesHub();
+    } else if (/\/anime-quest\/?$/.test(p)) {
+      var _qbtn = document.getElementById('animeQuestBtn');
+      if (_qbtn) _qbtn.click();
     } else if (p.indexOf('/games/') > -1) {
       var gname = decodeURIComponent(p.split('/games/')[1] || '').replace(/\/+$/, '');
       /* top-5 / analysis / etc. are sections, not games - a stale /games/top-5
@@ -9130,6 +9199,11 @@ document.addEventListener('click', function(e) {
         for (var gi = 0; gi < window.AnimeGames.games.length; gi++) {
           if (window.AnimeGames.games[gi].key === gname) { isRealGame = true; break; }
         }
+      }
+      /* the game scripts load on demand, so on a cold open the list is not
+         there yet - any name that is not a section alias is a game */
+      if (!isRealGame && gname && !(window.AnimeGames && Array.isArray(window.AnimeGames.games))) {
+        isRealGame = !(gname === 'top-5' || gname === 'top5' || gname === 'analysis' || gname === 'hot-takes' || gname === 'top-secrets');
       }
       if (!isRealGame) {
         /* a non-game path under /games/ (e.g. /games/top-5) is a section,
@@ -9142,8 +9216,10 @@ document.addEventListener('click', function(e) {
         if (_btn) { _btn.click(); }
         else if (typeof goHome === 'function') goHome();
       } else {
-        if (typeof openGamesHub === 'function') openGamesHub();
-        if (window.AnimeGames && typeof window.AnimeGames._openGameScreen === 'function') { setTimeout(function () { try { window.AnimeGames._openGameScreen(gname); } catch (e) {} }, 120); }
+        loadGamesScripts().then(function () {
+          if (typeof openGamesHub === 'function') openGamesHub();
+          if (window.AnimeGames && typeof window.AnimeGames._openGameScreen === 'function') { setTimeout(function () { try { window.AnimeGames._openGameScreen(gname); } catch (e) {} }, 120); }
+        }).catch(function (err) { if (window.console) console.error('games load:', err); });
       }
     } else if (p.endsWith('/hot-takes')) {
       var btn = document.getElementById('hotTakesBtn');

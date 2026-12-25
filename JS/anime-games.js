@@ -5462,8 +5462,11 @@
     fetchCharacters: fetchCharacters
   };
 
-  document.addEventListener('DOMContentLoaded', function () { buildDb(); });
-  window.addEventListener('load', function () {
-    if (/\/anime-games\/?$/.test(window.location.pathname)) openGamesHub();
-  });
+  /* This file loads on demand (see JS/script.js), so DOMContentLoaded may
+     have fired already. Build the database now if the page is ready. */
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    buildDb();
+  } else {
+    document.addEventListener('DOMContentLoaded', function () { buildDb(); });
+  }
 })();
