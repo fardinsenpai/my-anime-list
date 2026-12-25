@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="CSS/duel-system.css?v=202612150009">
   <link rel="stylesheet" href="CSS/tournament.css?v=202612150009">
 <link rel="stylesheet" href="CSS/search-suggest.css?v=202612150009">
-<link rel="stylesheet" href="CSS/anime-games.css?v=202612240005">
+<link rel="stylesheet" href="CSS/anime-games.css?v=202612250001">
   <link rel="stylesheet" href="CSS/voice/voice.css?v=202612240003">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Exo+2:wght@400;600;700&family=Yuji+Syuku&family=Bangers&family=Poppins:wght@400;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet">
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5K9SC6DG"></script>
@@ -1783,7 +1783,7 @@
   <script src="JS/game-data-new.js?v=202612240004"></script>
   <script src="JS/anime-search.js?v=202612150009"></script>
   <script src="JS/uid-system.js?v=202612240005"></script>
-  <script src="JS/anime-games.js?v=202612240005"></script>
+  <script src="JS/anime-games.js?v=202612250001"></script>
   <script src="JS/quest-data.js?v=202612150009"></script>
     <!-- === 🔐 LOGIN / CREATE ACCOUNT — email or phone + password, or Google === -->
     <div class="lg-overlay" id="loginPage" hidden>
@@ -1950,7 +1950,7 @@
 <script src="JS/login-otp.js?v=202612150009"></script>
 <script src="JS/wishlist.js?v=202612150009"></script>
 <script src="JS/chat-cloud.js?v=202612150009"></script>
-<script src="JS/voice/voice.js?v=202612240003"></script>
+<script src="JS/voice/voice.js?v=202612250001"></script>
 
 <!-- === 💖 WISH LIST === -->
 <div class="wl-overlay" id="wlOverlay" hidden>
@@ -2316,7 +2316,7 @@
 (function () {
   try {
     var KEY = 'fardin_build';
-    fetch('Data/version.json', { cache: 'no-store' }).then(function (r) {
+    fetch('version.json', { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (v) {
       if (!v || !v.build) return;

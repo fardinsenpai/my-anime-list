@@ -361,7 +361,7 @@
     'jiraiya': ['pervy sage', 'jirayia'],
     'kakashi hatake': ['kakashi', 'hatake', 'copy nin'],
     'kakashi': ['kakashi hatake', 'hatake'],
-    ' itachi uchiha': ['itachi', 'uchiha'],
+    'itachi uchiha': ['itachi', 'uchiha'],
     'light yagami': ['light', 'yagami'],
     'ryuk': ['ryuk'],
     'mikasa ackerman': ['mikasa', 'ackerman'],
@@ -379,7 +379,7 @@
     'vegeta': ['vegeta'],
     'piccolo': ['piccolo'],
     'frieren': ['frieren'],
-    'subaru natzuki': ['subaru'],
+    'subaru natsuki': ['subaru'],
     'rem': ['rem'],
     'karen kuzuryuu': ['kaede'],
     'shoyo hinata': ['hinata'],
@@ -390,9 +390,9 @@
     'jotaro kujo': ['jotaro'],
     'dio brando': ['dio'],
     'joseph joestar': ['joseph', 'joJo'],
-    'monkey d. luffy': ['luffy'],
-    'rolo noa': ['nami'],
-    'nami': ['rolo noa'],
+    'monkey d luffy': ['luffy'],
+    'roronoa zoro': ['zoro', 'roronoa', 'pirate hunter'],
+    'nami': ['cat burglar'],
     'usagi tsukino': ['sailor moon'],
     'kinjiro de go': [],
   };
@@ -425,68 +425,68 @@
       if (!b) continue;
       if (a.replace(/\s+/g, '') === b.replace(/\s+/g, '')) return true;
       if (b.length >= 4 && a.length >= 4 && (a.indexOf(b) > -1 || b.indexOf(a) > -1)) return true;
-      var max = b.length >= 10 ? 3 : b.length >= 6 ? 2 : 1;
+      /* Short answers (like the single-letter "L") must match exactly —
+         a tolerance of 1 would accept any one-character guess. */
+      var max = b.length >= 10 ? 3 : b.length >= 6 ? 2 : b.length >= 4 ? 1 : 0;
       if (Math.abs(a.length - b.length) <= max && levenshtein(a, b) <= max) return true;
     }
 
-    // 3. Alias dictionary lookup — check if input matches any alias for the accepted answer
+    // 3. Alias dictionary lookup — check aliases in both directions between the
+    //    input and every accepted answer. (Previously this looked up the input's
+    //    own alias list and compared it to the input, so aliases never matched.)
     var aNorm = norm(a);
-    // Check if the accepted answer has aliases defined
-    var aliases = CHARACTER_ALIASES[aNorm];
-    if (aliases) {
-      for (var j = 0; j < aliases.length; j++) {
-        if (norm(aliases[j]) === aNorm) {
-          // Input matches a known alias — validate against the canonical accepted answer
-          var b = norm(accepted);
-          if (aNorm === b || levenshtein(aNorm, b) <= 1) return true;
-        }
-      }
+    for (var m = 0; m < list.length; m++) {
+      var candidateNorm = norm(list[m]);
+      if (candidateNorm && aliasMatches(aNorm, candidateNorm)) return true;
     }
 
-    // 4. Rule-based open-ended matching (for "Name of an Anime" prompts)
-    // Use the full watchlist and alternate titles when accepted is an anime title pattern
-    if (aNorm.length >= 3) {
-      // Check for partial/abbreviated series names
-      var words = aNorm.split(/\s+/);
-      if (words.length >= 2) {
-        // Try matching first part against known anime
-        for (var k = 0; k < words.length - 1; k++) {
-          var prefix = words.slice(0, k + 1).join(' ');
-          if (prefix.length >= 3) {
-            // Check if input starts with a known anime prefix
-            if (isAnimeTitlePrefix(prefix)) return true;
-          }
-        }
-      }
+    // 4. Prefix matching against the accepted answer only (e.g. "naruto" for
+    //    "Naruto Shippuden", or "aot" for "Attack on Titan"). Never accept an
+    //    answer just because it shares a prefix with an unrelated title.
+    for (var n = 0; n < list.length; n++) {
+      var bTitle = norm(list[n]);
+      if (bTitle && isAnimeTitlePrefix(aNorm, bTitle)) return true;
     }
 
     return false;
   }
 
-  // Quick check if a word/prefix matches a known anime title prefix
-  function isAnimeTitlePrefix(test) {
-    // Common anime title prefixes that should be acceptably matched
-    var knownPrefixes = [
-      'hunter', 'hunter x hunter',
-      'one piece', 'op',
-      'naruto', 'shippuden',
-      'bleach',
-      'fullmetal alchemist', 'fmab',
-      'attack on titan', 'aot',
-      'death note',
-      'my hero academia', 'mha',
-      'jojo', 'joJo's bizarre adventure',
-      'demon slayer', 'kimetsu',
-      'one punch man', 'opm',
-      'pokemon',
-      'detective conan', 'case closed',
-      'sailor moon',
-      'fairy tail',
-      're zero', 'rezero',
-      'joJo',
-    ];
-    test = test.toLowerCase().replace(/[^\w\s]/g, '');
-    return knownPrefixes.some(function (p) { return test === p.toLowerCase() || test.startsWith(p.toLowerCase() + ' '); });
+  function aliasMatches(inputNorm, candidateNorm) {
+    if (!inputNorm || !candidateNorm) return false;
+    var aliases = CHARACTER_ALIASES[candidateNorm];
+    if (aliases) {
+      for (var i = 0; i < aliases.length; i++) {
+        if (norm(aliases[i]) === inputNorm) return true;
+      }
+    }
+    var reverse = CHARACTER_ALIASES[inputNorm];
+    if (reverse) {
+      for (var j = 0; j < reverse.length; j++) {
+        if (norm(reverse[j]) === candidateNorm) return true;
+      }
+    }
+    return false;
+  }
+
+  // Check whether the answer is a valid short form / prefix of this exact candidate title
+  function isAnimeTitlePrefix(inputNorm, candidateNorm) {
+    if (!inputNorm || !candidateNorm) return false;
+    if (inputNorm.length < 3) return false;
+    if (candidateNorm.indexOf(inputNorm + ' ') === 0) return true;
+    if (inputNorm.indexOf(candidateNorm + ' ') === 0) return true;
+    var shortForms = {
+      'aot': 'attack on titan',
+      'mha': 'my hero academia',
+      'bnha': 'my hero academia',
+      'opm': 'one punch man',
+      'fmab': 'fullmetal alchemist',
+      'hxh': 'hunter x hunter',
+      'kny': 'demon slayer',
+      'snk': 'attack on titan'
+    };
+    var expanded = shortForms[inputNorm];
+    if (expanded && (candidateNorm === expanded || candidateNorm.indexOf(expanded + ' ') === 0)) return true;
+    return false;
   }
 
   /* ─────────────────────────────────────────── the game list */
@@ -3016,8 +3016,20 @@
   /* ══════════════════════════════════════════════════════════════════════
      7B. GUESS THE DIALOGUE — curated EN / JA / HI lines, 5 rounds
      ══════════════════════════════════════════════════════════════════════ */
+  var currentDialogueAudio = null;
   function dialogueStopSpeech() {
     try { if (window.speechSynthesis && window.speechSynthesis.cancel) window.speechSynthesis.cancel(); } catch (e) {}
+    if (currentDialogueAudio) {
+      var a = currentDialogueAudio;
+      currentDialogueAudio = null;
+      try {
+        a.onerror = null;
+        a.onended = null;
+        a.oncanplaythrough = null;
+        a.pause();
+        a.currentTime = 0;
+      } catch (e) {}
+    }
   }
   function dialogueLanguageLabel(lang) {
     if (lang === 'ja') return '日本語 · Japanese';
@@ -3063,29 +3075,31 @@
 
     // Try to play the audio file
     var audio = new window.Audio(dialogueAudioManifest[audioId]);
-    audio.onerror = function () {
-      // File not found or failed to load — show notice, no TTS fallback
-      if (btn) btn.textContent = '🔇 Audio file missing';
-      if (orb) orb.classList.add('is-speaking');
+    currentDialogueAudio = audio;
+    function showMissing() {
+      if (currentDialogueAudio !== audio) return;
+      currentDialogueAudio = null;
+      if (btn) { btn.classList.remove('is-playing'); btn.textContent = '🔇 Audio file missing'; }
+      if (orb) orb.classList.remove('is-speaking');
       setTimeout(function () {
-        dialogueStopSpeech();
-        if (orb) orb.classList.remove('is-speaking');
-        if (btn) btn.textContent = '� Play again';
+        if (btn && btn.textContent === '🔇 Audio file missing') btn.textContent = '🔊 Play again';
       }, 2000);
+    }
+    audio.onerror = showMissing;
+    audio.onended = function () {
+      if (currentDialogueAudio !== audio) return;
+      currentDialogueAudio = null;
+      if (orb) orb.classList.remove('is-speaking');
+      if (btn) { btn.classList.remove('is-playing'); btn.textContent = '🔊 Play again'; }
     };
-    audio.oncanplaythrough = function () {
-      if (orb) orb.classList.add('is-speaking');
-      if (btn) btn.classList.add('is-playing');
-      audio.play();
-    };
-    // Fallthrough: if canplaythrough doesn't fire quickly, still attempt play
-    setTimeout(function () {
-      if (audio.readyState >= 3) {
-        if (orb) orb.classList.add('is-speaking');
-        if (btn) btn.classList.add('is-playing');
-        audio.play();
-      }
-    }, 100);
+    if (orb) orb.classList.add('is-speaking');
+    if (btn) btn.classList.add('is-playing');
+    try {
+      var playPromise = audio.play();
+      if (playPromise && playPromise.catch) playPromise.catch(showMissing);
+    } catch (e) {
+      showMissing();
+    }
   }
   function buildDialogueGame(api) {
     startScreen(api, 'dialogue', 'GUESS THE DIALOGUE',
@@ -5234,7 +5248,7 @@
   /* the itch.io arcade - the games are fetched into Data/itch-games.json */
   function buildArcadeGame(api) {
     api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">Loading the arcade...</div></div>';
-    fetch(SITE_BASE + 'Data/itch-games.json?v=20261112a', { cache: 'no-cache' })
+    fetch(new URL('../Data/itch-games.json?v=20261112a', SITE_BASE).href, { cache: 'no-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         var list = (j && j.games) || [];

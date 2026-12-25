@@ -32,7 +32,11 @@
   text-align: center;
   text-transform: uppercase;
 }
-html, body { overflow-x: hidden; background: #000; margin: 0; padding: 0; height: 100%; }
+/* Scoped to the game overlay only — never touch global body padding,
+   otherwise fixed topbar clearance on the main page is lost and content
+   slides underneath the topbar. */
+.ag-overlay, .ag-overlay * { box-sizing: border-box; }
+.ag-overlay { background: #000; }
 
 .ag-wrap {
   width: 100%;
