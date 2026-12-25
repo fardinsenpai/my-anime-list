@@ -11,7 +11,7 @@ window.ANIME_DIALOGUES = [
       "Naruto"
     ],
     "anime": "Naruto",
-    "audio": "naruto-1"
+    "audio": "dlg-en-01"
   },
   {
     "lang": "en",
@@ -21,7 +21,7 @@ window.ANIME_DIALOGUES = [
       "Naruto"
     ],
     "anime": "Naruto",
-    "audio": "naruto-2"
+    "audio": "dlg-en-02"
   },
   {
     "lang": "en",
@@ -31,7 +31,7 @@ window.ANIME_DIALOGUES = [
       "Naruto"
     ],
     "anime": "Naruto",
-    "audio": "naruto-3"
+    "audio": "dlg-en-03"
   },
   {
     "lang": "en",
@@ -41,7 +41,7 @@ window.ANIME_DIALOGUES = [
       "Madara"
     ],
     "anime": "Naruto Shippuden",
-    "audio": "madara-1"
+    "audio": "dlg-en-04"
   },
   {
     "lang": "en",
@@ -52,7 +52,8 @@ window.ANIME_DIALOGUES = [
       "Kakashi Hatake",
       "Kakashi"
     ],
-    "anime": "Naruto"
+    "anime": "Naruto",
+    "audio": "dlg-en-05"
   },
   {
     "lang": "en",
@@ -61,7 +62,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Itachi"
     ],
-    "anime": "Naruto"
+    "anime": "Naruto",
+    "audio": "dlg-en-06"
   },
   {
     "lang": "en",
@@ -70,7 +72,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Pervy Sage"
     ],
-    "anime": "Naruto Shippuden"
+    "anime": "Naruto Shippuden",
+    "audio": "dlg-en-07"
   },
   {
     "lang": "en",
@@ -79,7 +82,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Luffy"
     ],
-    "anime": "One Piece"
+    "anime": "One Piece",
+    "audio": "dlg-en-08"
   },
   {
     "lang": "en",
@@ -88,7 +92,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Luffy"
     ],
-    "anime": "One Piece"
+    "anime": "One Piece",
+    "audio": "dlg-en-09"
   },
   {
     "lang": "en",
@@ -97,7 +102,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Zoro"
     ],
-    "anime": "One Piece"
+    "anime": "One Piece",
+    "audio": "dlg-en-10"
   },
   {
     "lang": "en",
@@ -106,7 +112,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Robin"
     ],
-    "anime": "One Piece"
+    "anime": "One Piece",
+    "audio": "dlg-en-11"
   },
   {
     "lang": "en",
@@ -115,7 +122,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Vinsmoke Sanji"
     ],
-    "anime": "One Piece"
+    "anime": "One Piece",
+    "audio": "dlg-en-12"
   },
   {
     "lang": "en",
@@ -124,7 +132,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Eren"
     ],
-    "anime": "Attack on Titan"
+    "anime": "Attack on Titan",
+    "audio": "dlg-en-13"
   },
   {
     "lang": "en",
@@ -133,7 +142,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Eren"
     ],
-    "anime": "Attack on Titan"
+    "anime": "Attack on Titan",
+    "audio": "dlg-en-14"
   },
   {
     "lang": "en",
@@ -142,7 +152,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Mikasa"
     ],
-    "anime": "Attack on Titan"
+    "anime": "Attack on Titan",
+    "audio": "dlg-en-15"
   },
   {
     "lang": "en",
@@ -151,7 +162,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Erwin"
     ],
-    "anime": "Attack on Titan"
+    "anime": "Attack on Titan",
+    "audio": "dlg-en-16"
   },
   {
     "lang": "en",
@@ -161,7 +173,8 @@ window.ANIME_DIALOGUES = [
       "Light",
       "Kira"
     ],
-    "anime": "Death Note"
+    "anime": "Death Note",
+    "audio": "dlg-en-17"
   },
   {
     "lang": "en",
@@ -170,7 +183,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Light"
     ],
-    "anime": "Death Note"
+    "anime": "Death Note",
+    "audio": "dlg-en-18"
   },
   {
     "lang": "en",
@@ -180,7 +194,8 @@ window.ANIME_DIALOGUES = [
       "L Lawliet",
       "Ryuzaki"
     ],
-    "anime": "Death Note"
+    "anime": "Death Note",
+    "audio": "dlg-en-19"
   },
   {
     "lang": "en",
@@ -189,7 +204,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Ryuk the Shinigami"
     ],
-    "anime": "Death Note"
+    "anime": "Death Note",
+    "audio": "dlg-en-20"
   },
   {
     "lang": "en",
@@ -199,7 +215,8 @@ window.ANIME_DIALOGUES = [
       "Ed",
       "Edward"
     ],
-    "anime": "Fullmetal Alchemist Brotherhood"
+    "anime": "Fullmetal Alchemist Brotherhood",
+    "audio": "dlg-en-21"
   },
   {
     "lang": "en",
@@ -209,7 +226,8 @@ window.ANIME_DIALOGUES = [
       "Al",
       "Alphonse"
     ],
-    "anime": "Fullmetal Alchemist Brotherhood"
+    "anime": "Fullmetal Alchemist Brotherhood",
+    "audio": "dlg-en-22"
   },
   {
     "lang": "en",
@@ -218,7 +236,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Gojo"
     ],
-    "anime": "Jujutsu Kaisen"
+    "anime": "Jujutsu Kaisen",
+    "audio": "dlg-en-23"
   },
   {
     "lang": "en",
@@ -227,7 +246,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Gojo"
     ],
-    "anime": "Jujutsu Kaisen"
+    "anime": "Jujutsu Kaisen",
+    "audio": "dlg-en-24"
   },
   {
     "lang": "en",
@@ -236,7 +256,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Sukuna"
     ],
-    "anime": "Jujutsu Kaisen"
+    "anime": "Jujutsu Kaisen",
+    "audio": "dlg-en-25"
   },
   {
     "lang": "en",
@@ -245,7 +266,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Rengoku"
     ],
-    "anime": "Demon Slayer: Mugen Train"
+    "anime": "Demon Slayer: Mugen Train",
+    "audio": "dlg-en-26"
   },
   {
     "lang": "en",
@@ -254,7 +276,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Tanjiro"
     ],
-    "anime": "Demon Slayer: Kimetsu no Yaiba"
+    "anime": "Demon Slayer: Kimetsu no Yaiba",
+    "audio": "dlg-en-27"
   },
   {
     "lang": "en",
@@ -263,7 +286,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Toshinori Yagi"
     ],
-    "anime": "My Hero Academia"
+    "anime": "My Hero Academia",
+    "audio": "dlg-en-28"
   },
   {
     "lang": "en",
@@ -272,7 +296,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Toshinori Yagi"
     ],
-    "anime": "My Hero Academia"
+    "anime": "My Hero Academia",
+    "audio": "dlg-en-29"
   },
   {
     "lang": "en",
@@ -282,7 +307,8 @@ window.ANIME_DIALOGUES = [
       "Deku",
       "Izuku"
     ],
-    "anime": "My Hero Academia"
+    "anime": "My Hero Academia",
+    "audio": "dlg-en-30"
   },
   {
     "lang": "en",
@@ -291,7 +317,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Ichigo"
     ],
-    "anime": "Bleach"
+    "anime": "Bleach",
+    "audio": "dlg-en-31"
   },
   {
     "lang": "en",
@@ -300,7 +327,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Natsu"
     ],
-    "anime": "Fairy Tail"
+    "anime": "Fairy Tail",
+    "audio": "dlg-en-32"
   },
   {
     "lang": "en",
@@ -309,7 +337,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Kazuto Kirigaya"
     ],
-    "anime": "Sword Art Online"
+    "anime": "Sword Art Online",
+    "audio": "dlg-en-33"
   },
   {
     "lang": "en",
@@ -318,7 +347,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Kaneki"
     ],
-    "anime": "Tokyo Ghoul"
+    "anime": "Tokyo Ghoul",
+    "audio": "dlg-en-34"
   },
   {
     "lang": "en",
@@ -327,7 +357,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Anya"
     ],
-    "anime": "Spy X Family"
+    "anime": "Spy X Family",
+    "audio": "dlg-en-35"
   },
   {
     "lang": "en",
@@ -336,7 +367,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Chainsaw Man"
     ],
-    "anime": "Chainsaw Man"
+    "anime": "Chainsaw Man",
+    "audio": "dlg-en-36"
   },
   {
     "lang": "en",
@@ -345,7 +377,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Isagi"
     ],
-    "anime": "Blue Lock"
+    "anime": "Blue Lock",
+    "audio": "dlg-en-37"
   },
   {
     "lang": "en",
@@ -354,7 +387,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Hinata"
     ],
-    "anime": "Haikyuu!!"
+    "anime": "Haikyuu!!",
+    "audio": "dlg-en-38"
   },
   {
     "lang": "en",
@@ -363,7 +397,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Caped Baldy"
     ],
-    "anime": "One-Punch Man"
+    "anime": "One-Punch Man",
+    "audio": "dlg-en-39"
   },
   {
     "lang": "en",
@@ -372,7 +407,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Thorfinn Karlsefni"
     ],
-    "anime": "Vinland Saga"
+    "anime": "Vinland Saga",
+    "audio": "dlg-en-40"
   },
   {
     "lang": "en",
@@ -381,7 +417,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Ging"
     ],
-    "anime": "Hunter X Hunter"
+    "anime": "Hunter X Hunter",
+    "audio": "dlg-en-41"
   },
   {
     "lang": "en",
@@ -390,7 +427,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Goku"
     ],
-    "anime": "Dragon Ball Z"
+    "anime": "Dragon Ball Z",
+    "audio": "dlg-en-42"
   },
   {
     "lang": "en",
@@ -399,7 +437,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Ken"
     ],
-    "anime": "Fist of the North Star"
+    "anime": "Fist of the North Star",
+    "audio": "dlg-en-43"
   },
   {
     "lang": "en",
@@ -408,7 +447,8 @@ window.ANIME_DIALOGUES = [
     "alt": [
       "Spike"
     ],
-    "anime": "Cowboy Bebop"
+    "anime": "Cowboy Bebop",
+    "audio": "dlg-en-44"
   },
   {
     "lang": "ja",
@@ -419,7 +459,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Naruto",
     "romaji": "Ore wa Uzumaki Naruto dattebayo!",
-    "translation": "I'm Naruto Uzumaki, believe it!"
+    "translation": "I'm Naruto Uzumaki, believe it!",
+    "audio": "dlg-ja-01"
   },
   {
     "lang": "ja",
@@ -430,7 +471,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Naruto",
     "romaji": "Zettai ni akiramenai, sore ga ore no nindō da!",
-    "translation": "I never give up, that's my ninja way!"
+    "translation": "I never give up, that's my ninja way!",
+    "audio": "dlg-ja-02"
   },
   {
     "lang": "ja",
@@ -441,7 +483,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Naruto",
     "romaji": "Kono ore wo dare da to omotteiru?",
-    "translation": "Who do you think I am?"
+    "translation": "Who do you think I am?",
+    "audio": "dlg-ja-03"
   },
   {
     "lang": "ja",
@@ -453,7 +496,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Naruto Shippuden",
     "romaji": "Itami wo shire.",
-    "translation": "Know pain."
+    "translation": "Know pain.",
+    "audio": "dlg-ja-04"
   },
   {
     "lang": "ja",
@@ -464,7 +508,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Naruto Shippuden",
     "romaji": "Yononaka wa subete omoidōri ni wa ikanai mono da.",
-    "translation": "Nothing in this world goes exactly as planned."
+    "translation": "Nothing in this world goes exactly as planned.",
+    "audio": "dlg-ja-05"
   },
   {
     "lang": "ja",
@@ -475,7 +520,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Naruto",
     "romaji": "Mendokusai.",
-    "translation": "What a drag."
+    "translation": "What a drag.",
+    "audio": "dlg-ja-06"
   },
   {
     "lang": "ja",
@@ -486,7 +532,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "One Piece",
     "romaji": "Ore wa kaizoku-ō ni naru otoko da!",
-    "translation": "I'm the man who will become the Pirate King!"
+    "translation": "I'm the man who will become the Pirate King!",
+    "audio": "dlg-ja-07"
   },
   {
     "lang": "ja",
@@ -497,7 +544,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "One Piece",
     "romaji": "Santōryū ōgi: Sanzen Sekai!",
-    "translation": "Three-Sword Style Secret Technique: Three Thousand Worlds!"
+    "translation": "Three-Sword Style Secret Technique: Three Thousand Worlds!",
+    "audio": "dlg-ja-08"
   },
   {
     "lang": "ja",
@@ -508,7 +556,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "One Piece",
     "romaji": "Watashi wa... ikitai!",
-    "translation": "I want to live!"
+    "translation": "I want to live!",
+    "audio": "dlg-ja-09"
   },
   {
     "lang": "ja",
@@ -519,7 +568,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "One Piece",
     "romaji": "Yohohoho!",
-    "translation": "Yohohoho!"
+    "translation": "Yohohoho!",
+    "audio": "dlg-ja-10"
   },
   {
     "lang": "ja",
@@ -530,7 +580,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Jujutsu Kaisen",
     "romaji": "Tenchi mujō, yuiga dokuson.",
-    "translation": "Throughout Heaven and Earth, I alone am the honored one."
+    "translation": "Throughout Heaven and Earth, I alone am the honored one.",
+    "audio": "dlg-ja-11"
   },
   {
     "lang": "ja",
@@ -541,7 +592,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Jujutsu Kaisen",
     "romaji": "Muryōkūsho.",
-    "translation": "Unlimited Void."
+    "translation": "Unlimited Void.",
+    "audio": "dlg-ja-12"
   },
   {
     "lang": "ja",
@@ -552,7 +604,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Jujutsu Kaisen",
     "romaji": "Fukuma Mizushi.",
-    "translation": "Malevolent Shrine."
+    "translation": "Malevolent Shrine.",
+    "audio": "dlg-ja-13"
   },
   {
     "lang": "ja",
@@ -563,7 +616,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Demon Slayer: Mugen Train",
     "romaji": "Umai!",
-    "translation": "Delicious!"
+    "translation": "Delicious!",
+    "audio": "dlg-ja-14"
   },
   {
     "lang": "ja",
@@ -574,7 +628,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Demon Slayer: Kimetsu no Yaiba",
     "romaji": "Kaminari no kokyū ichi no kata: Hekireki issen rokuren!",
-    "translation": "Thunder Breathing, First Form: Thunderclap and Flash, Sixfold!"
+    "translation": "Thunder Breathing, First Form: Thunderclap and Flash, Sixfold!",
+    "audio": "dlg-ja-15"
   },
   {
     "lang": "ja",
@@ -585,7 +640,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Demon Slayer: Kimetsu no Yaiba",
     "romaji": "Hinokami Kagura: Enbu!",
-    "translation": "Hinokami Kagura: Waltz!"
+    "translation": "Hinokami Kagura: Waltz!",
+    "audio": "dlg-ja-16"
   },
   {
     "lang": "ja",
@@ -596,7 +652,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Demon Slayer: Kimetsu no Yaiba",
     "romaji": "Ore wa Inosuke-sama da!",
-    "translation": "I am Lord Inosuke!"
+    "translation": "I am Lord Inosuke!",
+    "audio": "dlg-ja-17"
   },
   {
     "lang": "ja",
@@ -607,7 +664,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Attack on Titan",
     "romaji": "Tatakae!",
-    "translation": "Fight!"
+    "translation": "Fight!",
+    "audio": "dlg-ja-18"
   },
   {
     "lang": "ja",
@@ -618,7 +676,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Attack on Titan",
     "romaji": "Kono sekai wa zankoku da... demo totemo utsukushii.",
-    "translation": "This world is cruel... but also very beautiful."
+    "translation": "This world is cruel... but also very beautiful.",
+    "audio": "dlg-ja-19"
   },
   {
     "lang": "ja",
@@ -629,7 +688,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Attack on Titan",
     "romaji": "Shinzō wo sasageyo!",
-    "translation": "Dedicate your hearts!"
+    "translation": "Dedicate your hearts!",
+    "audio": "dlg-ja-20"
   },
   {
     "lang": "ja",
@@ -640,7 +700,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Death Note",
     "romaji": "Ore wa Kira da.",
-    "translation": "I am Kira."
+    "translation": "I am Kira.",
+    "audio": "dlg-ja-21"
   },
   {
     "lang": "ja",
@@ -652,7 +713,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Death Note",
     "romaji": "Boku wa L desu.",
-    "translation": "I am L."
+    "translation": "I am L.",
+    "audio": "dlg-ja-22"
   },
   {
     "lang": "ja",
@@ -663,7 +725,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Death Note",
     "romaji": "Ningen wa omoshiroi.",
-    "translation": "Humans are interesting."
+    "translation": "Humans are interesting.",
+    "audio": "dlg-ja-23"
   },
   {
     "lang": "ja",
@@ -675,7 +738,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Fullmetal Alchemist Brotherhood",
     "romaji": "Hagane no renkinjutsushi da.",
-    "translation": "I'm the Fullmetal Alchemist."
+    "translation": "I'm the Fullmetal Alchemist.",
+    "audio": "dlg-ja-24"
   },
   {
     "lang": "ja",
@@ -686,7 +750,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "My Hero Academia",
     "romaji": "Watashi ga kita!",
-    "translation": "I am here!"
+    "translation": "I am here!",
+    "audio": "dlg-ja-25"
   },
   {
     "lang": "ja",
@@ -698,7 +763,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "My Hero Academia",
     "romaji": "Demo... boku wa hīrō ni naru!",
-    "translation": "But... I will become a hero!"
+    "translation": "But... I will become a hero!",
+    "audio": "dlg-ja-26"
   },
   {
     "lang": "ja",
@@ -709,7 +775,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Bleach",
     "romaji": "Bankai: Tensa Zangetsu.",
-    "translation": "Bankai: Heaven-Chain Moon Fang."
+    "translation": "Bankai: Heaven-Chain Moon Fang.",
+    "audio": "dlg-ja-27"
   },
   {
     "lang": "ja",
@@ -720,7 +787,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Bleach",
     "romaji": "Getsuga Tenshō!",
-    "translation": "Moon Fang Heaven-Piercer!"
+    "translation": "Moon Fang Heaven-Piercer!",
+    "audio": "dlg-ja-28"
   },
   {
     "lang": "ja",
@@ -731,7 +799,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Bleach",
     "romaji": "Mae, Sode no Shirayuki.",
-    "translation": "Dance, Sode no Shirayuki."
+    "translation": "Dance, Sode no Shirayuki.",
+    "audio": "dlg-ja-29"
   },
   {
     "lang": "ja",
@@ -742,7 +811,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Dragon Ball Z",
     "romaji": "Kamehameha!",
-    "translation": "Kamehameha!"
+    "translation": "Kamehameha!",
+    "audio": "dlg-ja-30"
   },
   {
     "lang": "ja",
@@ -753,7 +823,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Dragon Ball Z",
     "romaji": "Fainaru Furasshu!",
-    "translation": "Final Flash!"
+    "translation": "Final Flash!",
+    "audio": "dlg-ja-31"
   },
   {
     "lang": "ja",
@@ -765,7 +836,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Pokemon",
     "romaji": "Pikachu, kimi ni kimeta!",
-    "translation": "Pikachu, I choose you!"
+    "translation": "Pikachu, I choose you!",
+    "audio": "dlg-ja-32"
   },
   {
     "lang": "ja",
@@ -776,7 +848,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Pokemon",
     "romaji": "Pika pika!",
-    "translation": "Pika pika!"
+    "translation": "Pika pika!",
+    "audio": "dlg-ja-33"
   },
   {
     "lang": "ja",
@@ -787,7 +860,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "KONOSUBA -An Explosion on This Wonderful World!",
     "romaji": "Ekushupurōjon!",
-    "translation": "Explosion!"
+    "translation": "Explosion!",
+    "audio": "dlg-ja-34"
   },
   {
     "lang": "ja",
@@ -798,7 +872,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "KONOSUBA -An Explosion on This Wonderful World!",
     "romaji": "Kazuma desu.",
-    "translation": "I'm Kazuma."
+    "translation": "I'm Kazuma.",
+    "audio": "dlg-ja-35"
   },
   {
     "lang": "ja",
@@ -809,7 +884,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Re:Zero - Starting Life in Another World",
     "romaji": "Shinimodori.",
-    "translation": "Return by Death."
+    "translation": "Return by Death.",
+    "audio": "dlg-ja-36"
   },
   {
     "lang": "ja",
@@ -820,7 +896,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Re:Zero - Starting Life in Another World",
     "romaji": "Rem wa... Subaru-kun no mono da yo.",
-    "translation": "Rem belongs to Subaru-kun."
+    "translation": "Rem belongs to Subaru-kun.",
+    "audio": "dlg-ja-37"
   },
   {
     "lang": "ja",
@@ -831,7 +908,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "JoJo's Bizarre Adventure",
     "romaji": "Ora ora ora ora!",
-    "translation": "Ora ora ora ora!"
+    "translation": "Ora ora ora ora!",
+    "audio": "dlg-ja-38"
   },
   {
     "lang": "ja",
@@ -842,7 +920,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "JoJo's Bizarre Adventure",
     "romaji": "Muda muda muda muda!",
-    "translation": "Useless, useless, useless, useless!"
+    "translation": "Useless, useless, useless, useless!",
+    "audio": "dlg-ja-39"
   },
   {
     "lang": "ja",
@@ -853,7 +932,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "JoJo's Bizarre Adventure",
     "romaji": "Daga kotowaru.",
-    "translation": "I refuse."
+    "translation": "I refuse.",
+    "audio": "dlg-ja-40"
   },
   {
     "lang": "ja",
@@ -865,7 +945,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "JoJo's Bizarre Adventure",
     "romaji": "Nigerundayo!",
-    "translation": "Run away!"
+    "translation": "Run away!",
+    "audio": "dlg-ja-41"
   },
   {
     "lang": "ja",
@@ -876,7 +957,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Frieren Beyond Journey's End",
     "romaji": "Zorutorāku.",
-    "translation": "Zoltraak."
+    "translation": "Zoltraak.",
+    "audio": "dlg-ja-42"
   },
   {
     "lang": "ja",
@@ -887,7 +969,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Spy X Family",
     "romaji": "Waku waku!",
-    "translation": "Exciting!"
+    "translation": "Exciting!",
+    "audio": "dlg-ja-43"
   },
   {
     "lang": "ja",
@@ -899,7 +982,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Sailor Moon",
     "romaji": "Tsuki ni kawatte oshioki yo!",
-    "translation": "In the name of the Moon, I'll punish you!"
+    "translation": "In the name of the Moon, I'll punish you!",
+    "audio": "dlg-ja-44"
   },
   {
     "lang": "ja",
@@ -910,7 +994,8 @@ window.ANIME_DIALOGUES = [
     ],
     "anime": "Fist of the North Star",
     "romaji": "Omae wa mō shindeiru.",
-    "translation": "You are already dead."
+    "translation": "You are already dead.",
+    "audio": "dlg-ja-45"
   },
   {
     "lang": "hi",
@@ -920,7 +1005,8 @@ window.ANIME_DIALOGUES = [
       "Naruto"
     ],
     "anime": "Naruto",
-    "translation": "I never go back on my word, that is my ninja way!"
+    "translation": "I never go back on my word, that is my ninja way!",
+    "audio": "dlg-hi-01"
   },
   {
     "lang": "hi",
@@ -930,7 +1016,8 @@ window.ANIME_DIALOGUES = [
       "Naruto"
     ],
     "anime": "Naruto",
-    "translation": "I will become Hokage!"
+    "translation": "I will become Hokage!",
+    "audio": "dlg-hi-02"
   },
   {
     "lang": "hi",
@@ -940,7 +1027,8 @@ window.ANIME_DIALOGUES = [
       "Naruto"
     ],
     "anime": "Naruto",
-    "translation": "Believe it!"
+    "translation": "Believe it!",
+    "audio": "dlg-hi-03"
   },
   {
     "lang": "hi",
@@ -950,7 +1038,8 @@ window.ANIME_DIALOGUES = [
       "Madara"
     ],
     "anime": "Naruto Shippuden",
-    "translation": "Wake up! Nothing in this world goes according to plan."
+    "translation": "Wake up! Nothing in this world goes according to plan.",
+    "audio": "dlg-hi-04"
   },
   {
     "lang": "hi",
@@ -962,7 +1051,8 @@ window.ANIME_DIALOGUES = [
       "Kakashi"
     ],
     "anime": "Naruto",
-    "translation": "Those who break the rules are scum, but those who abandon their friends are worse than scum."
+    "translation": "Those who break the rules are scum, but those who abandon their friends are worse than scum.",
+    "audio": "dlg-hi-05"
   },
   {
     "lang": "hi",
@@ -972,7 +1062,8 @@ window.ANIME_DIALOGUES = [
       "Pervy Sage"
     ],
     "anime": "Naruto Shippuden",
-    "translation": "A shinobi's true measure is not how he lived, but how he died."
+    "translation": "A shinobi's true measure is not how he lived, but how he died.",
+    "audio": "dlg-hi-06"
   },
   {
     "lang": "hi",
@@ -983,7 +1074,8 @@ window.ANIME_DIALOGUES = [
       "Pain"
     ],
     "anime": "Naruto Shippuden",
-    "translation": "Know pain."
+    "translation": "Know pain.",
+    "audio": "dlg-hi-07"
   },
   {
     "lang": "hi",
@@ -993,7 +1085,8 @@ window.ANIME_DIALOGUES = [
       "Sasuke"
     ],
     "anime": "Naruto",
-    "translation": "You are my rival."
+    "translation": "You are my rival.",
+    "audio": "dlg-hi-08"
   },
   {
     "lang": "hi",
@@ -1003,7 +1096,8 @@ window.ANIME_DIALOGUES = [
       "Luffy"
     ],
     "anime": "One Piece",
-    "translation": "I will become the Pirate King!"
+    "translation": "I will become the Pirate King!",
+    "audio": "dlg-hi-09"
   },
   {
     "lang": "hi",
@@ -1013,7 +1107,8 @@ window.ANIME_DIALOGUES = [
       "Luffy"
     ],
     "anime": "One Piece",
-    "translation": "If you don't take risks, you can't create a future."
+    "translation": "If you don't take risks, you can't create a future.",
+    "audio": "dlg-hi-10"
   },
   {
     "lang": "hi",
@@ -1023,7 +1118,8 @@ window.ANIME_DIALOGUES = [
       "Zoro"
     ],
     "anime": "One Piece",
-    "translation": "I will never lose again!"
+    "translation": "I will never lose again!",
+    "audio": "dlg-hi-11"
   },
   {
     "lang": "hi",
@@ -1033,7 +1129,8 @@ window.ANIME_DIALOGUES = [
       "Robin"
     ],
     "anime": "One Piece",
-    "translation": "I want to live!"
+    "translation": "I want to live!",
+    "audio": "dlg-hi-12"
   },
   {
     "lang": "hi",
@@ -1043,7 +1140,8 @@ window.ANIME_DIALOGUES = [
       "Vinsmoke Sanji"
     ],
     "anime": "One Piece",
-    "translation": "As long as I am a cook, no one will go to sleep hungry."
+    "translation": "As long as I am a cook, no one will go to sleep hungry.",
+    "audio": "dlg-hi-13"
   },
   {
     "lang": "hi",
@@ -1053,7 +1151,8 @@ window.ANIME_DIALOGUES = [
       "Eren"
     ],
     "anime": "Attack on Titan",
-    "translation": "If you win you live, if you lose you die, and if you don't fight you can't win."
+    "translation": "If you win you live, if you lose you die, and if you don't fight you can't win.",
+    "audio": "dlg-hi-14"
   },
   {
     "lang": "hi",
@@ -1063,7 +1162,8 @@ window.ANIME_DIALOGUES = [
       "Eren"
     ],
     "anime": "Attack on Titan",
-    "translation": "I will destroy them all! Every last one!"
+    "translation": "I will destroy them all! Every last one!",
+    "audio": "dlg-hi-15"
   },
   {
     "lang": "hi",
@@ -1073,7 +1173,8 @@ window.ANIME_DIALOGUES = [
       "Mikasa"
     ],
     "anime": "Attack on Titan",
-    "translation": "This world is cruel, but also very beautiful."
+    "translation": "This world is cruel, but also very beautiful.",
+    "audio": "dlg-hi-16"
   },
   {
     "lang": "hi",
@@ -1083,7 +1184,8 @@ window.ANIME_DIALOGUES = [
       "Erwin"
     ],
     "anime": "Attack on Titan",
-    "translation": "Dedicate your hearts!"
+    "translation": "Dedicate your hearts!",
+    "audio": "dlg-hi-17"
   },
   {
     "lang": "hi",
@@ -1094,7 +1196,8 @@ window.ANIME_DIALOGUES = [
       "Kira"
     ],
     "anime": "Death Note",
-    "translation": "I am justice!"
+    "translation": "I am justice!",
+    "audio": "dlg-hi-18"
   },
   {
     "lang": "hi",
@@ -1104,7 +1207,8 @@ window.ANIME_DIALOGUES = [
       "Light"
     ],
     "anime": "Death Note",
-    "translation": "I am Kira."
+    "translation": "I am Kira.",
+    "audio": "dlg-hi-19"
   },
   {
     "lang": "hi",
@@ -1115,7 +1219,8 @@ window.ANIME_DIALOGUES = [
       "Ryuzaki"
     ],
     "anime": "Death Note",
-    "translation": "I am L."
+    "translation": "I am L.",
+    "audio": "dlg-hi-20"
   },
   {
     "lang": "hi",
@@ -1125,7 +1230,8 @@ window.ANIME_DIALOGUES = [
       "Ryuk"
     ],
     "anime": "Death Note",
-    "translation": "Humans are very interesting."
+    "translation": "Humans are very interesting.",
+    "audio": "dlg-hi-21"
   },
   {
     "lang": "hi",
@@ -1136,7 +1242,8 @@ window.ANIME_DIALOGUES = [
       "Edward"
     ],
     "anime": "Fullmetal Alchemist Brotherhood",
-    "translation": "A lesson without pain has no meaning."
+    "translation": "A lesson without pain has no meaning.",
+    "audio": "dlg-hi-22"
   },
   {
     "lang": "hi",
@@ -1146,7 +1253,8 @@ window.ANIME_DIALOGUES = [
       "Gojo"
     ],
     "anime": "Jujutsu Kaisen",
-    "translation": "Between heaven and earth, I alone am the honored one."
+    "translation": "Between heaven and earth, I alone am the honored one.",
+    "audio": "dlg-hi-23"
   },
   {
     "lang": "hi",
@@ -1156,7 +1264,8 @@ window.ANIME_DIALOGUES = [
       "Gojo"
     ],
     "anime": "Jujutsu Kaisen",
-    "translation": "Don't worry, I am the strongest."
+    "translation": "Don't worry, I am the strongest.",
+    "audio": "dlg-hi-24"
   },
   {
     "lang": "hi",
@@ -1166,7 +1275,8 @@ window.ANIME_DIALOGUES = [
       "Sukuna"
     ],
     "anime": "Jujutsu Kaisen",
-    "translation": "Know your place, worm."
+    "translation": "Know your place, worm.",
+    "audio": "dlg-hi-25"
   },
   {
     "lang": "hi",
@@ -1176,7 +1286,8 @@ window.ANIME_DIALOGUES = [
       "Rengoku"
     ],
     "anime": "Demon Slayer: Mugen Train",
-    "translation": "Set your heart ablaze!"
+    "translation": "Set your heart ablaze!",
+    "audio": "dlg-hi-26"
   },
   {
     "lang": "hi",
@@ -1186,7 +1297,8 @@ window.ANIME_DIALOGUES = [
       "Tanjiro"
     ],
     "anime": "Demon Slayer: Kimetsu no Yaiba",
-    "translation": "I will never give up!"
+    "translation": "I will never give up!",
+    "audio": "dlg-hi-27"
   },
   {
     "lang": "hi",
@@ -1196,7 +1308,8 @@ window.ANIME_DIALOGUES = [
       "Toshinori Yagi"
     ],
     "anime": "My Hero Academia",
-    "translation": "Don't worry, because I am here!"
+    "translation": "Don't worry, because I am here!",
+    "audio": "dlg-hi-28"
   },
   {
     "lang": "hi",
@@ -1206,7 +1319,8 @@ window.ANIME_DIALOGUES = [
       "Toshinori Yagi"
     ],
     "anime": "My Hero Academia",
-    "translation": "Plus Ultra!"
+    "translation": "Plus Ultra!",
+    "audio": "dlg-hi-29"
   },
   {
     "lang": "hi",
@@ -1217,7 +1331,8 @@ window.ANIME_DIALOGUES = [
       "Izuku"
     ],
     "anime": "My Hero Academia",
-    "translation": "I will become a hero who saves everyone with a smile!"
+    "translation": "I will become a hero who saves everyone with a smile!",
+    "audio": "dlg-hi-30"
   },
   {
     "lang": "hi",
@@ -1227,7 +1342,8 @@ window.ANIME_DIALOGUES = [
       "Ichigo"
     ],
     "anime": "Bleach",
-    "translation": "Bankai!"
+    "translation": "Bankai!",
+    "audio": "dlg-hi-31"
   },
   {
     "lang": "hi",
@@ -1237,7 +1353,8 @@ window.ANIME_DIALOGUES = [
       "Natsu"
     ],
     "anime": "Fairy Tail",
-    "translation": "We are Fairy Tail, we never abandon our friends!"
+    "translation": "We are Fairy Tail, we never abandon our friends!",
+    "audio": "dlg-hi-32"
   },
   {
     "lang": "hi",
@@ -1247,7 +1364,8 @@ window.ANIME_DIALOGUES = [
       "Kazuto Kirigaya"
     ],
     "anime": "Sword Art Online",
-    "translation": "Link Start!"
+    "translation": "Link Start!",
+    "audio": "dlg-hi-33"
   },
   {
     "lang": "hi",
@@ -1257,7 +1375,8 @@ window.ANIME_DIALOGUES = [
       "Kaneki"
     ],
     "anime": "Tokyo Ghoul",
-    "translation": "What is 1000 minus 7?"
+    "translation": "What is 1000 minus 7?",
+    "audio": "dlg-hi-34"
   },
   {
     "lang": "hi",
@@ -1267,7 +1386,8 @@ window.ANIME_DIALOGUES = [
       "Anya"
     ],
     "anime": "Spy X Family",
-    "translation": "Waku waku!"
+    "translation": "Waku waku!",
+    "audio": "dlg-hi-35"
   },
   {
     "lang": "hi",
@@ -1277,7 +1397,8 @@ window.ANIME_DIALOGUES = [
       "Chainsaw Man"
     ],
     "anime": "Chainsaw Man",
-    "translation": "I am Chainsaw Man."
+    "translation": "I am Chainsaw Man.",
+    "audio": "dlg-hi-36"
   },
   {
     "lang": "hi",
@@ -1287,7 +1408,8 @@ window.ANIME_DIALOGUES = [
       "Isagi"
     ],
     "anime": "Blue Lock",
-    "translation": "I will become the world's best striker!"
+    "translation": "I will become the world's best striker!",
+    "audio": "dlg-hi-37"
   },
   {
     "lang": "hi",
@@ -1297,7 +1419,8 @@ window.ANIME_DIALOGUES = [
       "Hinata"
     ],
     "anime": "Haikyuu!!",
-    "translation": "I will win, no matter how long it takes!"
+    "translation": "I will win, no matter how long it takes!",
+    "audio": "dlg-hi-38"
   },
   {
     "lang": "hi",
@@ -1307,7 +1430,8 @@ window.ANIME_DIALOGUES = [
       "Caped Baldy"
     ],
     "anime": "One-Punch Man",
-    "translation": "I am a hero for fun."
+    "translation": "I am a hero for fun.",
+    "audio": "dlg-hi-39"
   },
   {
     "lang": "hi",
@@ -1317,7 +1441,8 @@ window.ANIME_DIALOGUES = [
       "Thorfinn Karlsefni"
     ],
     "anime": "Vinland Saga",
-    "translation": "I have no enemies."
+    "translation": "I have no enemies.",
+    "audio": "dlg-hi-40"
   },
   {
     "lang": "hi",
@@ -1327,7 +1452,8 @@ window.ANIME_DIALOGUES = [
       "Ging"
     ],
     "anime": "Hunter X Hunter",
-    "translation": "Enjoy the little detours to the fullest, because that's where you'll find things more valuable than what you want."
+    "translation": "Enjoy the little detours to the fullest, because that's where you'll find things more valuable than what you want.",
+    "audio": "dlg-hi-41"
   },
   {
     "lang": "hi",
@@ -1337,7 +1463,8 @@ window.ANIME_DIALOGUES = [
       "Goku"
     ],
     "anime": "Dragon Ball Z",
-    "translation": "Kamehameha!"
+    "translation": "Kamehameha!",
+    "audio": "dlg-hi-42"
   },
   {
     "lang": "hi",
@@ -1347,7 +1474,8 @@ window.ANIME_DIALOGUES = [
       "Megumin"
     ],
     "anime": "KONOSUBA -An Explosion on This Wonderful World!",
-    "translation": "Explosion!"
+    "translation": "Explosion!",
+    "audio": "dlg-hi-43"
   },
   {
     "lang": "hi",
@@ -1357,7 +1485,8 @@ window.ANIME_DIALOGUES = [
       "Subaru"
     ],
     "anime": "Re:Zero - Starting Life in Another World",
-    "translation": "I will return from death."
+    "translation": "I will return from death.",
+    "audio": "dlg-hi-44"
   },
   {
     "lang": "hi",
@@ -1367,7 +1496,8 @@ window.ANIME_DIALOGUES = [
       "Jinwoo"
     ],
     "anime": "Solo Leveling",
-    "translation": "Arise!"
+    "translation": "Arise!",
+    "audio": "dlg-hi-45"
   },
   {
     "lang": "hi",
@@ -1378,7 +1508,8 @@ window.ANIME_DIALOGUES = [
       "Satoshi"
     ],
     "anime": "Pokemon",
-    "translation": "Pikachu, I choose you!"
+    "translation": "Pikachu, I choose you!",
+    "audio": "dlg-hi-46"
   },
   {
     "lang": "hi",
@@ -1388,7 +1519,8 @@ window.ANIME_DIALOGUES = [
       "Frieren"
     ],
     "anime": "Frieren Beyond Journey's End",
-    "translation": "I will remember you."
+    "translation": "I will remember you.",
+    "audio": "dlg-hi-47"
   },
   {
     "lang": "hi",
@@ -1398,7 +1530,8 @@ window.ANIME_DIALOGUES = [
       "Takemichi"
     ],
     "anime": "Tokyo Revengers",
-    "translation": "I will save you, Hinata!"
+    "translation": "I will save you, Hinata!",
+    "audio": "dlg-hi-48"
   },
   {
     "lang": "hi",
@@ -1408,7 +1541,8 @@ window.ANIME_DIALOGUES = [
       "Sakamoto"
     ],
     "anime": "Sakamoto Days",
-    "translation": "I'm retired, but I'm still the best."
+    "translation": "I'm retired, but I'm still the best.",
+    "audio": "dlg-hi-49"
   },
   {
     "lang": "hi",
@@ -1418,11 +1552,11 @@ window.ANIME_DIALOGUES = [
       "Ayanokoji"
     ],
     "anime": "Classroom of the Elite",
-    "translation": "I choose allies, not friends."
+    "translation": "I choose allies, not friends.",
+    "audio": "dlg-hi-50"
   }
 ];
 
-/* clue word -> anime title (curated to iconic characters & balanced anime terms; ~200 entries) */
 window.ANIME_WORD_CLUES = {
   // Naruto / Naruto Shippuden (iconic)
   "Chidori": "Naruto",
