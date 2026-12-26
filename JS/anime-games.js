@@ -2291,6 +2291,218 @@
       '<div class="ag-howto-challenge"><button type="button" class="ag-btn ag-btn--challenge" id="agChallengeAdminBtn">🏆 CHALLENGE ADMIN</button></div>' +
     '</div>';
   }
+  /* ─────────────────────────── Challenge Admin ───────────────────────────
+     A player can challenge the admin to play the current game. The request
+     goes to the Supabase Edge Function "challenge-admin" (Telegram bot with
+     Accept / Decline buttons). If the function is not reachable, the old
+     Anime Suggestion Formspree form is used as the email fallback. */
+  var CHALLENGE_FN = '/functions/v1/challenge-admin';
+  var CHALLENGE_FORMSPREE = 'https://formspree.io/f/xkoyoqog';
+  var CHALLENGE_TURNSTILE_KEY = '0x4AAAAAAFdDwRBQYy3Tl_Od';
+  var CHALLENGE_TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  var challengeTurnstileBusy = false;
+  function loadChallengeTurnstile(cb) {
+    if (window.turnstile) { cb(); return; }
+    if (challengeTurnstileBusy) {
+      var tries = 0;
+      (function wait() {
+        if (window.turnstile || tries++ > 40) { cb(); return; }
+        setTimeout(wait, 150);
+      })();
+      return;
+    }
+    challengeTurnstileBusy = true;
+    var s = document.createElement('script');
+    s.src = CHALLENGE_TURNSTILE_SRC;
+    s.async = true;
+    s.onload = function () { cb(); };
+    s.onerror = function () { challengeTurnstileBusy = false; cb(); };
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function openChallengeModal(gameKey, gameTitle) {
+    var old = document.getElementById('agChallengeModal');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var m = el('div', 'ag-challenge-modal');
+    m.id = 'agChallengeModal';
+    m.innerHTML =
+      '<div class="ag-challenge-box" role="dialog" aria-modal="true" aria-labelledby="agChallengeTitle">' +
+        '<button type="button" class="ag-challenge-close" id="agChallengeClose" aria-label="Close">✕</button>' +
+        '<div class="ag-challenge-kicker">🏆 CHALLENGE ADMIN</div>' +
+        '<div class="ag-challenge-title" id="agChallengeTitle">' + esc(gameTitle || 'Anime Game') + '</div>' +
+        '<p class="ag-challenge-sub">Ask the admin for a match in this game. He gets your note and answers you by email.</p>' +
+        '<label class="ag-challenge-label" for="agChEmail">Your email</label>' +
+        '<input class="ag-challenge-input" id="agChEmail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="you@example.com" spellcheck="false">' +
+        '<div class="ag-challenge-lock" id="agChLock" hidden>Using the email of your signed-in account</div>' +
+        '<label class="ag-challenge-label" for="agChNote">Note for the admin <span>(optional)</span></label>' +
+        '<textarea class="ag-challenge-input ag-challenge-note" id="agChNote" maxlength="200" rows="2" placeholder="Short message to the admin"></textarea>' +
+        '<div class="ag-challenge-turn" id="agChTurn"></div>' +
+        '<div class="ag-challenge-error" id="agChError" aria-live="polite"></div>' +
+        '<button type="button" class="ag-btn ag-btn--go ag-challenge-send" id="agChSend">⚔️ SEND CHALLENGE</button>' +
+      '</div>';
+    document.body.appendChild(m);
+
+    var box = m.querySelector('.ag-challenge-box');
+    var emailInput = m.querySelector('#agChEmail');
+    var lockHint = m.querySelector('#agChLock');
+    var noteInput = m.querySelector('#agChNote');
+    var errEl = m.querySelector('#agChError');
+    var sendBtn = m.querySelector('#agChSend');
+    var turnHost = m.querySelector('#agChTurn');
+    var turnToken = '';
+    var turnWidget = null;
+    var playerName = '';
+
+    function localPlayerName() {
+      var n = '';
+      try { if (player && player.name) n = player.name; } catch (e) {}
+      if (!n) { var saved = readPlayer(); if (saved && saved.name) n = saved.name; }
+      if (!n) n = profileName();
+      return String(n || '').trim();
+    }
+
+    /* an email login fills and locks the field; a phone or guest login types it */
+    readSession().then(function (session) {
+      var user = session && session.user;
+      var mail = user && user.email ? String(user.email) : '';
+      var meta = (user && user.user_metadata) || {};
+      if (user && user.is_anonymous) mail = '';
+      if (/@phone\.fardinanimehub\.com$/i.test(mail)) mail = '';
+      if (mail) {
+        emailInput.value = mail;
+        emailInput.readOnly = true;
+        emailInput.classList.add('is-locked');
+        lockHint.hidden = false;
+      }
+      if (!playerName) {
+        playerName = localPlayerName() || meta.full_name || meta.name ||
+          (mail ? mail.split('@')[0] : '') || '';
+      }
+    }).catch(function () {});
+
+    function paintTurnstile() {
+      if (!window.turnstile) {
+        turnHost.innerHTML = '<div class="ag-challenge-turn-note">Loading the human check…</div>';
+        loadChallengeTurnstile(function () {
+          if (!window.turnstile) {
+            turnHost.innerHTML = '<div class="ag-challenge-turn-note">The human check could not load. Check your connection and try again.</div>';
+            return;
+          }
+          paintTurnstile();
+        });
+        return;
+      }
+      turnHost.innerHTML = '';
+      try {
+        turnWidget = window.turnstile.render(turnHost, {
+          sitekey: CHALLENGE_TURNSTILE_KEY,
+          theme: 'dark',
+          size: 'flexible',
+          callback: function (t) { turnToken = t || ''; errEl.textContent = ''; },
+          'expired-callback': function () { turnToken = ''; },
+          'error-callback': function () { turnToken = ''; }
+        });
+      } catch (e) {
+        turnHost.innerHTML = '<div class="ag-challenge-turn-note">The human check could not load. Try again later.</div>';
+      }
+    }
+    paintTurnstile();
+
+    function onKey(e) { if (e.key === 'Escape' || e.key === 'Esc') close(); }
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      if (turnWidget != null && window.turnstile) {
+        try { window.turnstile.remove(turnWidget); } catch (e) {}
+      }
+      if (m.parentNode) m.parentNode.removeChild(m);
+    }
+    document.addEventListener('keydown', onKey);
+    m.querySelector('#agChallengeClose').onclick = close;
+    m.addEventListener('click', function (e) { if (e.target === m) close(); });
+
+    function showDone() {
+      box.innerHTML =
+        '<div class="ag-challenge-done">' +
+          '<div class="ag-challenge-done-icon">✔</div>' +
+          '<div class="ag-challenge-done-text">Sent to admin! Please wait for his response, and till then enjoy all games.</div>' +
+          '<button type="button" class="ag-btn ag-btn--go ag-challenge-ok" id="agChDone">OK</button>' +
+        '</div>';
+      var ok = box.querySelector('#agChDone');
+      if (ok) ok.onclick = close;
+    }
+
+    function fallbackFormspree(payload) {
+      var fd = new FormData();
+      fd.append('username', payload.userName);
+      fd.append('anime', payload.gameName);
+      fd.append('email', payload.email);
+      fd.append('reason', payload.userName + ' sent you a challenge to play ' + payload.gameName +
+        ' with you. Note: ' + (payload.note || '(no note)') + ' | Reply to: ' + payload.email);
+      fd.append('_subject', 'Anime Hub challenge: ' + payload.userName + ' vs ' + payload.gameName);
+      return fetch(CHALLENGE_FORMSPREE, {
+        method: 'POST', body: fd, headers: { Accept: 'application/json' }
+      }).then(function (r) { return r.ok; }).catch(function () { return false; });
+    }
+
+    sendBtn.onclick = function () {
+      if (sendBtn.disabled) return;
+      var email = String(emailInput.value || '').trim().toLowerCase();
+      var note = String(noteInput.value || '').trim().slice(0, 200);
+      var emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && email.length <= 254;
+      if (!emailOk) {
+        errEl.textContent = 'Enter a valid email address.';
+        try { emailInput.focus(); } catch (e) {}
+        return;
+      }
+      if (!turnToken) {
+        errEl.textContent = 'Please pass the human check first.';
+        return;
+      }
+      errEl.textContent = '';
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'SENDING…';
+      var payload = {
+        action: 'send',
+        gameKey: String(gameKey || ''),
+        gameName: String(gameTitle || 'Anime Game'),
+        email: email,
+        note: note,
+        userName: playerName || (email ? email.split('@')[0] : 'A player'),
+        turnstileToken: turnToken
+      };
+      fetch(SUPABASE_URL + CHALLENGE_FN, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = JSON.parse(t); } catch (e) {}
+          return { ok: r.ok, status: r.status, body: j };
+        });
+      }).catch(function () { return null; })
+        .then(function (res) {
+          if (res && res.ok && res.body && res.body.ok) return true;
+          var fallback = !res || !res.body || res.body.fallback === true ||
+            res.status === 404 || res.status === 405 || res.status >= 500;
+          if (fallback) return fallbackFormspree(payload);
+          throw new Error((res.body && res.body.message) || 'Could not send the challenge. Please try again.');
+        })
+        .then(function (sent) {
+          if (!sent) throw new Error('Could not send the challenge. Please try again.');
+          showDone();
+        })
+        .catch(function (error) {
+          errEl.textContent = (error && error.message) || 'Could not send the challenge. Please try again.';
+          sendBtn.disabled = false;
+          sendBtn.textContent = '⚔️ SEND CHALLENGE';
+          turnToken = '';
+          if (turnWidget != null && window.turnstile) {
+            try { window.turnstile.reset(turnWidget); } catch (e) {}
+          }
+        });
+    };
+  }
+  window.openChallengeModal = openChallengeModal;
   function startScreen(api, key, title, note, btnId, onStart, opts) {
     opts = opts || {};
     var primaryLabel = opts.primaryLabel || (TWO_PLAYER_GAMES[key] ? '🤖 PLAY WITH BOT ▸' : '🎮 SOLO PLAY ▸');
