@@ -1,0 +1,119 @@
+{
+  "generated": "2026-12-26T09:29:04.836Z",
+  "count": 16,
+  "note": "Curated famous anime key visuals used by Frame Shift. Local files under Assets/scenes/.",
+  "items": [
+    {
+      "id": "naruto",
+      "anime": "Naruto",
+      "title": "Naruto",
+      "image": "Assets/scenes/naruto.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20-HHxhPj5JD13a.jpg"
+    },
+    {
+      "id": "one-piece",
+      "anime": "One Piece",
+      "title": "ONE PIECE",
+      "image": "Assets/scenes/one-piece.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21-wf37VakJmZqs.jpg"
+    },
+    {
+      "id": "attack-on-titan",
+      "anime": "Attack on Titan",
+      "title": "Attack on Titan",
+      "image": "Assets/scenes/attack-on-titan.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/16498-8jpFCOcDmneX.jpg"
+    },
+    {
+      "id": "demon-slayer",
+      "anime": "Demon Slayer",
+      "title": "Demon Slayer: Kimetsu no Yaiba",
+      "image": "Assets/scenes/demon-slayer.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/101922-33MtJGsUSxga.jpg"
+    },
+    {
+      "id": "jujutsu-kaisen",
+      "anime": "Jujutsu Kaisen",
+      "title": "JUJUTSU KAISEN",
+      "image": "Assets/scenes/jujutsu-kaisen.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/113415-jQBSkxWAAk83.jpg"
+    },
+    {
+      "id": "fullmetal-alchemist",
+      "anime": "Fullmetal Alchemist: Brotherhood",
+      "title": "Fullmetal Alchemist: Brotherhood",
+      "image": "Assets/scenes/fullmetal-alchemist.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/5114-q0V5URebphSG.jpg"
+    },
+    {
+      "id": "death-note",
+      "anime": "Death Note",
+      "title": "Death Note",
+      "image": "Assets/scenes/death-note.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1535.jpg"
+    },
+    {
+      "id": "hunter-x-hunter",
+      "anime": "Hunter x Hunter",
+      "title": "Hunter x Hunter (2011)",
+      "image": "Assets/scenes/hunter-x-hunter.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/11061-8WkkTZ6duKpq.jpg"
+    },
+    {
+      "id": "bleach",
+      "anime": "Bleach",
+      "title": "Bleach",
+      "image": "Assets/scenes/bleach.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/269-08ar2HJOUAuL.jpg"
+    },
+    {
+      "id": "dragon-ball-z",
+      "anime": "Dragon Ball Z",
+      "title": "Dragon Ball Z",
+      "image": "Assets/scenes/dragon-ball-z.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/813-03ZLvWJgR6Wd.jpg"
+    },
+    {
+      "id": "my-hero-academia",
+      "anime": "My Hero Academia",
+      "title": "My Hero Academia",
+      "image": "Assets/scenes/my-hero-academia.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21459-yeVkolGKdGUV.jpg"
+    },
+    {
+      "id": "sword-art-online",
+      "anime": "Sword Art Online",
+      "title": "Sword Art Online",
+      "image": "Assets/scenes/sword-art-online.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/11757-TlEEV9weG4Ag.jpg"
+    },
+    {
+      "id": "tokyo-ghoul",
+      "anime": "Tokyo Ghoul",
+      "title": "Tokyo Ghoul",
+      "image": "Assets/scenes/tokyo-ghoul.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20605-RCJ7M71zLmrh.jpg"
+    },
+    {
+      "id": "chainsaw-man",
+      "anime": "Chainsaw Man",
+      "title": "Chainsaw Man",
+      "image": "Assets/scenes/chainsaw-man.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/127230-o8IRwCGVr9KW.jpg"
+    },
+    {
+      "id": "steins-gate",
+      "anime": "Steins;Gate",
+      "title": "Steins;Gate",
+      "image": "Assets/scenes/steins-gate.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n9253-JIhmKgBKsWUN.jpg"
+    },
+    {
+      "id": "fairy-tail",
+      "anime": "Fairy Tail",
+      "title": "Fairy Tail",
+      "image": "Assets/scenes/fairy-tail.jpg",
+      "source": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/6702-VSHyctSAeUBS.jpg"
+    }
+  ]
+}

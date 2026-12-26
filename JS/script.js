@@ -48,7 +48,7 @@ var GAMES_SCRIPTS = [
   'JS/game-data-facts.js?v=202612150009',
   'JS/game-data-new.js?v=202612250001',
   'JS/uid-system.js?v=202612240005',
-  'JS/anime-games.js?v=202612250004'
+  'JS/anime-games.js?v=202612260003'
 ];
 function loadQuestScripts() {
   if (typeof QUEST_ANIME_LIST !== 'undefined' && typeof QUEST_BANK !== 'undefined') return Promise.resolve();
@@ -500,7 +500,7 @@ function hideAllSections() {
     var el = document.getElementById(id);
     if (el) el.style.display = 'none';
   });
-  var selectors = ['.counter-container', '.search-wrap', '.filter-section', '.anime-footer', '.mood-picker', '.quote-wrap'];
+  var selectors = ['.counter-container', '.search-wrap', '.filter-section', '.anime-footer', '.mood-picker', '.quote-wrap', '.copy-all-wrap'];
   selectors.forEach(function(sel) {
     var el = document.querySelector(sel);
     if (el) el.style.display = 'none';
@@ -639,7 +639,7 @@ function goHome(fromHistory) {
     });
   }
 
-  var showEls = ['.counter-container', '.search-wrap', '.filter-section', '.anime-footer', '.mood-picker', '.quote-wrap'];
+  var showEls = ['.counter-container', '.search-wrap', '.filter-section', '.anime-footer', '.mood-picker', '.quote-wrap', '.copy-all-wrap'];
   showEls.forEach(function(sel) {
     var el = document.querySelector(sel);
     if (el) el.style.display = '';
@@ -13301,5 +13301,104 @@ var TITLE_THEME = {
     if (typeof closeFloatingOverlays === 'function') closeFloatingOverlays();
     try { history.pushState(null, '', 'tier-list'); } catch (err) {}
     if (window.TierList && typeof window.TierList.open === 'function') window.TierList.open();
+  });
+})();
+
+/* =========================================
+   COPY ALL CARD (serial. Title . [season; episodes])
+========================================= */
+(function () {
+  var btn = document.getElementById('copyAllCardsBtn');
+  if (!btn) return;
+  var txt = btn.querySelector('.copy-all-txt');
+  var status = document.getElementById('copyAllStatus');
+  var original = txt ? txt.textContent : 'Copy All Card';
+  var resetTimer = null;
+
+  function cleanPart(el) {
+    if (!el) return '';
+    var s = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    // drop leading decorative emoji/symbols before the real label
+    s = s.replace(/^[^A-Za-z0-9\u00C0-\u024F]+/, '').trim();
+    return s;
+  }
+
+  function buildCardText() {
+    var grid = document.getElementById('grid');
+    if (!grid) return '';
+    var cards = grid.querySelectorAll('.card');
+    var lines = [];
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      var numberEl = c.querySelector('.number');
+      var serial = numberEl ? (String(numberEl.textContent || '').match(/\d+/) || [''])[0] : '';
+      if (!serial) {
+        var badge = c.querySelector('.badge');
+        serial = badge ? (String(badge.textContent || '').match(/\d+/) || [''])[0] : String(i + 1);
+      }
+      var titleEl = c.querySelector('.back-title') || c.querySelector('.title');
+      var name = titleEl ? String(titleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      if (!name) {
+        var img = c.querySelector('img[alt]');
+        name = img ? img.getAttribute('alt') : '';
+      }
+      var season = cleanPart(c.querySelector('.back-season'));
+      var episodes = cleanPart(c.querySelector('.back-episodes'));
+      var bracketParts = [];
+      if (season) bracketParts.push(season);
+      if (episodes) bracketParts.push(episodes);
+      var bracket = bracketParts.length ? ' [' + bracketParts.join('; ') + ']' : '';
+      lines.push(serial + '. ' + name + ' .' + bracket);
+    }
+    return lines.join('\n');
+  }
+
+  function flash(text, ok) {
+    if (txt) txt.textContent = text;
+    btn.classList.toggle('is-copied', !!ok);
+    btn.classList.toggle('is-error', !ok);
+    if (status) status.textContent = ok ? 'All card entries copied to clipboard.' : 'Could not copy - please try again.';
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = setTimeout(function () {
+      if (txt) txt.textContent = original;
+      btn.classList.remove('is-copied', 'is-error');
+      if (status) status.textContent = '';
+    }, 2400);
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  btn.addEventListener('click', async function () {
+    var text = buildCardText();
+    if (!text) { flash('No Cards Found', false); return; }
+    var ok = await copyText(text);
+    if (ok) {
+      var count = text.split('\n').length;
+      flash('Copied ' + count + ' Cards', true);
+    } else {
+      flash('Copy Failed', false);
+    }
   });
 })();

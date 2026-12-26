@@ -41,6 +41,25 @@
   };
 
   var posterCache = null; // { rankInt: imgSrc }
+  var fallbackDb = null;  // loaded directly if DuelSystem has not populated yet
+  var SCRIPT_BASE = (document.currentScript && document.currentScript.src) || location.href;
+
+  function rankOf(a) {
+    if (!a) return '';
+    var r = (a.rank !== undefined && a.rank !== null && a.rank !== '') ? a.rank
+          : (a.id !== undefined && a.id !== null && a.id !== '') ? a.id
+          : (a.number !== undefined && a.number !== null ? a.number : '');
+    return String(r);
+  }
+  function sameAnime(a, b) {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    return rankOf(a) !== '' && rankOf(a) === rankOf(b);
+  }
+  function animeKey(a) {
+    var r = rankOf(a);
+    return r !== '' ? '#' + r : String((a && a.title) || '');
+  }
 
   /* ============================================================
      UTIL
@@ -93,15 +112,62 @@
     if (ds && Array.isArray(ds.animeDatabase) && ds.animeDatabase.length) {
       return ds.animeDatabase;
     }
+    if (Array.isArray(fallbackDb) && fallbackDb.length) return fallbackDb;
     return null;
   }
 
-  // Wait (briefly) for the duel system to load its database.
+  function parseRatings(data) {
+    var arr = Array.isArray(data) ? data.slice() : [];
+    if (!Array.isArray(data) && data && typeof data === 'object') {
+      var keys = Object.keys(data).sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); });
+      arr = keys.map(function (k) {
+        var row = data[k];
+        if (row && typeof row === 'object' && !Array.isArray(row)) {
+          row = Object.assign({}, row);
+          if (row.rank === undefined) row.rank = parseInt(k, 10);
+          return row;
+        }
+        return null;
+      }).filter(Boolean);
+    }
+    // de-duplicate by rank and drop rows without a title or rank
+    var seen = {}, out = [];
+    arr.forEach(function (a) {
+      if (!a || !a.title) return;
+      if (a.rank === undefined || a.rank === null) a.rank = a.id;
+      var key = rankOf(a) || String(a.title).toLowerCase();
+      if (seen[key]) return;
+      seen[key] = 1;
+      out.push(a);
+    });
+    return out;
+  }
+
+  // Wait (briefly) for the duel system to load its database, then self-load.
   function awaitDatabase(cb, attempts) {
     attempts = attempts || 0;
     var db = getAnimeDatabase();
     if (db) return cb(db);
-    if (attempts > 40) return cb(null); // ~8s max
+    if (attempts > 40) {
+      if (fallbackDb) return cb(null);
+      fallbackDb = [];
+      var url;
+      try { url = new URL('../Data/anime-ratings.json', SCRIPT_BASE).href; }
+      catch (e) { url = 'Data/anime-ratings.json'; }
+      fetch(url, { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (data) {
+          var list = parseRatings(data);
+          if (!list.length) throw new Error('empty database');
+          fallbackDb = list;
+          try {
+            if (window.DuelSystem && window.DuelSystem.state) window.DuelSystem.state.animeDatabase = list;
+          } catch (e) {}
+          cb(list);
+        })
+        .catch(function () { cb(null); });
+      return;
+    }
     setTimeout(function () { awaitDatabase(cb, attempts + 1); }, 200);
   }
 
@@ -129,31 +195,27 @@
 
   // Available anime count for a genre (intersect genre nums with loaded DB).
   function countForGenre(genreName) {
-    var g = window.ANIME_GENRES && window.ANIME_GENRES[genreName];
-    if (!g || !g.nums) return 0;
-    var db = getAnimeDatabase();
-    if (!db) return 0;
-    var have = 0;
-    g.nums.forEach(function (rank) {
-      for (var i = 0; i < db.length; i++) {
-        if ((db[i].rank || db[i].id || db[i].number) === rank) { have++; break; }
-      }
-    });
-    return have;
+    return rosterForGenre(genreName).length;
   }
 
-  // Filtered roster for a genre, full anime objects.
+  // Filtered, de-duplicated roster for a genre (rank comparison is string-safe).
   function rosterForGenre(genreName) {
     var g = window.ANIME_GENRES && window.ANIME_GENRES[genreName];
     if (!g || !g.nums) return [];
     var db = getAnimeDatabase();
     if (!db) return [];
-    var out = [];
+    var byRank = {};
+    db.forEach(function (a) {
+      var r = rankOf(a);
+      if (r !== '' && !byRank[r]) byRank[r] = a;
+    });
+    var out = [], seen = {};
     g.nums.forEach(function (rank) {
-      for (var i = 0; i < db.length; i++) {
-        var a = db[i];
-        if ((a.rank || a.id || a.number) === rank) { out.push(a); break; }
-      }
+      var key = String(rank);
+      if (seen[key]) return;
+      seen[key] = 1;
+      var hit = byRank[key];
+      if (hit) out.push(hit);
     });
     return out;
   }
@@ -287,24 +349,37 @@
 
   // Decide winner deterministically using the duel formula.
   // Draws (power diff < 0.001) tiebreak to lower rank number.
+  function fallbackPower(a) {
+    if (!a) return 0;
+    var n = function (v) { v = parseFloat(v); return isFinite(v) ? v : 0; };
+    var mal = n(a.malScore);
+    var chars = n(a.characters);
+    var anim = n(a.animRating);
+    var story = n(a.storyRating);
+    var planet = n(a.animePlanet) * 2;
+    var anilist = n(a.anilist) / 10;
+    var sum = mal + chars + anim + story + planet + anilist;
+    if (sum <= 0) return n(a.malScore) || 1;
+    return sum / 6;
+  }
+
   function resolveMatch(a1, a2) {
     var calc = window.DuelCalc;
-    if (!calc || !calc.calcPower) return { winner: a1, loser: a2, isDraw: false,
-                                            s1: 0, s2: 0, isUpset: false };
-    var s1 = calc.calcPower(a1), s2 = calc.calcPower(a2);
+    var power = (calc && typeof calc.calcPower === 'function') ? calc.calcPower : fallbackPower;
+    var s1 = Number(power(a1)) || 0, s2 = Number(power(a2)) || 0;
     var isDraw = Math.abs(s1 - s2) < 0.001;
+    var r1 = parseFloat(rankOf(a1)); r1 = isFinite(r1) ? r1 : 9999;
+    var r2 = parseFloat(rankOf(a2)); r2 = isFinite(r2) ? r2 : 9999;
     var winner, loser;
     if (isDraw) {
-      var r1 = a1.rank || a1.id || a1.number || 0;
-      var r2 = a2.rank || a2.id || a2.number || 0;
       winner = r1 <= r2 ? a1 : a2;
       loser = r1 <= r2 ? a2 : a1;
     } else {
       winner = s1 > s2 ? a1 : a2;
       loser = s1 > s2 ? a2 : a1;
     }
-    var wRank = winner.rank || winner.id || 9999;
-    var lRank = loser.rank || loser.id || 0;
+    var wRank = parseFloat(rankOf(winner)); wRank = isFinite(wRank) ? wRank : 9999;
+    var lRank = parseFloat(rankOf(loser)); lRank = isFinite(lRank) ? lRank : 0;
     var isUpset = !isDraw && wRank > lRank;
     return { winner: winner, loser: loser, isDraw: isDraw, s1: s1, s2: s2, isUpset: isUpset };
   }
@@ -439,7 +514,7 @@
       var count = gn ? countForGenre(gn) : 0;
       var sz = selectedSize();
 
-      // Enable/disable size buttons
+      // Enable/disable size buttons; drop a selection that no longer fits
       SIZES.forEach(function (s) {
         var btn = sizeRow.querySelector('[data-size="' + s + '"]');
         if (!btn) return;
@@ -447,9 +522,10 @@
         btn.classList.toggle("tourney-size-btn--disabled", !ok);
         if (!ok) btn.classList.remove("tourney-size-btn--active");
       });
+      if (sz && count < sz) sz = null;
 
-      // Auto-pick largest size
-      if (!sz && count > 0) {
+      // Auto-pick the largest size that fits the chosen genre
+      if (!sz && count >= 4) {
         for (var i = SIZES.length - 1; i >= 0; i--) {
           if (count >= SIZES[i]) {
             var b = sizeRow.querySelector('[data-size="' + SIZES[i] + '"]');
@@ -931,8 +1007,7 @@
         '</div>';
       return slot;
     }
-    var isWin = winner && (winner === anime ||
-                 (winner && anime && (winner.rank || winner.id) === (anime.rank || anime.id)));
+    var isWin = winner && sameAnime(winner, anime);
     if (winner) slot.classList.add(isWin ? "tourney-slot--winner" : "tourney-slot--loser");
     var rank = anime.rank || anime.id || anime.number || "";
     var power = (window.DuelCalc && window.DuelCalc.calcPower)
@@ -970,6 +1045,7 @@
       TourState.rounds = buildBracket(TourState.roster, TourState.size);
       TourState.champion = null;
       TourState.thirdPlace = null;
+      TourState.stats = null;
       TourState.matchProgress = { current: 0, total: TourState.size };
       var champBox = scope.querySelector("#tourneyChampion");
       if (champBox) { champBox.classList.remove("tourney-champion--show"); champBox.innerHTML = ""; }
@@ -978,6 +1054,8 @@
       // Remove third place element
       var tpEl = scope.querySelector("#tourneyThirdPlace");
       if (tpEl) tpEl.remove();
+      var simBtn0 = scope.querySelector("#tourneySim");
+      if (simBtn0) simBtn0.textContent = '▶ Simulate';
       renderTree(scope);
     }
     runSimulation(scope);
@@ -1189,7 +1267,7 @@
     el.textContent = text;
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.classList.add("tourney-round-banner--show"); });
-    return delay(1050).then(function () { el.remove(); });
+    return delay(t(1050)).then(function () { el.remove(); });
   }
 
   function finish(scope) {
@@ -1221,7 +1299,7 @@
     var beaten = [];
     TourState.rounds.forEach(function (round) {
       round.forEach(function (m) {
-        if (m.winner && champ && (m.winner.rank || m.winner.id) === (champ.rank || champ.id) && m.loser) {
+        if (m.winner && champ && sameAnime(m.winner, champ) && m.loser) {
           beaten.push(m.loser.title);
         }
       });

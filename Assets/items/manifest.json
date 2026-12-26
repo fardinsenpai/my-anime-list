@@ -1,0 +1,1367 @@
+{
+  "generated": "2026-12-26T09:21:01.346Z",
+  "count": 170,
+  "note": "Real anime item artwork fetched from Fandom wiki thumbnails. No SVGs.",
+  "items": [
+    {
+      "id": "kunai",
+      "name": "Kunai",
+      "anime": "Naruto",
+      "image": "Assets/items/kunai.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/d/d7/Kunai.png/revision/latest/scale-to-width-down/400?cb=20180109022105",
+      "page": "Kunai"
+    },
+    {
+      "id": "shuriken",
+      "name": "Shuriken",
+      "anime": "Naruto",
+      "image": "Assets/items/shuriken.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/5/57/Multiple_Phantom_Shuriken_1.PNG/revision/latest/scale-to-width-down/400?cb=20210803010609",
+      "page": "Shuriken"
+    },
+    {
+      "id": "forehead-protector",
+      "name": "Forehead Protector",
+      "anime": "Naruto",
+      "image": "Assets/items/forehead-protector.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/f/fc/Forehead_Protector.png/revision/latest/scale-to-width-down/400?cb=20160116193641",
+      "page": "Forehead Protector"
+    },
+    {
+      "id": "substitution-log",
+      "name": "Substitution Log",
+      "anime": "Naruto",
+      "image": "Assets/items/substitution-log.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/4/45/Substitute_Technique.png/revision/latest/scale-to-width-down/400?cb=20150503224306",
+      "page": "Substitute Technique"
+    },
+    {
+      "id": "ninja-scroll",
+      "name": "Ninja Scroll",
+      "anime": "Naruto",
+      "image": "Assets/items/ninja-scroll.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/8/83/Scrolls.png/revision/latest/scale-to-width-down/400?cb=20150217201027",
+      "page": "Scroll"
+    },
+    {
+      "id": "explosive-tag",
+      "name": "Explosive Tag",
+      "anime": "Naruto",
+      "image": "Assets/items/explosive-tag.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/b/be/Paperbomb.png/revision/latest/scale-to-width-down/400?cb=20150529135157",
+      "page": "Explosive Tag"
+    },
+    {
+      "id": "senbon",
+      "name": "Senbon",
+      "anime": "Naruto",
+      "image": "Assets/items/senbon.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/f/fe/Kin_wielding_senbon.png/revision/latest/scale-to-width-down/400?cb=20150529130749",
+      "page": "Senbon"
+    },
+    {
+      "id": "akatsuki-cloak",
+      "name": "Akatsuki Cloak",
+      "anime": "Naruto",
+      "image": "Assets/items/akatsuki-cloak.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/d/d1/Akatsuki_original.png/revision/latest/scale-to-width-down/400?cb=20251126180642",
+      "page": "Akatsuki"
+    },
+    {
+      "id": "rinnegan-eye",
+      "name": "Rinnegan Eye",
+      "anime": "Naruto",
+      "image": "Assets/items/rinnegan-eye.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/b/bc/Rinne_Sharingan_Awakens.png/revision/latest/scale-to-width-down/400?cb=20160513111731",
+      "page": "Rinne Sharingan"
+    },
+    {
+      "id": "byakugan-eye",
+      "name": "Byakugan Eye",
+      "anime": "Naruto",
+      "image": "Assets/items/byakugan-eye.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/d/d0/Neji_Fighting_Naruto.PNG/revision/latest/scale-to-width-down/400?cb=20150220192047",
+      "page": "Byakugan vs. Shadow Clone Technique!"
+    },
+    {
+      "id": "straw-hat",
+      "name": "Straw Hat",
+      "anime": "One Piece",
+      "image": "Assets/items/straw-hat.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/b/b2/Straw_Hat.png/revision/latest/scale-to-width-down/400?cb=20231119104349",
+      "page": "Straw Hat"
+    },
+    {
+      "id": "devil-fruit",
+      "name": "Devil Fruit",
+      "anime": "One Piece",
+      "image": "Assets/items/devil-fruit.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/9/92/Devil_Fruit_Infobox.png/revision/latest/scale-to-width-down/400?cb=20240421115906",
+      "page": "Devil Fruit"
+    },
+    {
+      "id": "log-pose",
+      "name": "Log Pose",
+      "anime": "One Piece",
+      "image": "Assets/items/log-pose.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/e/ef/Paradise_Log_Pose.png/revision/latest/scale-to-width-down/374?cb=20130513045420",
+      "page": "Log Pose"
+    },
+    {
+      "id": "transponder-snail",
+      "name": "Transponder Snail",
+      "anime": "One Piece",
+      "image": "Assets/items/transponder-snail.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/c/c8/Den_Den_Mushi_Infobox.png/revision/latest/scale-to-width-down/400?cb=20230212231650",
+      "page": "Den Den Mushi"
+    },
+    {
+      "id": "poneglyph",
+      "name": "Poneglyph",
+      "anime": "One Piece",
+      "image": "Assets/items/poneglyph.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/8/8d/Poneglyph_Infobox.png/revision/latest/scale-to-width-down/400?cb=20230812031937",
+      "page": "Poneglyph"
+    },
+    {
+      "id": "vivre-card",
+      "name": "Vivre Card",
+      "anime": "One Piece",
+      "image": "Assets/items/vivre-card.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/0/07/Vivre_Card_Infobox.png/revision/latest/scale-to-width-down/396?cb=20130129062628",
+      "page": "Vivre Card"
+    },
+    {
+      "id": "clima-tact",
+      "name": "Clima-Tact",
+      "anime": "One Piece",
+      "image": "Assets/items/clima-tact.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/b/bc/Clima-Tact_Infobox.PNG/revision/latest/scale-to-width-down/400?cb=20230201160815",
+      "page": "Art of Weather/Clima-Tact"
+    },
+    {
+      "id": "nichirin-sword",
+      "name": "Nichirin Sword",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/nichirin-sword.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/5/5f/Bright_Red_Nichirin_Sword.png/revision/latest/scale-to-width-down/400?cb=20210319145914",
+      "page": "Bright Red Nichirin Sword"
+    },
+    {
+      "id": "hanafuda-earrings",
+      "name": "Hanafuda Earrings",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/hanafuda-earrings.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/9/99/Akeno_praying_to_the_god_of_the_sun.png/revision/latest/scale-to-width-down/400?cb=20210130044502",
+      "page": "Akeno Tsugikuni"
+    },
+    {
+      "id": "bamboo-muzzle",
+      "name": "Bamboo Muzzle",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/bamboo-muzzle.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/5/5b/Kimetsu_no_Yaiba_CH83.png/revision/latest/scale-to-width-down/268?cb=20190428132102",
+      "page": "Chapter 83"
+    },
+    {
+      "id": "demon-slayer-uniform",
+      "name": "Demon Slayer Uniform",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/demon-slayer-uniform.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/b/bc/Demon_Slayers.png/revision/latest/scale-to-width-down/400?cb=20230620135730",
+      "page": "Demon Slayer"
+    },
+    {
+      "id": "kasugai-crow",
+      "name": "Kasugai Crow",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/kasugai-crow.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/6/67/Kasugai_Crows_%28anime%29.png/revision/latest/scale-to-width-down/400?cb=20240606115158",
+      "page": "Kasugai Crow"
+    },
+    {
+      "id": "odm-gear",
+      "name": "ODM Gear",
+      "anime": "Attack on Titan",
+      "image": "Assets/items/odm-gear.webp",
+      "source": "https://static.wikia.nocookie.net/shingekinokyojin/images/7/73/Omni-directional_mobility_gear.png/revision/latest/scale-to-width-down/400?cb=20170826062918",
+      "page": "Omni-directional mobility gear (Anime)"
+    },
+    {
+      "id": "survey-corps-cape",
+      "name": "Survey Corps Cape",
+      "anime": "Attack on Titan",
+      "image": "Assets/items/survey-corps-cape.webp",
+      "source": "https://static.wikia.nocookie.net/shingekinokyojin/images/a/a7/Survey_Corps_Logo.png/revision/latest/scale-to-width-down/298?cb=20140307090257",
+      "page": "Survey Corps"
+    },
+    {
+      "id": "thunder-spear",
+      "name": "Thunder Spear",
+      "anime": "Attack on Titan",
+      "image": "Assets/items/thunder-spear.webp",
+      "source": "https://static.wikia.nocookie.net/shingekinokyojin/images/5/5b/Mikasa_and_Hange_attack_Reiner_with_the_Thunder_Spears.jpg/revision/latest/scale-to-width-down/374?cb=20190924191653",
+      "page": "Thunder Spear"
+    },
+    {
+      "id": "basement-key",
+      "name": "Basement Key",
+      "anime": "Attack on Titan",
+      "image": "Assets/items/basement-key.webp",
+      "source": "https://static.wikia.nocookie.net/shingekinokyojin/images/d/d8/Attack_on_Titan_Season_1.jpg/revision/latest/scale-to-width-down/290?cb=20211005182832",
+      "page": "Attack on Titan (Anime)/Image Gallery"
+    },
+    {
+      "id": "sukuna-finger",
+      "name": "Sukuna's Finger",
+      "anime": "Jujutsu Kaisen",
+      "image": "Assets/items/sukuna-finger.webp",
+      "source": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/c/cd/Sukuna%27s_fingers_%28Anime%29.png/revision/latest/scale-to-width-down/400?cb=20201010033406",
+      "page": "Ryomen Sukuna's Fingers"
+    },
+    {
+      "id": "gojo-blindfold",
+      "name": "Gojo's Blindfold",
+      "anime": "Jujutsu Kaisen",
+      "image": "Assets/items/gojo-blindfold.webp",
+      "source": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/e/ef/Satoru_Gojo_%28Anime_2%29.png/revision/latest/scale-to-width-down/122?cb=20250726003655",
+      "page": "Satoru Gojo"
+    },
+    {
+      "id": "prison-realm",
+      "name": "Prison Realm",
+      "anime": "Jujutsu Kaisen",
+      "image": "Assets/items/prison-realm.webp",
+      "source": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/2/2b/Prison_Realm_%28Anime%29.png/revision/latest/scale-to-width-down/400?cb=20230928194906",
+      "page": "Prison Realm"
+    },
+    {
+      "id": "hunter-license",
+      "name": "Hunter License",
+      "anime": "Hunter x Hunter",
+      "image": "Assets/items/hunter-license.webp",
+      "source": "https://static.wikia.nocookie.net/hunterxhunter/images/9/99/Hunter_License_card.PNG/revision/latest/scale-to-width-down/400?cb=20230314043144",
+      "page": "Hunter License"
+    },
+    {
+      "id": "gon-fishing-rod",
+      "name": "Gon's Fishing Rod",
+      "anime": "Hunter x Hunter",
+      "image": "Assets/items/gon-fishing-rod.webp",
+      "source": "https://static.wikia.nocookie.net/hunterxhunter/images/3/33/Kiriko_2011_Full_Body_Design.png/revision/latest/scale-to-width-down/288?cb=20230414024734",
+      "page": "Kiriko/Image Gallery"
+    },
+    {
+      "id": "killua-yoyo",
+      "name": "Killua's Yo-Yo",
+      "anime": "Hunter x Hunter",
+      "image": "Assets/items/killua-yoyo.webp",
+      "source": "https://static.wikia.nocookie.net/hunterxhunter/images/2/28/Killua_yo-yos_2011.png/revision/latest/scale-to-width-down/400?cb=20230527191727",
+      "page": "Killua's yo-yos"
+    },
+    {
+      "id": "dragon-ball",
+      "name": "Dragon Ball",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/dragon-ball.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/6/6d/Dragnballz_Object.png/revision/latest/scale-to-width-down/400?cb=20140804014711",
+      "page": "Dragon Ball (object)"
+    },
+    {
+      "id": "senzu-bean",
+      "name": "Senzu Bean",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/senzu-bean.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/2/27/Krillin_holding_three_Senzu_Beans.png/revision/latest/scale-to-width-down/400?cb=20091101165452",
+      "page": "Senzu Bean"
+    },
+    {
+      "id": "scouter",
+      "name": "Scouter",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/scouter.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/2/23/Vegeta%27s_2nd_scouter.png/revision/latest/scale-to-width-down/400?cb=20250822115909",
+      "page": "Scouter"
+    },
+    {
+      "id": "philosophers-stone",
+      "name": "Philosopher's Stone",
+      "anime": "Fullmetal Alchemist",
+      "image": "Assets/items/philosophers-stone.webp",
+      "source": "https://static.wikia.nocookie.net/fma/images/b/be/Brotherhood30.jpg/revision/latest/scale-to-width-down/400?cb=20091101135736",
+      "page": "Philosopher's Stone"
+    },
+    {
+      "id": "death-note",
+      "name": "Death Note",
+      "anime": "Death Note",
+      "image": "Assets/items/death-note.webp",
+      "source": "https://static.wikia.nocookie.net/deathnote/images/9/94/A_Death_Note.jpg/revision/latest/scale-to-width-down/368?cb=20170901014333",
+      "page": "Death Note (object)"
+    },
+    {
+      "id": "zanpakuto",
+      "name": "Zanpakuto",
+      "anime": "Bleach",
+      "image": "Assets/items/zanpakuto.webp",
+      "source": "https://static.wikia.nocookie.net/bleach/images/c/cd/Ep376Zanpakuto.png/revision/latest/scale-to-width-down/400?cb=20221218061219&path-prefix=en",
+      "page": "Zanpakutō"
+    },
+    {
+      "id": "sharingan-eye",
+      "name": "Sharingan Eye",
+      "anime": "Naruto",
+      "image": "Assets/items/sharingan-eye.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/9/93/Sharingan_Stages.png/revision/latest/scale-to-width-down/400?cb=20170809154134",
+      "page": "Sharingan"
+    },
+    {
+      "id": "seal-scroll",
+      "name": "Seal Scroll",
+      "anime": "Naruto",
+      "image": "Assets/items/seal-scroll.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/b/b9/Scroll_of_Seals.png/revision/latest/scale-to-width-down/371?cb=20140410210858",
+      "page": "Scroll of Seals"
+    },
+    {
+      "id": "flying-thunder-kunai",
+      "name": "Flying Thunder Kunai",
+      "anime": "Naruto",
+      "image": "Assets/items/flying-thunder-kunai.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/5/5b/Minato_Kunai.png/revision/latest/scale-to-width-down/400?cb=20150722174215",
+      "page": "Flying Thunder God Kunai"
+    },
+    {
+      "id": "samehada",
+      "name": "Samehada",
+      "anime": "Naruto",
+      "image": "Assets/items/samehada.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/9/9f/Samehada_unwrapped.png/revision/latest/scale-to-width-down/400?cb=20150207111701",
+      "page": "Samehada"
+    },
+    {
+      "id": "kubikiribocho",
+      "name": "Executioner's Blade",
+      "anime": "Naruto",
+      "image": "Assets/items/kubikiribocho.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/d/de/J%C5%ABz%C5%8D_wielding_the_Kubikirib%C5%8Dch%C5%8D.png/revision/latest/scale-to-width-down/400?cb=20150709135936",
+      "page": "Kubikiribōchō"
+    },
+    {
+      "id": "gunbai",
+      "name": "Gunbai Fan",
+      "anime": "Naruto",
+      "image": "Assets/items/gunbai.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/2/28/Gunbai.png/revision/latest/scale-to-width-down/400?cb=20150407164255",
+      "page": "Gunbai"
+    },
+    {
+      "id": "hokage-hat",
+      "name": "Hokage Hat",
+      "anime": "Naruto",
+      "image": "Assets/items/hokage-hat.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/c/cf/Hokage_Rock.png/revision/latest/scale-to-width-down/400?cb=20170405113241",
+      "page": "Hokage Rock"
+    },
+    {
+      "id": "ichiraku-ramen",
+      "name": "Ichiraku Ramen",
+      "anime": "Naruto",
+      "image": "Assets/items/ichiraku-ramen.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/b/be/Ichiraku_ramen.png/revision/latest/scale-to-width-down/400?cb=20150703064830",
+      "page": "Ramen Ichiraku"
+    },
+    {
+      "id": "bingo-book",
+      "name": "Bingo Book",
+      "anime": "Naruto",
+      "image": "Assets/items/bingo-book.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/2/25/Bingo_book.png/revision/latest/scale-to-width-down/400?cb=20160116200406",
+      "page": "Bingo Book"
+    },
+    {
+      "id": "asuma-blades",
+      "name": "Chakra Blades",
+      "anime": "Naruto",
+      "image": "Assets/items/asuma-blades.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/6/68/Asuma_With_His_Chakra_Blades.PNG/revision/latest/scale-to-width-down/400?cb=20160216223830",
+      "page": "Chakra Blade"
+    },
+    {
+      "id": "tailed-beast-chakra",
+      "name": "Tailed Beast Cloak",
+      "anime": "Naruto",
+      "image": "Assets/items/tailed-beast-chakra.webp",
+      "source": "https://static.wikia.nocookie.net/naruto/images/f/f7/Naruto_transforming.png/revision/latest/scale-to-width-down/400?cb=20141026161814",
+      "page": "Nine-Tails Chakra Mode"
+    },
+    {
+      "id": "enma-sword",
+      "name": "Enma",
+      "anime": "One Piece",
+      "image": "Assets/items/enma-sword.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/f/f8/Enma_Infobox.png/revision/latest/scale-to-width-down/400?cb=20250927053421",
+      "page": "Enma"
+    },
+    {
+      "id": "sandai-kitetsu",
+      "name": "Sandai Kitetsu",
+      "anime": "One Piece",
+      "image": "Assets/items/sandai-kitetsu.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/c/c3/Sandai_Kitetsu_Infobox.png/revision/latest/scale-to-width-down/400?cb=20230406014432",
+      "page": "Sandai Kitetsu"
+    },
+    {
+      "id": "wado-ichimonji",
+      "name": "Wado Ichimonji",
+      "anime": "One Piece",
+      "image": "Assets/items/wado-ichimonji.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/5/56/Wado_Ichimonji_Infobox.png/revision/latest/scale-to-width-down/400?cb=20230120012000",
+      "page": "Wado Ichimonji"
+    },
+    {
+      "id": "kabuto-slash",
+      "name": "Kabuto",
+      "anime": "One Piece",
+      "image": "Assets/items/kabuto-slash.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/0/0e/Sogeking_Kabuto.png/revision/latest/scale-to-width-down/400?cb=20230604131040",
+      "page": "Usopp Tactics/Kabuto"
+    },
+    {
+      "id": "soul-solid",
+      "name": "Soul Solid",
+      "anime": "One Piece",
+      "image": "Assets/items/soul-solid.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/5/59/Soul_Solid_Infobox.png/revision/latest/scale-to-width-down/400?cb=20260830161620",
+      "page": "Soul Solid"
+    },
+    {
+      "id": "jolly-roger",
+      "name": "Straw Hat Jolly Roger",
+      "anime": "One Piece",
+      "image": "Assets/items/jolly-roger.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/8/87/Straw_Hat_Pirates%27_Jolly_Roger.png/revision/latest/scale-to-width-down/400?cb=20250208214549",
+      "page": "Straw Hat Pirates"
+    },
+    {
+      "id": "wanted-poster",
+      "name": "Wanted Poster",
+      "anime": "One Piece",
+      "image": "Assets/items/wanted-poster.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/d/d8/Bounty_Infobox.png/revision/latest/scale-to-width-down/400?cb=20250521001403",
+      "page": "Bounty"
+    },
+    {
+      "id": "seastone",
+      "name": "Sea Prism Stone",
+      "anime": "One Piece",
+      "image": "Assets/items/seastone.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/b/b0/Seastone_Infobox.png/revision/latest/scale-to-width-down/400?cb=20231006024513",
+      "page": "Seastone"
+    },
+    {
+      "id": "eternal-pose",
+      "name": "Eternal Pose",
+      "anime": "One Piece",
+      "image": "Assets/items/eternal-pose.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/d/d6/Eternal_Pose_Infobox.png/revision/latest/scale-to-width-down/343?cb=20230729164649",
+      "page": "Eternal Pose"
+    },
+    {
+      "id": "mera-mera-fruit",
+      "name": "Flame-Flame Fruit",
+      "anime": "One Piece",
+      "image": "Assets/items/mera-mera-fruit.webp",
+      "source": "https://static.wikia.nocookie.net/onepiece/images/8/8c/Mera_Mera_no_Mi_Infobox.png/revision/latest/scale-to-width-down/363?cb=20240710204632",
+      "page": "Mera Mera no Mi"
+    },
+    {
+      "id": "wisteria-flower",
+      "name": "Wisteria Flower",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/wisteria-flower.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/2/2d/Tanjiro_admiring_the_Wisteria.png/revision/latest/scale-to-width-down/400?cb=20190508194209",
+      "page": "Wisteria"
+    },
+    {
+      "id": "nezuko-box",
+      "name": "Nezuko's Box",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/nezuko-box.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/d/da/Nezuko_protecting_Tanjiro_from_the_Swamp_Demon.png/revision/latest/scale-to-width-down/400?cb=20191105223821",
+      "page": "Nezuko Kamado/Relationships"
+    },
+    {
+      "id": "boar-mask",
+      "name": "Boar Mask",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/boar-mask.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/f/fc/Puzzle_%26_Dragons_x_Kimetsu_no_Yaiba_Visual.png/revision/latest/scale-to-width-down/400?cb=20201015000702",
+      "page": "Puzzle & Dragons"
+    },
+    {
+      "id": "tengu-mask",
+      "name": "Tengu Mask",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/tengu-mask.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/e/e1/Sakonji_visual_Hinokami_Chronicles.png/revision/latest/scale-to-width-down/365?cb=20250110025426",
+      "page": "Sakonji Urokodaki"
+    },
+    {
+      "id": "kasugai-sparrow",
+      "name": "Kasugai Sparrow",
+      "anime": "Demon Slayer",
+      "image": "Assets/items/kasugai-sparrow.webp",
+      "source": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/3/3b/Chuntaro.png/revision/latest/scale-to-width-down/400?cb=20251121143152",
+      "page": "Chuntaro"
+    },
+    {
+      "id": "ultrahard-blade",
+      "name": "Ultrahard Steel Blade",
+      "anime": "Attack on Titan",
+      "image": "Assets/items/ultrahard-blade.webp",
+      "source": "https://static.wikia.nocookie.net/shingekinokyojin/images/4/40/CPAI9.jpg/revision/latest/scale-to-width-down/267?cb=20191026031211",
+      "page": "Ultrahard steel"
+    },
+    {
+      "id": "titan-serum",
+      "name": "Titan Serum",
+      "anime": "Attack on Titan",
+      "image": "Assets/items/titan-serum.webp",
+      "source": "https://static.wikia.nocookie.net/shingekinokyojin/images/0/04/The_Titan_Serum.jpg/revision/latest/scale-to-width-down/400?cb=20180519192144",
+      "page": "Titan injection"
+    },
+    {
+      "id": "playful-cloud",
+      "name": "Playful Cloud",
+      "anime": "Jujutsu Kaisen",
+      "image": "Assets/items/playful-cloud.webp",
+      "source": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/4/47/Special_Grade_Cursed_Tool_Playful_Cloud_%28Anime%29.png/revision/latest/scale-to-width-down/400?cb=20210219200158",
+      "page": "Playful Cloud"
+    },
+    {
+      "id": "inverted-spear",
+      "name": "Inverted Spear of Heaven",
+      "anime": "Jujutsu Kaisen",
+      "image": "Assets/items/inverted-spear.webp",
+      "source": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/f/f6/Inverted_Spear_of_Heaven_%28Anime%29.png/revision/latest/scale-to-width-down/400?cb=20230813192750",
+      "page": "Inverted Spear of Heaven"
+    },
+    {
+      "id": "black-rope",
+      "name": "Black Rope",
+      "anime": "Jujutsu Kaisen",
+      "image": "Assets/items/black-rope.webp",
+      "source": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/8/81/Miguel_with_half_the_Black_Rope_%28Anime%29.png/revision/latest/scale-to-width-down/400?cb=20220924033657",
+      "page": "Black Rope"
+    },
+    {
+      "id": "slaughter-demon",
+      "name": "Slaughter Demon",
+      "anime": "Jujutsu Kaisen",
+      "image": "Assets/items/slaughter-demon.webp",
+      "source": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/7/7c/Yuji_Holding_the_Slaughter_Demon_%28Anime%29.png/revision/latest/scale-to-width-down/400?cb=20201026012610",
+      "page": "Slaughter Demon"
+    },
+    {
+      "id": "yuta-ring",
+      "name": "Yuta's Ring",
+      "anime": "Jujutsu Kaisen",
+      "image": "Assets/items/yuta-ring.webp",
+      "source": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/e/e6/Yuta_Okkotsu_%28Anime_2%29.png/revision/latest/scale-to-width-down/130?cb=20251230155621",
+      "page": "Yuta Okkotsu"
+    },
+    {
+      "id": "kurapika-chain",
+      "name": "Kurapika's Chains",
+      "anime": "Hunter x Hunter",
+      "image": "Assets/items/kurapika-chain.webp",
+      "source": "https://static.wikia.nocookie.net/hunterxhunter/images/d/d9/Kurapika_HCE_Portrait.png/revision/latest/scale-to-width-down/400?cb=20170704123336",
+      "page": "Kurapika"
+    },
+    {
+      "id": "hisoka-cards",
+      "name": "Hisoka's Cards",
+      "anime": "Hunter x Hunter",
+      "image": "Assets/items/hisoka-cards.webp",
+      "source": "https://static.wikia.nocookie.net/hunterxhunter/images/2/26/Yugicard.png/revision/latest?cb=20220514011655",
+      "page": "Yugi Card"
+    },
+    {
+      "id": "skill-hunter",
+      "name": "Skill Hunter",
+      "anime": "Hunter x Hunter",
+      "image": "Assets/items/skill-hunter.webp",
+      "source": "https://static.wikia.nocookie.net/hunterxhunter/images/7/78/Chrollo_Lucilfer_GI_Portrait.png/revision/latest/scale-to-width-down/400?cb=20130502190618",
+      "page": "Chrollo Lucilfer"
+    },
+    {
+      "id": "greed-island",
+      "name": "Greed Island Card",
+      "anime": "Hunter x Hunter",
+      "image": "Assets/items/greed-island.webp",
+      "source": "https://static.wikia.nocookie.net/hunterxhunter/images/0/05/GI_Map.png/revision/latest/scale-to-width-down/400?cb=20120106130831",
+      "page": "Greed Island"
+    },
+    {
+      "id": "power-pole",
+      "name": "Power Pole",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/power-pole.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/1/14/Orange_Hero_-_Power_Pole.png/revision/latest/scale-to-width-down/400?cb=20090512043230",
+      "page": "Power Pole"
+    },
+    {
+      "id": "dragon-radar",
+      "name": "Dragon Radar",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/dragon-radar.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/4/46/Radar.png/revision/latest/scale-to-width-down/400?cb=20090512021157",
+      "page": "Dragon Radar"
+    },
+    {
+      "id": "capsule",
+      "name": "Capsule",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/capsule.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/d/d7/CapsulesEp09.png/revision/latest/scale-to-width-down/400?cb=20250306091426",
+      "page": "Capsule"
+    },
+    {
+      "id": "potara",
+      "name": "Potara Earring",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/potara.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/e/ea/Daima_-_Potara.PNG/revision/latest/scale-to-width-down/400?cb=20241012154404",
+      "page": "Potara"
+    },
+    {
+      "id": "saiyan-armor",
+      "name": "Saiyan Armor",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/saiyan-armor.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/e/ef/Krillin_wearing_Battle_Armor.png/revision/latest/scale-to-width-down/400?cb=20250315154727",
+      "page": "Battle Armor"
+    },
+    {
+      "id": "goku-gi",
+      "name": "Goku's Gi",
+      "anime": "Dragon Ball",
+      "image": "Assets/items/goku-gi.webp",
+      "source": "https://static.wikia.nocookie.net/dragonball/images/0/07/Goku2013.png/revision/latest/scale-to-width-down/142?cb=20120714110314",
+      "page": "Gi"
+    },
+    {
+      "id": "deku-mask",
+      "name": "Deku's Mask",
+      "anime": "My Hero Academia",
+      "image": "Assets/items/deku-mask.webp",
+      "source": "https://static.wikia.nocookie.net/bokunoheroacademia/images/2/2b/Izuku_Midoriya_Costume_Databook.png/revision/latest/scale-to-width-down/254?cb=20250409215213",
+      "page": "Izuku Midoriya"
+    },
+    {
+      "id": "capture-weapon",
+      "name": "Capture Weapon",
+      "anime": "My Hero Academia",
+      "image": "Assets/items/capture-weapon.webp",
+      "source": "https://static.wikia.nocookie.net/bokunoheroacademia/images/b/b2/Capture_Weapon.png/revision/latest/scale-to-width-down/400?cb=20260830043716",
+      "page": "Capturing Weapon"
+    },
+    {
+      "id": "explosion-gauntlets",
+      "name": "Explosion Gauntlets",
+      "anime": "My Hero Academia",
+      "image": "Assets/items/explosion-gauntlets.webp",
+      "source": "https://static.wikia.nocookie.net/bokunoheroacademia/images/d/da/Grenadier_Bracer.png/revision/latest/scale-to-width-down/400?cb=20250612021051",
+      "page": "Grenadier Bracers"
+    },
+    {
+      "id": "hero-notebook",
+      "name": "Hero Notebook",
+      "anime": "My Hero Academia",
+      "image": "Assets/items/hero-notebook.webp",
+      "source": "https://static.wikia.nocookie.net/bokunoheroacademia/images/1/11/Hero_notebook.png/revision/latest/scale-to-width-down/400?cb=20250608022812",
+      "page": "Hero Analysis for the Future"
+    },
+    {
+      "id": "ua-uniform",
+      "name": "U.A. Uniform",
+      "anime": "My Hero Academia",
+      "image": "Assets/items/ua-uniform.webp",
+      "source": "https://static.wikia.nocookie.net/bokunoheroacademia/images/a/a7/U.A._Main_Building.png/revision/latest/scale-to-width-down/400?cb=20250618031358",
+      "page": "U.A. High School"
+    },
+    {
+      "id": "all-might-costume",
+      "name": "All Might Costume",
+      "anime": "My Hero Academia",
+      "image": "Assets/items/all-might-costume.webp",
+      "source": "https://static.wikia.nocookie.net/bokunoheroacademia/images/c/cd/Toshinori_Yagi_Golden_Age_Hero_Costume_%28Anime%29.png/revision/latest/scale-to-width-down/245?cb=20250602032423",
+      "page": "Toshinori Yagi"
+    },
+    {
+      "id": "automail",
+      "name": "Automail",
+      "anime": "Fullmetal Alchemist",
+      "image": "Assets/items/automail.webp",
+      "source": "https://static.wikia.nocookie.net/fma/images/a/a5/Chapter81.jpg/revision/latest/scale-to-width-down/400?cb=20100413133900",
+      "page": "Automail"
+    },
+    {
+      "id": "state-watch",
+      "name": "State Alchemist Watch",
+      "anime": "Fullmetal Alchemist",
+      "image": "Assets/items/state-watch.webp",
+      "source": "https://static.wikia.nocookie.net/fma/images/5/5b/Alchemist.png/revision/latest/scale-to-width-down/400?cb=20150219174216",
+      "page": "Alchemist"
+    },
+    {
+      "id": "ouroboros",
+      "name": "Ouroboros",
+      "anime": "Fullmetal Alchemist",
+      "image": "Assets/items/ouroboros.webp",
+      "source": "https://static.wikia.nocookie.net/fma/images/f/f0/OuroborosRed2.JPG/revision/latest?cb=20091018014337",
+      "page": "Ouroboros"
+    },
+    {
+      "id": "flame-gloves",
+      "name": "Flame Alchemy Gloves",
+      "anime": "Fullmetal Alchemist",
+      "image": "Assets/items/flame-gloves.webp",
+      "source": "https://static.wikia.nocookie.net/fma/images/5/5b/MustangManga.png/revision/latest/scale-to-width-down/291?cb=20250220111436",
+      "page": "Roy Mustang"
+    },
+    {
+      "id": "red-stone",
+      "name": "Red Stone",
+      "anime": "Fullmetal Alchemist",
+      "image": "Assets/items/red-stone.webp",
+      "source": "https://static.wikia.nocookie.net/fma/images/b/be/Brotherhood30.jpg/revision/latest/scale-to-width-down/400?cb=20091101135736",
+      "page": "Philosopher's Stone"
+    },
+    {
+      "id": "shinigami-apple",
+      "name": "Shinigami Apple",
+      "anime": "Death Note",
+      "image": "Assets/items/shinigami-apple.webp",
+      "source": "https://static.wikia.nocookie.net/deathnote/images/8/89/Apples_in_human_world.png/revision/latest/scale-to-width-down/400?cb=20130712205545",
+      "page": "Apples"
+    },
+    {
+      "id": "shinigami-eyes",
+      "name": "Shinigami Eyes",
+      "anime": "Death Note",
+      "image": "Assets/items/shinigami-eyes.webp",
+      "source": "https://static.wikia.nocookie.net/deathnote/images/d/d2/Misa_Eyes.png/revision/latest/scale-to-width-down/400?cb=20170902103234",
+      "page": "Shinigami Eyes"
+    },
+    {
+      "id": "nervegear",
+      "name": "NerveGear",
+      "anime": "Sword Art Online",
+      "image": "Assets/items/nervegear.webp",
+      "source": "https://static.wikia.nocookie.net/swordartonline/images/b/b8/NerveGear.png/revision/latest/scale-to-width-down/400?cb=20140308065844",
+      "page": "NerveGear"
+    },
+    {
+      "id": "elucidator",
+      "name": "Elucidator",
+      "anime": "Sword Art Online",
+      "image": "Assets/items/elucidator.webp",
+      "source": "https://static.wikia.nocookie.net/swordartonline/images/3/39/Elucidator.png/revision/latest/scale-to-width-down/400?cb=20120819055524",
+      "page": "Elucidator"
+    },
+    {
+      "id": "dark-repulser",
+      "name": "Dark Repulser",
+      "anime": "Sword Art Online",
+      "image": "Assets/items/dark-repulser.webp",
+      "source": "https://static.wikia.nocookie.net/swordartonline/images/d/d8/Dark_Repulser.png/revision/latest/scale-to-width-down/400?cb=20140723144712",
+      "page": "Dark Repulser"
+    },
+    {
+      "id": "lambent-light",
+      "name": "Lambent Light",
+      "anime": "Sword Art Online",
+      "image": "Assets/items/lambent-light.webp",
+      "source": "https://static.wikia.nocookie.net/swordartonline/images/8/8e/Lambent_Light.png/revision/latest/scale-to-width-down/400?cb=20140719085705",
+      "page": "Lambent Light"
+    },
+    {
+      "id": "teleport-crystal",
+      "name": "Teleport Crystal",
+      "anime": "Sword Art Online",
+      "image": "Assets/items/teleport-crystal.webp",
+      "source": "https://static.wikia.nocookie.net/swordartonline/images/c/ce/Crystal_colors.png/revision/latest/scale-to-width-down/400?cb=20140411044049",
+      "page": "Crystals"
+    },
+    {
+      "id": "blue-rose-sword",
+      "name": "Blue Rose Sword",
+      "anime": "Sword Art Online",
+      "image": "Assets/items/blue-rose-sword.webp",
+      "source": "https://static.wikia.nocookie.net/swordartonline/images/7/7e/Sword_of_Blue_Rose.png/revision/latest/scale-to-width-down/148?cb=20160927014459",
+      "page": "Blue Rose Sword"
+    },
+    {
+      "id": "natsu-scarf",
+      "name": "Natsu's Scarf",
+      "anime": "Fairy Tail",
+      "image": "Assets/items/natsu-scarf.webp",
+      "source": "https://static.wikia.nocookie.net/fairytail/images/b/b2/Bakel.png/revision/latest/scale-to-width-down/400?cb=20190113104159",
+      "page": "Bakel"
+    },
+    {
+      "id": "celestial-keys",
+      "name": "Celestial Spirit Keys",
+      "anime": "Fairy Tail",
+      "image": "Assets/items/celestial-keys.webp",
+      "source": "https://static.wikia.nocookie.net/fairytail/images/7/74/Gate_Keys.png/revision/latest/scale-to-width-down/365?cb=20130112052447",
+      "page": "Celestial Spirit Gate Keys"
+    },
+    {
+      "id": "guild-mark",
+      "name": "Fairy Tail Guild Mark",
+      "anime": "Fairy Tail",
+      "image": "Assets/items/guild-mark.webp",
+      "source": "https://static.wikia.nocookie.net/fairytail/images/6/64/Guild_in_Lucy%27s_imagination.jpg/revision/latest/scale-to-width-down/393?cb=20100310130624",
+      "page": "Guilds"
+    },
+    {
+      "id": "transformation-brooch",
+      "name": "Transformation Brooch",
+      "anime": "Sailor Moon",
+      "image": "Assets/items/transformation-brooch.webp",
+      "source": "https://static.wikia.nocookie.net/sailormoon/images/7/78/Transformation_Brooch_in_the_Manga.jpg/revision/latest?cb=20120621140751",
+      "page": "Transformation Brooch"
+    },
+    {
+      "id": "moon-stick",
+      "name": "Moon Stick",
+      "anime": "Sailor Moon",
+      "image": "Assets/items/moon-stick.webp",
+      "source": "https://static.wikia.nocookie.net/sailormoon/images/7/78/MoonStickManga.png/revision/latest/scale-to-width-down/400?cb=20151119210502",
+      "page": "Moon Stick"
+    },
+    {
+      "id": "moon-tiara",
+      "name": "Moon Tiara",
+      "anime": "Sailor Moon",
+      "image": "Assets/items/moon-tiara.webp",
+      "source": "https://static.wikia.nocookie.net/sailormoon/images/9/9b/Sm.mangamoontiara.PNG/revision/latest?cb=20140605230221",
+      "page": "Tiara"
+    },
+    {
+      "id": "star-seed",
+      "name": "Star Seed",
+      "anime": "Sailor Moon",
+      "image": "Assets/items/star-seed.webp",
+      "source": "https://static.wikia.nocookie.net/sailormoon/images/c/cb/Weakstarseed0nu.jpg/revision/latest?cb=20100924023537",
+      "page": "Star Seed"
+    },
+    {
+      "id": "silver-crystal",
+      "name": "Silver Crystal",
+      "anime": "Sailor Moon",
+      "image": "Assets/items/silver-crystal.webp",
+      "source": "https://static.wikia.nocookie.net/sailormoon/images/1/18/SilverCrystalManga.png/revision/latest?cb=20161003225712",
+      "page": "Silver Crystal"
+    },
+    {
+      "id": "cosmic-compact",
+      "name": "Cosmic Heart Compact",
+      "anime": "Sailor Moon",
+      "image": "Assets/items/cosmic-compact.webp",
+      "source": "https://static.wikia.nocookie.net/sailormoon/images/a/ae/CosmicHeartCompactManga.jpg/revision/latest?cb=20130722124249",
+      "page": "Cosmic Heart Compact"
+    },
+    {
+      "id": "clow-cards",
+      "name": "Clow Cards",
+      "anime": "Cardcaptor Sakura",
+      "image": "Assets/items/clow-cards.webp",
+      "source": "https://static.wikia.nocookie.net/ccs/images/8/80/ClowArrow.jpg/revision/latest/scale-to-width-down/181?cb=20220525093411",
+      "page": "Clow Cards"
+    },
+    {
+      "id": "sealing-wand",
+      "name": "Sealing Wand",
+      "anime": "Cardcaptor Sakura",
+      "image": "Assets/items/sealing-wand.webp",
+      "source": "https://static.wikia.nocookie.net/ccs/images/4/4e/Sealing_Wand_-_Clow.png/revision/latest/scale-to-width-down/115?cb=20201211085215",
+      "page": "Sealing Wand"
+    },
+    {
+      "id": "sakura-cards",
+      "name": "Sakura Cards",
+      "anime": "Cardcaptor Sakura",
+      "image": "Assets/items/sakura-cards.webp",
+      "source": "https://static.wikia.nocookie.net/ccs/images/e/ea/Anime_FIREY_SAKURACARD.png/revision/latest/scale-to-width-down/181?cb=20230916132604",
+      "page": "Sakura Cards"
+    },
+    {
+      "id": "shikon-jewel",
+      "name": "Shikon Jewel",
+      "anime": "Inuyasha",
+      "image": "Assets/items/shikon-jewel.webp",
+      "source": "https://static.wikia.nocookie.net/inuyasha/images/6/6a/Shikon_no_Tama.jpg/revision/latest/scale-to-width-down/400?cb=20120119150230",
+      "page": "Shikon no Tama"
+    },
+    {
+      "id": "bone-eaters-well",
+      "name": "Bone Eater's Well",
+      "anime": "Inuyasha",
+      "image": "Assets/items/bone-eaters-well.webp",
+      "source": "https://static.wikia.nocookie.net/inuyasha/images/6/67/Bone-Eater%27s_Well.png/revision/latest/scale-to-width-down/400?cb=20130321205643",
+      "page": "Bone-Eater's Well"
+    },
+    {
+      "id": "hiraikotsu",
+      "name": "Hiraikotsu",
+      "anime": "Inuyasha",
+      "image": "Assets/items/hiraikotsu.webp",
+      "source": "https://static.wikia.nocookie.net/inuyasha/images/9/95/Hiraikotsu.png/revision/latest/scale-to-width-down/400?cb=20201021182232",
+      "page": "Hiraikotsu"
+    },
+    {
+      "id": "kikyo-bow",
+      "name": "Kikyo's Bow",
+      "anime": "Inuyasha",
+      "image": "Assets/items/kikyo-bow.webp",
+      "source": "https://static.wikia.nocookie.net/inuyasha/images/8/81/Kikyo_Bow_%26_Arrow.png/revision/latest/scale-to-width-down/400?cb=20190109220256",
+      "page": "Bow and arrow"
+    },
+    {
+      "id": "spirit-detective-badge",
+      "name": "Spirit Detective Badge",
+      "anime": "Yu Yu Hakusho",
+      "image": "Assets/items/spirit-detective-badge.webp",
+      "source": "https://static.wikia.nocookie.net/yuyuhakusho/images/5/5c/Yusuke_Kuroko_ep95_%28YYH%29_1.png/revision/latest/scale-to-width-down/400?cb=20220616193021",
+      "page": "Spirit Detective"
+    },
+    {
+      "id": "rose-whip",
+      "name": "Rose Whip",
+      "anime": "Yu Yu Hakusho",
+      "image": "Assets/items/rose-whip.webp",
+      "source": "https://static.wikia.nocookie.net/yuyuhakusho/images/9/9d/Kurama_%282018_OVA%29_1.png/revision/latest/scale-to-width-down/400?cb=20230707051037",
+      "page": "Kurama"
+    },
+    {
+      "id": "spirit-sword",
+      "name": "Spirit Sword",
+      "anime": "Yu Yu Hakusho",
+      "image": "Assets/items/spirit-sword.webp",
+      "source": "https://static.wikia.nocookie.net/yuyuhakusho/images/b/be/Rei_Ken.png/revision/latest/scale-to-width-down/400?cb=20231117155503",
+      "page": "Spirit Sword"
+    },
+    {
+      "id": "jagan-eye",
+      "name": "Jagan Eye",
+      "anime": "Yu Yu Hakusho",
+      "image": "Assets/items/jagan-eye.webp",
+      "source": "https://static.wikia.nocookie.net/yuyuhakusho/images/7/71/A_n_%3B.png/revision/latest/scale-to-width-down/400?cb=20121028051945",
+      "page": "Jagan"
+    },
+    {
+      "id": "substitute-badge",
+      "name": "Substitute Shinigami Badge",
+      "anime": "Bleach",
+      "image": "Assets/items/substitute-badge.webp",
+      "source": "https://static.wikia.nocookie.net/bleach/images/4/41/NBFHIchigo_profile.png/revision/latest/scale-to-width-down/302?cb=20260410211133&path-prefix=en",
+      "page": "Ichigo Kurosaki"
+    },
+    {
+      "id": "hollow-mask",
+      "name": "Hollow Mask",
+      "anime": "Bleach",
+      "image": "Assets/items/hollow-mask.webp",
+      "source": "https://static.wikia.nocookie.net/bleach/images/8/89/Ep367YukiFindsShino.png/revision/latest/scale-to-width-down/400?cb=20221010195910&path-prefix=en",
+      "page": "Hollow"
+    },
+    {
+      "id": "soul-candy",
+      "name": "Soul Candy",
+      "anime": "Bleach",
+      "image": "Assets/items/soul-candy.webp",
+      "source": "https://static.wikia.nocookie.net/bleach/images/1/1d/Ep6Chappy.png/revision/latest/scale-to-width-down/400?cb=20210313004820&path-prefix=en",
+      "page": "Gikon"
+    },
+    {
+      "id": "chappy",
+      "name": "Chappy",
+      "anime": "Bleach",
+      "image": "Assets/items/chappy.webp",
+      "source": "https://static.wikia.nocookie.net/bleach/images/1/1d/Ep6Chappy.png/revision/latest/scale-to-width-down/400?cb=20210313004820&path-prefix=en",
+      "page": "Gikon"
+    },
+    {
+      "id": "zangetsu",
+      "name": "Zangetsu",
+      "anime": "Bleach",
+      "image": "Assets/items/zangetsu.webp",
+      "source": "https://static.wikia.nocookie.net/bleach/images/4/41/NBFHIchigo_profile.png/revision/latest/scale-to-width-down/302?cb=20260410211133&path-prefix=en",
+      "page": "Ichigo Kurosaki"
+    },
+    {
+      "id": "hogyoku",
+      "name": "Hogyoku",
+      "anime": "Bleach",
+      "image": "Assets/items/hogyoku.webp",
+      "source": "https://static.wikia.nocookie.net/bleach/images/5/57/Ep297Hogyoku.png/revision/latest/scale-to-width-down/400?cb=20220918215945&path-prefix=en",
+      "page": "Hōgyoku"
+    },
+    {
+      "id": "saitama-cape",
+      "name": "Saitama's Cape",
+      "anime": "One Punch Man",
+      "image": "Assets/items/saitama-cape.webp",
+      "source": "https://static.wikia.nocookie.net/onepunchman/images/f/ff/Saitama_Manga_Profile.png/revision/latest/scale-to-width-down/340?cb=20220825051134",
+      "page": "Saitama"
+    },
+    {
+      "id": "saitama-gloves",
+      "name": "Saitama's Gloves",
+      "anime": "One Punch Man",
+      "image": "Assets/items/saitama-gloves.webp",
+      "source": "https://static.wikia.nocookie.net/onepunchman/images/f/f8/Mars_Leo_Manga_Profile.png/revision/latest/scale-to-width-down/236?cb=20240921131541",
+      "page": "Mars Leo"
+    },
+    {
+      "id": "monster-cell",
+      "name": "Monster Cell",
+      "anime": "One Punch Man",
+      "image": "Assets/items/monster-cell.webp",
+      "source": "https://static.wikia.nocookie.net/onepunchman/images/4/40/Monster_Cells_Anime.png/revision/latest/scale-to-width-down/400?cb=20191201150250",
+      "page": "Monster Cells"
+    },
+    {
+      "id": "genos-core",
+      "name": "Genos' Core",
+      "anime": "One Punch Man",
+      "image": "Assets/items/genos-core.webp",
+      "source": "https://static.wikia.nocookie.net/onepunchman/images/1/11/Genos%27s_Core_in_the_anime.png/revision/latest/scale-to-width-down/400?cb=20230308213208",
+      "page": "Genos' Core"
+    },
+    {
+      "id": "hero-association",
+      "name": "Hero Association",
+      "anime": "One Punch Man",
+      "image": "Assets/items/hero-association.webp",
+      "source": "https://static.wikia.nocookie.net/onepunchman/images/2/2b/Herobadge.png/revision/latest?cb=20200405212842",
+      "page": "Heroes/Hero Association"
+    },
+    {
+      "id": "pochita",
+      "name": "Pochita",
+      "anime": "Chainsaw Man",
+      "image": "Assets/items/pochita.webp",
+      "source": "https://static.wikia.nocookie.net/chainsaw-man/images/5/54/Pochita_anime_design.png/revision/latest/scale-to-width-down/240?cb=20220919121110",
+      "page": "Pochita"
+    },
+    {
+      "id": "fox-devil",
+      "name": "Fox Devil",
+      "anime": "Chainsaw Man",
+      "image": "Assets/items/fox-devil.webp",
+      "source": "https://static.wikia.nocookie.net/chainsaw-man/images/7/73/Fox_Devil_anime.png/revision/latest/scale-to-width-down/400?cb=20221101175826",
+      "page": "Fox Devil"
+    },
+    {
+      "id": "power-horns",
+      "name": "Power's Horns",
+      "anime": "Chainsaw Man",
+      "image": "Assets/items/power-horns.webp",
+      "source": "https://static.wikia.nocookie.net/chainsaw-man/images/a/ac/Power_anime_design_2.png/revision/latest/scale-to-width-down/240?cb=20231006042039",
+      "page": "Power"
+    },
+    {
+      "id": "kaneki-mask",
+      "name": "Kaneki's Mask",
+      "anime": "Tokyo Ghoul",
+      "image": "Assets/items/kaneki-mask.webp",
+      "source": "https://static.wikia.nocookie.net/tokyoghoul/images/c/c7/Kaneki%27s_Mask.png/revision/latest/scale-to-width-down/400?cb=20160519211510",
+      "page": "Mask"
+    },
+    {
+      "id": "quinque",
+      "name": "Quinque",
+      "anime": "Tokyo Ghoul",
+      "image": "Assets/items/quinque.webp",
+      "source": "https://static.wikia.nocookie.net/tokyoghoul/images/9/95/Jack_Screenshot_9.jpg/revision/latest/scale-to-width-down/400?cb=20170120073352",
+      "page": "Quinque"
+    },
+    {
+      "id": "kagune",
+      "name": "Kagune",
+      "anime": "Tokyo Ghoul",
+      "image": "Assets/items/kagune.webp",
+      "source": "https://static.wikia.nocookie.net/tokyoghoul/images/3/38/Formative_stages_of_kagune.png/revision/latest/scale-to-width-down/400?cb=20170218013420",
+      "page": "Kagune"
+    },
+    {
+      "id": "rc-cells",
+      "name": "RC Cells",
+      "anime": "Tokyo Ghoul",
+      "image": "Assets/items/rc-cells.webp",
+      "source": "https://static.wikia.nocookie.net/tokyoghoul/images/3/3c/Rc_cells.png/revision/latest/scale-to-width-down/400?cb=20161118014247",
+      "page": "Rc cells"
+    },
+    {
+      "id": "kaneki-eyepatch",
+      "name": "Kaneki's Eyepatch",
+      "anime": "Tokyo Ghoul",
+      "image": "Assets/items/kaneki-eyepatch.webp",
+      "source": "https://static.wikia.nocookie.net/tokyoghoul/images/7/7d/Kaneki_Finale_HQ.png/revision/latest/scale-to-width-down/269?cb=20180706042331",
+      "page": "Ken Kaneki"
+    },
+    {
+      "id": "anteiku-coffee",
+      "name": "Anteiku Coffee",
+      "anime": "Tokyo Ghoul",
+      "image": "Assets/items/anteiku-coffee.webp",
+      "source": "https://static.wikia.nocookie.net/tokyoghoul/images/9/92/Anteiku_front_view.png/revision/latest/scale-to-width-down/258?cb=20160409163250",
+      "page": "Anteiku"
+    },
+    {
+      "id": "beako-gospel",
+      "name": "Beatrice's Gospel",
+      "anime": "Re:Zero",
+      "image": "Assets/items/beako-gospel.webp",
+      "source": "https://static.wikia.nocookie.net/rezero/images/b/b9/Episode_31_Anime_Site_Preview_1.png/revision/latest/scale-to-width-down/400?cb=20241008143121",
+      "page": "Episode 31"
+    },
+    {
+      "id": "magic-crystal",
+      "name": "Magic Crystal",
+      "anime": "Re:Zero",
+      "image": "Assets/items/magic-crystal.webp",
+      "source": "https://static.wikia.nocookie.net/rezero/images/a/a6/Re_Zero_Light_Novel_32_2.png/revision/latest/scale-to-width-down/400?cb=20221222155456",
+      "page": "Lupugana"
+    },
+    {
+      "id": "puck-crystal",
+      "name": "Puck's Crystal",
+      "anime": "Re:Zero",
+      "image": "Assets/items/puck-crystal.webp",
+      "source": "https://static.wikia.nocookie.net/rezero/images/b/ba/Memory_Snow_-_Puck_3.png/revision/latest/scale-to-width-down/400?cb=20230628073647",
+      "page": "Puck"
+    },
+    {
+      "id": "emilia-ornament",
+      "name": "Emilia's Ornament",
+      "anime": "Re:Zero",
+      "image": "Assets/items/emilia-ornament.webp",
+      "source": "https://static.wikia.nocookie.net/rezero/images/7/7c/Emilia_S3_anime_PV2_1st.png/revision/latest/scale-to-width-down/400?cb=20240324181945",
+      "page": "Emilia"
+    },
+    {
+      "id": "phone-microwave",
+      "name": "Phone Microwave",
+      "anime": "Steins;Gate",
+      "image": "Assets/items/phone-microwave.webp",
+      "source": "https://static.wikia.nocookie.net/steins-gate/images/a/af/PhoneWave_Anime.png/revision/latest/scale-to-width-down/400?cb=20210717031937",
+      "page": "PhoneWave (name subject to change)"
+    },
+    {
+      "id": "ibn-5100",
+      "name": "IBN 5100",
+      "anime": "Steins;Gate",
+      "image": "Assets/items/ibn-5100.webp",
+      "source": "https://static.wikia.nocookie.net/steins-gate/images/2/22/Gelbana.png/revision/latest/scale-to-width-down/400?cb=20240711032649",
+      "page": "Episode Glossary"
+    },
+    {
+      "id": "divergence-meter",
+      "name": "Divergence Meter",
+      "anime": "Steins;Gate",
+      "image": "Assets/items/divergence-meter.webp",
+      "source": "https://static.wikia.nocookie.net/steins-gate/images/b/b6/S%3BG_%28anime%29_-_Ep.16_-_20.58.png/revision/latest/scale-to-width-down/400?cb=20241020200320",
+      "page": "Divergence Meter"
+    },
+    {
+      "id": "time-machine",
+      "name": "Time Machine",
+      "anime": "Steins;Gate",
+      "image": "Assets/items/time-machine.webp",
+      "source": "https://static.wikia.nocookie.net/steins-gate/images/a/af/PhoneWave_Anime.png/revision/latest/scale-to-width-down/400?cb=20210717031937",
+      "page": "Time Machine"
+    },
+    {
+      "id": "metal-upa",
+      "name": "Metal Upa",
+      "anime": "Steins;Gate",
+      "image": "Assets/items/metal-upa.webp",
+      "source": "https://static.wikia.nocookie.net/steins-gate/images/7/78/Capsule_Upas.png/revision/latest/scale-to-width-down/400?cb=20230526165615",
+      "page": "Upa"
+    },
+    {
+      "id": "lake-toya",
+      "name": "Lake Toya",
+      "anime": "Gintama",
+      "image": "Assets/items/lake-toya.webp",
+      "source": "https://static.wikia.nocookie.net/gintama/images/6/62/Bokutou.jpg/revision/latest/scale-to-width-down/400?cb=20100903033741",
+      "page": "Gintoki's Bokutō"
+    },
+    {
+      "id": "shinpachi-glasses",
+      "name": "Shinpachi's Glasses",
+      "anime": "Gintama",
+      "image": "Assets/items/shinpachi-glasses.webp",
+      "source": "https://static.wikia.nocookie.net/gintama/images/1/1c/Ch318.jpg/revision/latest?cb=20120606055806",
+      "page": "Glasses Arc"
+    },
+    {
+      "id": "kagura-umbrella",
+      "name": "Kagura's Umbrella",
+      "anime": "Gintama",
+      "image": "Assets/items/kagura-umbrella.webp",
+      "source": "https://static.wikia.nocookie.net/gintama/images/5/52/Gintama_111.jpg/revision/latest?cb=20171029031421",
+      "page": "Episode 111"
+    },
+    {
+      "id": "justaway",
+      "name": "Justaway",
+      "anime": "Gintama",
+      "image": "Assets/items/justaway.webp",
+      "source": "https://static.wikia.nocookie.net/gintama/images/9/95/Justaway.jpg/revision/latest/scale-to-width-down/400?cb=20171226034117",
+      "page": "Justaway"
+    },
+    {
+      "id": "millennium-puzzle",
+      "name": "Millennium Puzzle",
+      "anime": "Yu-Gi-Oh!",
+      "image": "Assets/items/millennium-puzzle.webp",
+      "source": "https://static.wikia.nocookie.net/yugioh/images/a/a6/MillenniumPuzzle.jpg/revision/latest?cb=20070805234053",
+      "page": "Millennium Puzzle"
+    },
+    {
+      "id": "duel-disk",
+      "name": "Duel Disk",
+      "anime": "Yu-Gi-Oh!",
+      "image": "Assets/items/duel-disk.webp",
+      "source": "https://static.wikia.nocookie.net/yugioh/images/0/07/The_Lustrous_Kit.jpg/revision/latest?cb=20171110155033",
+      "page": "Duel Disk"
+    },
+    {
+      "id": "millennium-items",
+      "name": "Millennium Items",
+      "anime": "Yu-Gi-Oh!",
+      "image": "Assets/items/millennium-items.webp",
+      "source": "https://static.wikia.nocookie.net/yugioh/images/a/a7/SennenItems.png/revision/latest/scale-to-width-down/400?cb=20250723225547",
+      "page": "Millennium Items"
+    },
+    {
+      "id": "dark-magician-card",
+      "name": "Dark Magician",
+      "anime": "Yu-Gi-Oh!",
+      "image": "Assets/items/dark-magician-card.webp",
+      "source": "https://static.wikia.nocookie.net/yugioh/images/c/c4/DarkMagician-RA05-EN-UR-1E.png/revision/latest/scale-to-width-down/274?cb=20261218224445",
+      "page": "Dark Magician"
+    },
+    {
+      "id": "exodia-cards",
+      "name": "Exodia",
+      "anime": "Yu-Gi-Oh!",
+      "image": "Assets/items/exodia-cards.webp",
+      "source": "https://static.wikia.nocookie.net/yugioh/images/c/c0/ExodiatheForbiddenOne-TF04-JP-VG.jpg/revision/latest/scale-to-width-down/400?cb=20230811151410",
+      "page": "Exodia"
+    },
+    {
+      "id": "poke-ball",
+      "name": "Poké Ball",
+      "anime": "Pokémon",
+      "image": "Assets/items/poke-ball.webp",
+      "source": "https://static.wikia.nocookie.net/pokemon/images/b/b3/Pok%C3%A9_Balls_Dream_World_artwork.png/revision/latest/scale-to-width-down/395?cb=20241006192952",
+      "page": "Poké Ball"
+    },
+    {
+      "id": "great-ball",
+      "name": "Great Ball",
+      "anime": "Pokémon",
+      "image": "Assets/items/great-ball.webp",
+      "source": "https://static.wikia.nocookie.net/pokemon/images/4/45/Great_Ball.png/revision/latest?cb=20240611003335",
+      "page": "Great Ball"
+    },
+    {
+      "id": "master-ball",
+      "name": "Master Ball",
+      "anime": "Pokémon",
+      "image": "Assets/items/master-ball.webp",
+      "source": "https://static.wikia.nocookie.net/pokemon/images/e/ee/Master_Ball.png/revision/latest/scale-to-width-down/400?cb=20241007214947",
+      "page": "Master Ball"
+    },
+    {
+      "id": "pokedex",
+      "name": "Pokédex",
+      "anime": "Pokémon",
+      "image": "Assets/items/pokedex.webp",
+      "source": "https://static.wikia.nocookie.net/pokemon/images/6/69/Kanto_Pok%C3%A9dex_Gen_I_artwork.png/revision/latest?cb=20241010020724",
+      "page": "Pokédex"
+    },
+    {
+      "id": "gym-badge",
+      "name": "Gym Badge",
+      "anime": "Pokémon",
+      "image": "Assets/items/gym-badge.webp",
+      "source": "https://static.wikia.nocookie.net/pokemon/images/c/cb/TB063_03.png/revision/latest/scale-to-width-down/400?cb=20250817234205",
+      "page": "Gym Badge"
+    },
+    {
+      "id": "pokemon-egg",
+      "name": "Pokémon Egg",
+      "anime": "Pokémon",
+      "image": "Assets/items/pokemon-egg.webp",
+      "source": "https://static.wikia.nocookie.net/pokemon/images/2/26/Egg.png/revision/latest?cb=20241009234404",
+      "page": "Pokémon Egg"
+    },
+    {
+      "id": "potion",
+      "name": "Potion",
+      "anime": "Pokémon",
+      "image": "Assets/items/potion.webp",
+      "source": "https://static.wikia.nocookie.net/pokemon/images/9/90/Potions_and_berries_SM061.png/revision/latest/scale-to-width-down/400?cb=20241227204512",
+      "page": "Potion"
+    },
+    {
+      "id": "digivice",
+      "name": "Digivice",
+      "anime": "Digimon",
+      "image": "Assets/items/digivice.webp",
+      "source": "https://static.wikia.nocookie.net/digimon/images/3/31/Digivice_%28Adventure%29_%28Tai%29_t.png/revision/latest/scale-to-width-down/400?cb=20111230013552",
+      "page": "Digivice"
+    },
+    {
+      "id": "digi-egg",
+      "name": "Digi-Egg",
+      "anime": "Digimon",
+      "image": "Assets/items/digi-egg.webp",
+      "source": "https://static.wikia.nocookie.net/digimon/images/d/d5/Digmon_b.jpg/revision/latest?cb=20130823021416",
+      "page": "Digmon"
+    },
+    {
+      "id": "crest-of-courage",
+      "name": "Crest of Courage",
+      "anime": "Digimon",
+      "image": "Assets/items/crest-of-courage.webp",
+      "source": "https://static.wikia.nocookie.net/digimon/images/9/97/Digimon_Adventure_2020_Crests.png/revision/latest/scale-to-width-down/400?cb=20210605212153",
+      "page": "Crests"
+    },
+    {
+      "id": "crest-of-friendship",
+      "name": "Crest of Friendship",
+      "anime": "Digimon",
+      "image": "Assets/items/crest-of-friendship.webp",
+      "source": "https://static.wikia.nocookie.net/digimon/images/9/97/Digimon_Adventure_2020_Crests.png/revision/latest/scale-to-width-down/400?cb=20210605212153",
+      "page": "Crests"
+    },
+    {
+      "id": "goggle-hat",
+      "name": "Tai's Goggles",
+      "anime": "Digimon",
+      "image": "Assets/items/goggle-hat.webp",
+      "source": "https://static.wikia.nocookie.net/digimon/images/7/79/List_of_Digimon_Adventure_V-Tamer_01_chapters_19.jpg/revision/latest/scale-to-width-down/273?cb=20120801153831",
+      "page": "GOGGLES..."
+    }
+  ]
+}

@@ -534,20 +534,20 @@
     { key: 'kunai', title: 'Kunai Reflex Duel', icon: '⚡', tag: 'REFLEX',
       desc: 'Wait for STRIKE! then tap first. Early taps penalize. Best of 5 rounds wins!' },
     { key: 'ttt', title: 'Anime Tic-Tac-Toe', icon: '⭕', tag: 'GRID',
-      desc: 'Kunai vs Shuriken on a 3×3 grid. Align 3 in a row to win!' },
+      desc: 'Kunai vs Shuriken on a 3×3 grid. Your avatar vs the CPU or a rival in a smart Best-of-3 battle with glowing marks and instant rematch!' },
     { key: 'quote', title: 'Emoji & Quote Duel', icon: '💬', tag: 'QUOTE',
       desc: 'Race to identify a series from its emoji clue. Fastest right answer wins the round. Best of 7 wins!' },
     /* ═══════════ EXPANDED ANIME PLAYGROUND GAMES ═══════════ */
     { key: 'relicdash', title: 'Relic Dash: Card Arena', icon: '🏁', tag: 'BOARD',
-      desc: 'Draw move cards, race relic pawns around the board, boost, swap and knock rivals home.' },
+      desc: 'One token each, tiles 1 to 80. Draw 3 cards, pick one: run, boost, swap or send your rival home.' },
     { key: 'auraseal', title: 'Aura Seal Reflex', icon: '🔴', tag: 'REFLEX',
       desc: 'Match two visible relics to their real auras or find the missing true-seal object.' },
     { key: 'twinorb', title: 'Twin Orb Relic Hunt', icon: '🫧', tag: 'SPEED',
-      desc: 'Compare two relic circles and tap the one shared anime object before your rival.' },
+      desc: 'Solo Common Item: two boxes of 7 real anime items, one match hidden in both. 5 rounds, no round time limit.' },
     { key: 'runegrid', title: 'Rune Grid Shatter', icon: '🧩', tag: 'PUZZLE',
       desc: 'Place 3x3 rune pieces on a 9x9 anime grid and clear rows, columns and regions.' },
     { key: 'ciphergrid', title: 'Cipher Grid: Anime Sudoku', icon: '9', tag: 'SUDOKU',
-      desc: 'Complete a 9x9 anime Sudoku with notes, hints, lives and a timed highscore.' },
+      desc: '9x9 Sudoku with 3 difficulties, red Life hearts, light-blue guides, hints and a one-time extra-lives rescue.' },
     { key: 'tenfold', title: 'Tenfold Pair Seal', icon: '🔟', tag: 'SUMS',
       desc: 'Clear equal numbers and pairs that sum to ten, with hints and add-number charges.' },
     { key: 'fatedice', title: 'Fate Dice: Combo Scroll', icon: '🎲', tag: 'DICE',
@@ -557,7 +557,7 @@
     { key: 'tripleseal', title: 'Triple Seal: Relic Triad', icon: '◆', tag: 'SET',
       desc: 'Claim a valid three-card set across color, shape, count and fill traits.' },
     { key: 'frameshift', title: 'Frame Shift: Anime Slide', icon: '🖼️', tag: 'SLIDE',
-      desc: 'Arrange a famous anime scene from easy 3x3 to challenging 5x5 tiles.' },
+      desc: 'Slide the tiles to rebuild a famous anime scene. 3 sizes, time-points scoring, 3-second hints and fresh scene shuffles.' },
     { key: 'barrierclash', title: 'Barrier Clash: Brick Blast', icon: '🏐', tag: 'DUEL',
       desc: 'Drag your paddle, protect the lane and blast weak, strong and unbreakable seals.' },
     { key: 'quadseal', title: 'Quad Seal: 4-in-a-Row', icon: '7', tag: 'CONNECT',
@@ -610,7 +610,7 @@
      primary button is labelled Solo Play instead of Play with Bot. */
   var TWO_PLAYER_GAMES = {
     relic: 1, tug: 1, kunai: 1, ttt: 1, quote: 1,
-    relicdash: 1, auraseal: 1, twinorb: 1, stampede: 1,
+    relicdash: 1, auraseal: 1, stampede: 1,
     tripleseal: 1, barrierclash: 1, quadseal: 1
   };
 
@@ -630,22 +630,22 @@
     fight: ['Pick your fighter for the round.', 'Watch the power bar and press HIT in the green window.', 'A perfect hit scores, a miss does not.', 'Five rounds, one champion.'],
     power: ['Two anime face each other.', 'Pick the one you think is stronger.', 'A wrong pick shows you who really wins.', 'Ten rounds of bracket action.'],
     genre: ['A poster appears with no title.', 'Pick the genre it belongs to.', 'A wrong pick shows you the genre.', 'Ten cards, ten chances.'],
-    relicdash: ['Choose a move card to advance or retreat your relic pawn.', 'Boost tiles add movement and send rivals backward.', 'Landing on a rival sends that pawn home.', 'Reach the goal with every pawn to win.'],
+    relicdash: ['Each player has ONE token racing along tiles 1 to 80. You start on tile 1; reach tile 80 first to win.', 'Every turn you draw 3 cards and pick ONE: cards 1–6 advance that many tiles; Swap exchanges places with your rival if that moves you ahead (otherwise +2); Send-Home warps your rival back to tile 1 (if they are already home, advance +2).', 'Landing on a ⚡ boost tile (2, 9, 19, 26, 35, 42, 51, 58, 67, 74) adds +2 extra tiles. Landing on the rival\'s tile sends their token home — except on the goal.', 'In Bot and Friend modes your token uses your avatar; the CPU uses the site logo. In Online duels both players race with their own avatar.', 'Scoring: win the race for 15 points, plus 10 bonus points if you finish within 30 seconds (25 max). A loss scores 0. The CPU reads all 3 cards and blocks, swaps and boosts smartly — it can beat you!'],
     auraseal: ['Learn each relic and its real aura color.', 'If a pictured relic has its real color, tap that relic.', 'If neither pictured relic has its real color, tap the missing relic whose real color is absent.', 'First to 10 points wins; wrong taps score for the rival.'],
-    twinorb: ['Study both relic circles in the round.', 'One relic appears in both circles.', 'Tap the matching relic before the rival.', 'Wrong taps give your rival a point; first to 10 wins.'],
+    twinorb: ['Solo mode: 5 rounds, no per-round time limit — the total clock keeps running.', 'Each round shows two treasure boxes with 7 real anime items in each box. Exactly ONE common item is hidden in both boxes.', 'Tap that common item in either box to clear the round. A wrong pick disables that item and costs −1 point, but you can keep looking in the same round.', 'Scoring: finish all 5 rounds in 30 seconds or less for 10 points, 45 seconds or less for 7 points, or over 45 seconds for 5 points. Subtract 1 point for every wrong pick (minimum 0).'],
     runegrid: ['Place a rune piece onto the 9x9 board.', 'Complete a full row, column or 3x3 region to clear it.', 'Consecutive clears build streaks and one move can build a combo.', 'The game ends when no remaining piece fits.'],
-    ciphergrid: ['Tap an empty Sudoku cell, then choose a number from 1 to 9.', 'Every row, column and 3x3 region needs each number once.', 'Use Notes for candidates and Hint when stuck.', 'Mistakes cost lives; complete the grid to set a highscore.'],
+    ciphergrid: ['Choose Easy (40–45 clues), Medium (32–36 clues) or Hard (26–30 clues) on the start screen, then pick an empty white box and a number from 1 to 9.', 'Every row, column and 3×3 box must contain each number 1–9 once. Selecting a box highlights its row, column and 3×3 box light blue. There is NO Notes mode.', 'You start with 3 red Life hearts. A wrong entry turns the offending 3×3 box and cell red, clears the entry and costs 1 life.', 'Complete the grid: 3 lives left = 30 pts, 2 lives left = 25 pts, 1 life left = 20 pts. Hint fills the correct digit for the selected (or a random empty) box and deducts 2 points per use.', 'If all lives run out, a Game Over popup shows red LOSER and “What to do?”: “Play Another” starts a fresh puzzle, or “Get Extra 3 Lives” (once per game) resumes the exact board with 3 extra lives and the notification “Loser given 3 more chance”. After using extra lives, every mistake deducts an extra 2 points from your final score.', 'Final score = life tier (30 / 25 / 20) − 2 per Hint − 2 per mistake made after extra lives, minimum 0.'],
     tenfold: ['Tap two matching numbers or two numbers that sum to ten.', 'Pairs may connect horizontally, vertically, diagonally or wrap to the next row.', 'Use Add Numbers up to five times to append board numbers.', 'Use Hint when stuck and clear the board to finish.'],
     fatedice: ['Roll five dice, up to three rolls per turn.', 'Tap dice to hold or release them between rolls.', 'Choose an unused combo box to score the hand.', 'Score 63 or more on 1-6 to gain a 35-point bonus.'],
     stampede: ['Watch for floor shake, ninja projectiles and sky hazards.', 'Tap to jump and stay clear of incoming dangers.', 'Avoid charges, projectiles and eagle swoops from both directions.', 'The first player hit five times loses.'],
     tripleseal: ['Press CLAIM to start the 8-second selection window.', 'Select exactly three relic cards.', 'For every trait, the cards must be all the same or all different.', 'A valid triple scores for you; invalid or timeout gives the rival a point.'],
-    frameshift: ['Choose Easy, Medium or Hard to set the board size.', 'Tap or slide a tile adjacent to the empty slot.', 'Restore the anime frame in sequence.', 'Finish with the empty slot at the bottom-right in as few moves as possible.'],
+    frameshift: ['Pick a compact difficulty on the start screen: Easy = 6 (2×3 frame), Hard = 8 (3×3 frame, 8 tiles + gap), Difficult = 12 (4×3 frame).', 'Every board hides a curated famous anime scene. Tap a tile next to the empty gap to slide it; rebuild the original image to win. The timer starts only after the scene has loaded.', 'Time points: 30 seconds or less = 10 pts · 45 seconds or less = 8 pts · 2 minutes or less = 6 pts · 6 minutes or less = 4 pts · over 6 minutes = 2 pts.', 'HINT reveals the complete original scene for 3 seconds. The first 3 hints each round are free; every hint from the 4th click onward deducts 1 extra point (extra hints stack, score never drops below 0).', 'RESET puts the tiles back into the exact initial scramble and restarts the timer and hint count. SHUFFLE loads a different famous anime scene with a fresh scramble.'],
     barrierclash: ['Drag your bottom paddle to move the spirit orb.', 'Break weak and strong center seals while guarding the bottom lane.', 'Unbreakable seals cannot be destroyed.', 'Missing the orb gives the rival a point; first to 5 wins.'],
     quadseal: ['Choose a column to drop your relic disc.', 'Discs fall to the lowest open slot.', 'Connect four discs horizontally, vertically or diagonally.', 'The first player to connect four wins.'],
     relic: ['STEP 1 — Meet your five famous anime relics.', 'STEP 2 — Place them on your 5×5 grid, or tap Random then Save.', 'STEP 3 — The rival hides five relics on its grid.', 'STEP 4 — Take turns firing: a hit gives an extra turn and marks adjacent cells; a miss passes the turn.', 'STEP 5 — First to sink all five relics wins.'],
     tug: ['Tap PULL rapidly to drag the chakra meter toward your side.', 'The meter decays slowly back to the centre.', 'Pull it past the rival threshold to win.', 'Watch the rival pace and keep tapping.'],
     kunai: ['Wait for the STRIKE signal — do not tap early.', 'Tap as soon as STRIKE appears.', 'Early taps lose the round.', 'Best of five rounds wins the duel.'],
-    ttt: ['Take turns placing kunai and shuriken on the 3×3 grid.', 'Claim a cell that is still empty.', 'Align three marks in a row, column or diagonal to win.', 'If the grid fills with no winner, it is a draw.'],
+    ttt: ['Play Best-of-3 against the CPU, a friend on this device, or online. You play as X with your avatar; the CPU/opponent uses the site logo or their own avatar in online PvP.', 'Take turns claiming empty cells on the 3×3 board. The active player\'s circular avatar glows red while the opponent\'s glows soft blue.', 'Three in a row, column or diagonal wins a game. The starting player alternates each game (X starts game 1, O starts game 2, X starts game 3). First to 2 game wins takes the series; a drawn game goes to the next game.', 'The CPU uses a smart minimax search — it blocks, forks and takes wins, so think ahead! You can never win by just waiting for a first-move mistake.', 'After the series, a replay prompt asks "Wanna play another round (4s) [✕]". Click it to replay Best-of-3; wait 4 seconds or click ✕ to reach the series Result screen.'],
     quote: ['Read the emoji clue shown on screen.', 'Type the anime title it points to.', 'A correct answer scores a point; a wrong one passes the turn.', 'Best of seven rounds wins.'],
     dialogue: ['A famous anime dialogue appears in English, Japanese or Hindi.', 'Read or replay the line, then type the character who spoke it.', 'Spelling is forgiving - minor typos count as correct.', 'Five rounds, one point each. Use Skip if you are stuck.'],
     animewords: ['One special clue word is shown - it belongs to one anime.', 'Type the anime title in the search-style answer box and press SUBMIT.', 'Minor spelling mistakes are accepted as correct.', 'Five rounds, one point each. Easy and very hard clues are mixed.'],
@@ -2288,27 +2288,43 @@
       '<div class="ag-howto-title">HOW TO PLAY</div>' +
       '<ol class="ag-howto-list">' + steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
       '<div class="ag-howto-duel"><span class="ag-duel-vs">VS</span><span class="ag-duel-text"><b>Duel games</b> \u2014 play against the bot or invite your friends. The same board works for all of them.</span></div>' +
+      '<div class="ag-howto-challenge"><button type="button" class="ag-btn ag-btn--challenge" id="agChallengeAdminBtn">🏆 CHALLENGE ADMIN</button></div>' +
     '</div>';
   }
-  function startScreen(api, key, title, note, btnId, onStart) {
-    var primaryLabel = TWO_PLAYER_GAMES[key] ? '🤖 PLAY WITH BOT ▸' : '🎮 SOLO PLAY ▸';
-    api.stage.innerHTML =
-      '<div class="ag-start">' +
-        '<div class="ag-start-title">' + esc(title) + '</div>' +
-        '<p class="ag-start-note">' + esc(note) + '</p>' +
-        '<div class="ag-start-modes">' +
+  function startScreen(api, key, title, note, btnId, onStart, opts) {
+    opts = opts || {};
+    var primaryLabel = opts.primaryLabel || (TWO_PLAYER_GAMES[key] ? '🤖 PLAY WITH BOT ▸' : '🎮 SOLO PLAY ▸');
+    var modesHtml = opts.soloOnly
+      ? '<div class="ag-start-modes">' +
+          '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">' + primaryLabel + '</button>' +
+        '</div>'
+      : '<div class="ag-start-modes">' +
           '<button class="ag-btn ag-btn--go ag-btn--big" id="' + btnId + '">' + primaryLabel + '</button>' +
           '<button class="ag-btn ag-btn--friends ag-btn--big" id="agFriendsBtn">👥 FRIEND</button>' +
         '</div>' +
         '<div class="ag-start-modes ag-start-modes--wide">' +
           '<button class="ag-btn ag-btn--online ag-btn--big" id="agOnlineBtn">🌐 ONLINE</button>' +
           '<button class="ag-btn ag-btn--online ag-btn--big" id="agLanBtn">📶 LAN</button>' +
-        '</div>' +
+        '</div>';
+    api.stage.innerHTML =
+      '<div class="ag-start">' +
+        '<div class="ag-start-title">' + esc(title) + '</div>' +
+        '<p class="ag-start-note">' + esc(note) + '</p>' +
+        (opts.extraHtml || '') +
+        modesHtml +
         howToBlock(key) +
       '</div>';
     function playAction(fn) {
       jumpScroll(0);
       askPlayerName(function () { fn(); });
+    }
+    var challengeBtn = api.stage.querySelector('#agChallengeAdminBtn');
+    if (challengeBtn) {
+      challengeBtn.onclick = function() {
+        if (typeof openChallengeModal === 'function') {
+          openChallengeModal(key, title);
+        }
+      };
     }
     var b = api.stage.querySelector('#' + btnId);
     if (b) b.onclick = function () {
@@ -4086,88 +4102,1266 @@
   }
   function buildTicTacToe(api) {
     startScreen(api, 'ttt', GAME_BY_KEY.ttt.title,
-      'Play the live room match as X or O, or challenge the CPU offline. Three in a row wins.',
+      'Your avatar vs the rival on a glowing 3×3 grid. Win two games to take the Best-of-3 series.',
       'agTttStart', function () {
-        var board = ['', '', '', '', '', '', '', '', ''];
-        var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-        var room = !!(window.GameRooms && window.GameRooms.currentRoom && window.GameRooms.currentRoom());
-        var localMark = room && window.GameRooms.role
-          ? (window.GameRooms.role() === 'host' ? 'X' : 'O')
-          : 'X';
-        var turnMark = 'X', moveCount = 0, finished = false, cpuTimer = null;
-        api.round = 1; api.rounds = 1; api.score = 0;
-        function outcome() {
-          for (var i = 0; i < lines.length; i++) {
-            var line = lines[i];
-            if (board[line[0]] && board[line[0]] === board[line[1]] && board[line[1]] === board[line[2]]) return board[line[0]];
-          }
-          return moveCount === 9 ? 'draw' : '';
+        var room = !!(window.GameRooms && window.GameRooms.currentRoom && window.GameRooms.currentRoom() && roomSeries);
+        var mode = room ? 'room' : (match && match.key === 'ttt' ? 'local' : 'bot');
+        var logoUrl = new URL('../Assets/logo.png', SITE_BASE).href;
+        var localP = (mode === 'room') ? (roomSeries.side === 'host' ? roomSeries.host : roomSeries.guest)
+                                       : (primaryPlayer || player);
+        if (!localP) localP = player || { name: profileName() || 'You', avatar: profileAvatar() || '' };
+        if (!localP.avatar && localP !== primaryPlayer && localP === player) localP = Object.assign({}, localP, { avatar: profileAvatar() || '' });
+        var otherP;
+        if (mode === 'room') {
+          otherP = roomSeries.side === 'host' ? roomSeries.guest : roomSeries.host;
+        } else if (mode === 'local') {
+          otherP = (match.players || []).filter(function (p) {
+            return p !== primaryPlayer && String(p.id) !== String(primaryPlayer && primaryPlayer.id);
+          })[0] || (match.players || [])[1];
+        } else {
+          otherP = { name: 'CPU', avatar: '', bot: true };
         }
-        function endGame(result) {
-          if (finished) return;
-          finished = true;
-          roomGameAction = null;
-          if (cpuTimer) clearTimeout(cpuTimer);
-          api.score = result === 'draw' ? 0 : (result === localMark ? 1 : 0);
-          recordHistory(api, {
-            question: room ? 'Live Tic-Tac-Toe' : 'Tic-Tac-Toe vs CPU',
-            yourAnswer: result === 'draw' ? 'Draw' : (result === localMark ? 'Won as ' + localMark : 'Lost to ' + result),
-            correctAnswer: 'Three in a row wins', correct: result === localMark, skipped: false
-          });
-          roundHead(api, 'Match complete');
-          api.stage.innerHTML =
-            '<div class="ag-result-bubble">' + esc(result === 'draw' ? 'DRAW!' : result + ' WINS!') + '</div>' +
-            '<p class="ag-start-note">' + esc(result === 'draw' ? 'The board is even.' : (result === localMark ? 'Great match!' : 'Try another strategy!')) + '</p>';
-          scheduleMiniTimeout(function () { api.finish(api.score, 1); }, 800);
+        if (!otherP) otherP = { name: 'Rival', avatar: '' };
+        var localIsX = mode !== 'room' ? true : !!(window.GameRooms.role && window.GameRooms.role() === 'host');
+        var pX = localIsX ? localP : otherP;
+        var pO = localIsX ? otherP : localP;
+        var players = [pX, pO];
+        var marks = ['X', 'O'];
+        var localIdx = localIsX ? 0 : 1;
+        var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        var board = ['', '', '', '', '', '', '', '', ''];
+        var turnIdx = 0, moveCount = 0, moveSeq = 0, gameIndex = 0, gamesPlayed = 0;
+        var wins = [0, 0], draws = 0, gameOver = false, seriesDone = false;
+        var cpuTimer = null, replayInterval = null, lastWinLine = null;
+        api.round = 1; api.rounds = 3; api.score = 0;
+
+        function avatarHtmlFor(p) {
+          if (p && p.bot) return '<img class="ag-ttt2-ava-in" src="' + esc(logoUrl) + '" alt="CPU">';
+          var av = (p && p.avatar) || (p === localP ? profileAvatar() : '') || '';
+          return avatarMarkup(av, 'ag-ttt2-ava-in', (p && p.name) || 'Player');
+        }
+        function winLineOf(b) {
+          for (var i = 0; i < lines.length; i++) {
+            var ln = lines[i];
+            if (b[ln[0]] && b[ln[0]] === b[ln[1]] && b[ln[1]] === b[ln[2]]) return ln;
+          }
+          return null;
+        }
+        function boardWinner(b) {
+          var ln = winLineOf(b);
+          if (ln) return b[ln[0]];
+          return b.indexOf('') === -1 ? 'draw' : '';
+        }
+        /* Rule-based CPU: full minimax (take wins, block threats, build forks,
+           fight for the centre) with a human-like tie-break order. */
+        function minimax(b, turn, aiMark, humanMark, depth) {
+          var w = boardWinner(b);
+          if (w === aiMark) return 10 - depth;
+          if (w === humanMark) return depth - 10;
+          if (w === 'draw') return 0;
+          var isMax = turn === aiMark;
+          var best = isMax ? -Infinity : Infinity;
+          for (var i = 0; i < 9; i++) {
+            if (b[i]) continue;
+            b[i] = turn;
+            var sc = minimax(b, turn === 'X' ? 'O' : 'X', aiMark, humanMark, depth + 1);
+            b[i] = '';
+            if (isMax) { if (sc > best) best = sc; } else { if (sc < best) best = sc; }
+          }
+          return best;
+        }
+        function chooseBotMove() {
+          var aiMark = 'O', humanMark = 'X';
+          var bestScore = -Infinity, best = [];
+          for (var i = 0; i < 9; i++) {
+            if (board[i]) continue;
+            board[i] = aiMark;
+            var sc = minimax(board, 'X', aiMark, humanMark, 1);
+            board[i] = '';
+            if (sc > bestScore) { bestScore = sc; best = [i]; }
+            else if (sc === bestScore) best.push(i);
+          }
+          if (!best.length) return -1;
+          var prefer = [4, 0, 2, 6, 8, 1, 3, 5, 7];
+          for (var k = 0; k < prefer.length; k++) if (best.indexOf(prefer[k]) >= 0) return prefer[k];
+          return best[0];
+        }
+        function canLocalMove() {
+          if (gameOver || seriesDone) return false;
+          if (mode === 'room') return turnIdx === localIdx;
+          if (mode === 'local') return true;
+          return turnIdx === 0;
+        }
+        function statusText() {
+          if (mode === 'bot') return turnIdx === 0 ? 'Your turn · place your avatar' : 'CPU is thinking…';
+          if (mode === 'local') return (players[turnIdx].name || 'Player') + ' · place your avatar (' + marks[turnIdx] + ')';
+          return turnIdx === localIdx ? 'Your turn (' + marks[turnIdx] + ')' : 'Waiting for ' + (players[turnIdx].name || 'rival') + '…';
         }
         function drawBoard() {
-          if (finished) return;
-          roundHead(api, room ? 'Live Tic-Tac-Toe' : 'Tic-Tac-Toe vs CPU');
-          var canMove = room ? turnMark === localMark : turnMark === 'X';
+          if (seriesDone) return;
+          api.round = Math.min(gameIndex + 1, 3);
+          api.rounds = 3;
+          roundHead(api, 'Best of 3 · Game ' + (gameIndex + 1));
+          var winSet = {};
+          if (gameOver && lastWinLine) lastWinLine.forEach(function (i) { winSet[i] = 1; });
+          var headHtml = [0, 1].map(function (idx) {
+            var p = players[idx];
+            var active = !gameOver && turnIdx === idx;
+            var cls = 'ag-ttt2-player ag-ttt2-p' + (idx + 1) + (active ? ' is-active' : ' is-opp');
+            return '<div class="' + cls + '">' +
+              '<span class="ag-ttt2-ava">' + avatarHtmlFor(p) + '</span>' +
+              '<span class="ag-ttt2-meta">' +
+                '<b>' + esc(p.name || (idx === 0 ? 'Player 1' : 'Player 2')) + '</b>' +
+                '<small>' + marks[idx] + ' · ' + wins[idx] + ' win' + (wins[idx] === 1 ? '' : 's') + '</small>' +
+                '<span class="ag-ttt2-pips">' + [0, 1].map(function (n) {
+                  return '<i class="' + (wins[idx] > n ? 'on' : '') + '"></i>';
+                }).join('') + '</span>' +
+              '</span></div>';
+          }).join('');
+          var cellsHtml = board.map(function (mark, i) {
+            var token = '';
+            if (mark) {
+              var pi = mark === 'X' ? 0 : 1;
+              token = '<span class="ag-ttt2-token">' + avatarHtmlFor(players[pi]) + '</span>';
+            }
+            return '<button type="button" class="ag-ttt2-cell' + (mark ? ' has-mark' : '') + (winSet[i] ? ' is-win' : '') +
+              '" data-ttt-cell="' + i + '"' + (mark || !canLocalMove() ? ' disabled' : '') + '>' + token + '</button>';
+          }).join('');
           api.stage.innerHTML =
-            '<div class="ag-mini-game ag-ttt-game">' +
-              '<div class="ag-mini-status">' + (room
-                ? (canMove ? 'Your turn (' + localMark + ')' : 'Waiting for opponent (' + turnMark + ')')
-                : (turnMark === 'X' ? 'Your turn' : 'CPU thinking…')) + '</div>' +
-              '<div class="ag-ttt-board">' + board.map(function (mark, index) {
-                return '<button type="button" class="ag-ttt-cell' + (mark ? ' has-mark mark-' + mark.toLowerCase() : '') +
-                  '" data-ttt-cell="' + index + '"' + (mark || !canMove ? ' disabled' : '') + '>' + esc(mark) + '</button>';
-              }).join('') + '</div></div>';
+            '<div class="ag-playground ag-ttt2">' +
+              '<div class="ag-ttt2-head">' + headHtml + '</div>' +
+              '<div class="ag-ttt2-status">' + esc(statusText()) + ' · Game ' + (gameIndex + 1) + ' of 3</div>' +
+              '<div class="ag-ttt2-board">' + cellsHtml + '</div>' +
+              '<div class="ag-ttt2-note">' + (mode === 'bot' ? 'You are X · win 2 games to beat the CPU' : mode === 'room' ? 'Live online duel · first to 2 wins' : 'Pass & play · first to 2 wins') + '</div>' +
+              '<div class="ag-ttt2-replay-slot" id="tttReplaySlot"></div>' +
+            '</div>';
           Array.prototype.forEach.call(api.stage.querySelectorAll('[data-ttt-cell]'), function (button) {
-            button.onclick = function () { applyMove(Number(button.getAttribute('data-ttt-cell')), localMark, true); };
+            button.onclick = function () {
+              if (!canLocalMove()) return;
+              applyMove(Number(button.getAttribute('data-ttt-cell')), marks[turnIdx], true);
+            };
           });
         }
+        function maybeBot() {
+          if (mode !== 'bot' || gameOver || seriesDone || turnIdx !== 1) return;
+          cpuTimer = scheduleMiniTimeout(function () {
+            cpuTimer = null;
+            if (gameOver || seriesDone || turnIdx !== 1) return;
+            var mv = chooseBotMove();
+            if (mv >= 0) applyMove(mv, 'O', false);
+          }, 480);
+        }
         function applyMove(index, mark, localMove) {
-          if (finished || index < 0 || index > 8 || board[index] || mark !== turnMark) return;
+          if (gameOver || seriesDone || index < 0 || index > 8 || board[index] || marks[turnIdx] !== mark) return;
+          if (mode === 'room' && localMove && mark !== marks[localIdx]) return;
           board[index] = mark;
           moveCount++;
-          if (room && localMove && window.GameRooms.sendGameAction) {
-            window.GameRooms.sendGameAction({ gameKey: 'ttt', moveIndex: index, sequence: moveCount - 1 });
+          moveSeq++;
+          if (mode === 'room' && localMove && window.GameRooms.sendGameAction) {
+            window.GameRooms.sendGameAction({ gameKey: 'ttt', moveIndex: index, sequence: moveSeq - 1 });
           }
-          var result = outcome();
-          if (result) { endGame(result); return; }
-          turnMark = mark === 'X' ? 'O' : 'X';
+          var ln = winLineOf(board);
+          if (ln) {
+            lastWinLine = ln;
+            var wi = mark === 'X' ? 0 : 1;
+            wins[wi]++;
+            gamesPlayed++;
+            gameOver = true;
+            drawBoard();
+            scheduleMiniTimeout(function () { afterGame(mark); }, 1050);
+            return;
+          }
+          if (board.indexOf('') === -1) {
+            draws++;
+            gamesPlayed++;
+            gameOver = true;
+            lastWinLine = null;
+            drawBoard();
+            scheduleMiniTimeout(function () { afterGame('draw'); }, 1050);
+            return;
+          }
+          turnIdx = 1 - turnIdx;
           drawBoard();
-          if (!room && turnMark === 'O') {
-            cpuTimer = scheduleMiniTimeout(function () {
-              var free = [];
-              board.forEach(function (cell, cellIndex) { if (!cell) free.push(cellIndex); });
-              applyMove(pick(free), 'O', false);
-            }, 360);
-          }
+          maybeBot();
         }
-        if (room) {
+        function afterGame() {
+          if (seriesDone) return;
+          if (wins[0] >= 2 || wins[1] >= 2 || gamesPlayed >= 3) {
+            if (mode === 'room') { finishSeries(); return; }
+            showReplayPrompt();
+            return;
+          }
+          gameIndex++;
+          scheduleMiniTimeout(startGame, 1150);
+        }
+        function showReplayPrompt() {
+          var slot = api.stage.querySelector('#tttReplaySlot');
+          if (!slot) return;
+          slot.innerHTML =
+            '<div class="ag-ttt2-replay" id="tttReplayBtn" role="button" tabindex="0" aria-label="Play another Best of 3">' +
+              '<span id="tttReplayText">Wanna play another round (4s)</span>' +
+              '<button type="button" class="ag-ttt2-replay-x" id="tttReplayX" aria-label="Close and show result">✕</button>' +
+            '</div>';
+          var box = slot.querySelector('#tttReplayBtn');
+          var xBtn = slot.querySelector('#tttReplayX');
+          var text = slot.querySelector('#tttReplayText');
+          function clearReplayTimer() {
+            if (replayInterval) { clearInterval(replayInterval); replayInterval = null; }
+          }
+          if (replayInterval) clearReplayTimer();
+          var secs = 4;
+          replayInterval = scheduleMiniInterval(function () {
+            secs--;
+            if (secs <= 0) {
+              clearReplayTimer();
+              finishSeries();
+              return;
+            }
+            if (text) text.textContent = 'Wanna play another round (' + secs + 's)';
+          }, 1000);
+          xBtn.onclick = function (e) {
+            e.stopPropagation();
+            clearReplayTimer();
+            finishSeries();
+          };
+          box.onclick = function () {
+            clearReplayTimer();
+            startSeries();
+          };
+          box.onkeydown = function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); box.click(); }
+          };
+        }
+        function startSeries() {
+          if (replayInterval) { clearInterval(replayInterval); replayInterval = null; }
+          if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+          wins = [0, 0]; draws = 0; gamesPlayed = 0; gameIndex = 0;
+          seriesDone = false; gameOver = false;
+          startGame();
+        }
+        function startGame() {
+          if (seriesDone) return;
+          board = ['', '', '', '', '', '', '', '', ''];
+          moveCount = 0;
+          lastWinLine = null;
+          gameOver = false;
+          turnIdx = gameIndex % 2; /* game 1: X starts, game 2: O starts, game 3: X starts */
+          drawBoard();
+          maybeBot();
+        }
+        function finishSeries() {
+          if (seriesDone) return;
+          seriesDone = true;
+          gameOver = true;
+          if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+          if (replayInterval) { clearInterval(replayInterval); replayInterval = null; }
+          roomGameAction = null;
+          var myWins = mode === 'room' ? wins[localIdx] : wins[0];
+          var rivalWins = mode === 'room' ? wins[1 - localIdx] : wins[1];
+          if (mode === 'local') { match = null; player = primaryPlayer || player; }
+          api.score = myWins;
+          var verdict = myWins > rivalWins ? 'SERIES WON!' : myWins === rivalWins ? 'SERIES DRAWN' : 'SERIES LOST';
+          recordHistory(api, {
+            question: 'Best-of-3 Tic-Tac-Toe (' + (mode === 'bot' ? 'vs CPU' : mode === 'room' ? 'Online' : 'Friend') + ')',
+            yourAnswer: myWins + ' - ' + rivalWins + (draws ? ' · ' + draws + ' draw' : ''),
+            correctAnswer: 'First to 2 wins', correct: myWins > rivalWins, skipped: false
+          });
+          roundHead(api, 'Series complete');
+          api.stage.innerHTML =
+            '<div class="ag-playground ag-ttt2 ag-ttt2--done">' +
+              '<div class="ag-result-bubble">' + esc(verdict) + '</div>' +
+              '<div class="ag-ttt2-final">' +
+                '<div class="ag-ttt2-final-side"><span class="ag-ttt2-ava is-opp">' + avatarHtmlFor(players[0]) + '</span><b>' + esc(players[0].name || 'Player 1') + '</b><span>' + wins[0] + ' win' + (wins[0] === 1 ? '' : 's') + '</span></div>' +
+                '<div class="ag-ttt2-final-vs">VS</div>' +
+                '<div class="ag-ttt2-final-side"><span class="ag-ttt2-ava is-opp">' + avatarHtmlFor(players[1]) + '</span><b>' + esc(players[1].name || 'Player 2') + '</b><span>' + wins[1] + ' win' + (wins[1] === 1 ? '' : 's') + '</span></div>' +
+              '</div>' +
+              '<p class="ag-start-note">' + (draws ? draws + ' drawn game' + (draws > 1 ? 's' : '') + ' · ' : '') + 'Best of 3 complete</p>' +
+            '</div>';
+          scheduleMiniTimeout(function () { api.finish(api.score, 3); }, 950);
+        }
+        if (mode === 'room') {
           roomGameAction = function (event) {
-            if (finished || event.gameKey !== 'ttt' || event.sequence !== moveCount) return;
+            if (seriesDone || gameOver || event.gameKey !== 'ttt' || Number(event.sequence) !== moveSeq) return;
             var mark = event.side === 'host' ? 'X' : 'O';
             applyMove(Number(event.moveIndex), mark, false);
           };
         } else roomGameAction = null;
-        drawBoard();
+        startSeries();
       });
   }
+  function buildCipherGrid(api, g) {
+    var selectedDiff = 'medium';
+    var diffMeta = {
+      easy:   { label: 'Easy',   clues: '40–45 clues', target: 43 },
+      medium: { label: 'Medium', clues: '32–36 clues', target: 34 },
+      hard:   { label: 'Hard',   clues: '26–30 clues', target: 28 }
+    };
+    var toastTimer = null;
+    var clockTimer = null, wrongTimer = null;
+
+    /* ── Sudoku engine: pattern-shuffled solution + symmetric clue removal ── */
+    var BITS = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256];
+    var DIGIT_OF = {};
+    for (var sd = 1; sd <= 9; sd++) DIGIT_OF[1 << (sd - 1)] = sd;
+
+    function shuffleLocal(arr) {
+      for (var i = arr.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+      }
+      return arr;
+    }
+    function countSolutions(board, limit) {
+      var rows = [0,0,0,0,0,0,0,0,0], cols = [0,0,0,0,0,0,0,0,0], boxes = [0,0,0,0,0,0,0,0,0];
+      for (var i = 0; i < 81; i++) {
+        var v = board[i];
+        if (v) {
+          var r = (i / 9) | 0, c = i % 9, b = ((r / 3) | 0) * 3 + ((c / 3) | 0);
+          var bit = BITS[v];
+          rows[r] |= bit; cols[c] |= bit; boxes[b] |= bit;
+        }
+      }
+      var count = 0;
+      function search() {
+        if (count >= limit) return;
+        var best = -1, bestMask = 0, bestCnt = 10;
+        for (var i = 0; i < 81; i++) {
+          if (board[i]) continue;
+          var r = (i / 9) | 0, c = i % 9, b = ((r / 3) | 0) * 3 + ((c / 3) | 0);
+          var mask = (~(rows[r] | cols[c] | boxes[b])) & 0x1FF;
+          if (!mask) return;
+          var cnt = 0, mm = mask;
+          while (mm) { cnt++; mm &= (mm - 1); }
+          if (cnt < bestCnt) { bestCnt = cnt; best = i; bestMask = mask; if (cnt === 1) break; }
+        }
+        if (best === -1) { count++; return; }
+        var r2 = (best / 9) | 0, c2 = best % 9, b2 = ((r2 / 3) | 0) * 3 + ((c2 / 3) | 0);
+        var m = bestMask;
+        while (m) {
+          var bit = m & -m; m ^= bit;
+          var d = DIGIT_OF[bit];
+          board[best] = d; rows[r2] |= bit; cols[c2] |= bit; boxes[b2] |= bit;
+          search();
+          board[best] = 0; rows[r2] ^= bit; cols[c2] ^= bit; boxes[b2] ^= bit;
+          if (count >= limit) return;
+        }
+      }
+      search();
+      return count;
+    }
+    function generateSolution() {
+      var pattern = function (r, c) { return (3 * (r % 3) + Math.floor(r / 3) + c) % 9; };
+      var bands = [[0,1,2],[3,4,5],[6,7,8]];
+      shuffleLocal(bands);
+      var rows = [];
+      bands.forEach(function (band) { shuffleLocal(band); band.forEach(function (r) { rows.push(r); }); });
+      var stacks = [[0,1,2],[3,4,5],[6,7,8]];
+      shuffleLocal(stacks);
+      var cols = [];
+      stacks.forEach(function (stack) { shuffleLocal(stack); stack.forEach(function (c) { cols.push(c); }); });
+      var nums = shuffleLocal([1,2,3,4,5,6,7,8,9]);
+      var grid = [];
+      for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) grid.push(nums[pattern(rows[r], cols[c])]);
+      if (Math.random() < 0.5) {
+        var t = [];
+        for (var rr = 0; rr < 9; rr++) for (var cc = 0; cc < 9; cc++) t.push(grid[cc * 9 + rr]);
+        grid = t;
+      }
+      return grid;
+    }
+    function makePuzzle(difficulty) {
+      var solution = generateSolution();
+      var puzzle = solution.slice();
+      var target = diffMeta[difficulty] ? diffMeta[difficulty].target : 34;
+      var givens = 81;
+      var pairs = [];
+      for (var i = 0; i <= 40; i++) pairs.push(i);
+      shuffleLocal(pairs);
+      for (var k = 0; k < pairs.length && givens > target; k++) {
+        var a = pairs[k], b = 80 - a;
+        if (puzzle[a] === 0) continue;
+        var va = puzzle[a], vb = puzzle[b];
+        if (a === b) {
+          if (givens - 1 < target) continue;
+          puzzle[a] = 0;
+          if (countSolutions(puzzle.slice(), 2) === 1) givens -= 1;
+          else puzzle[a] = va;
+        } else {
+          if (givens - 2 < target) continue;
+          puzzle[a] = 0; puzzle[b] = 0;
+          if (countSolutions(puzzle.slice(), 2) === 1) givens -= 2;
+          else { puzzle[a] = va; puzzle[b] = vb; }
+        }
+      }
+      return { solution: solution, puzzle: puzzle, givens: givens };
+    }
+    function formatClock(sec) {
+      var s = Math.max(0, Math.floor(sec));
+      var m = Math.floor(s / 60);
+      s = s % 60;
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function showStart() {
+      if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+      if (wrongTimer) { clearTimeout(wrongTimer); wrongTimer = null; }
+      var diffsHtml = '<div class="ag-cipher2-diffs" role="group" aria-label="Difficulty">' +
+        Object.keys(diffMeta).map(function (k) {
+          var m = diffMeta[k];
+          return '<button type="button" class="ag-cipher2-diff' + (k === selectedDiff ? ' is-active' : '') +
+            '" data-cipher-diff="' + k + '" aria-pressed="' + (k === selectedDiff ? 'true' : 'false') + '">' +
+            '<b>' + m.label + '</b><small>' + m.clues + '</small></button>';
+        }).join('') +
+      '</div>';
+      startScreen(api, 'ciphergrid', g.title,
+        'Fill the white grid so every row, column and 3×3 box holds 1–9. Three red Life hearts, three difficulty levels and a one-time extra-lives rescue.',
+        'agCipherStart', function () {
+          api.round = 1; api.rounds = 1; api.score = 0;
+          launchPuzzle(selectedDiff);
+        }, { soloOnly: true, primaryLabel: '🎮 START SUDOKU ▸', extraHtml: diffsHtml });
+      Array.prototype.forEach.call(api.stage.querySelectorAll('[data-cipher-diff]'), function (btn) {
+        btn.onclick = function () {
+          selectedDiff = btn.getAttribute('data-cipher-diff');
+          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-cipher-diff]'), function (b) {
+            var on = b === btn;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        };
+      });
+    }
+
+    function clearToast() {
+      var old = document.getElementById('agCipherToast');
+      if (old) old.remove();
+      if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    }
+    function showCipherToast(title, msg) {
+      clearToast();
+      var t = document.createElement('div');
+      t.id = 'agCipherToast';
+      t.className = 'ag-cipher2-toast';
+      t.innerHTML =
+        '<span class="ag-cipher2-toast-ico">✅</span>' +
+        '<span class="ag-cipher2-toast-body"><b>' + esc(title) + '</b><small>' + esc(msg) + '</small></span>' +
+        '<button type="button" class="ag-cipher2-toast-x" aria-label="Close">✕</button>';
+      document.body.appendChild(t);
+      var x = t.querySelector('.ag-cipher2-toast-x');
+      if (x) x.onclick = function () { t.remove(); };
+      toastTimer = setTimeout(function () {
+        if (!t.parentNode) return;
+        t.classList.add('is-hiding');
+        setTimeout(function () { if (t.parentNode) t.remove(); }, 340);
+      }, 3800);
+    }
+
+    function launchPuzzle(diff) {
+      if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+      if (wrongTimer) { clearTimeout(wrongTimer); wrongTimer = null; }
+      clearToast();
+      var oldModal = api.stage.querySelector('#agCipherModal');
+      if (oldModal) oldModal.remove();
+      roundHead(api, 'Cipher Grid · ' + diffMeta[diff].label);
+      api.stage.innerHTML = '<div class="ag-playground ag-cipher2"><div class="ag-assets-loading"><div class="ag-assets-spinner"></div>Building a fresh ' + diffMeta[diff].label + ' grid…</div></div>';
+      scheduleMiniTimeout(function () { beginPuzzle(diff); }, 50);
+    }
+
+    function beginPuzzle(diff) {
+      if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+      if (wrongTimer) { clearTimeout(wrongTimer); wrongTimer = null; }
+      var data = makePuzzle(diff);
+      var solution = data.solution;
+      var board = data.puzzle.slice();
+      var given = board.map(function (v) { return v ? 1 : 0; });
+      var diffLabel = diffMeta[diff] ? diffMeta[diff].label : 'Medium';
+      var selected = -1;
+      var lives = 3, extraMode = false, reviveUsed = false;
+      var hintsUsed = 0, extraMistakes = 0;
+      var hintCells = {};
+      var wrongVal = 0, badCell = -1, badBox = -1;
+      var finished = false, gameOver = false, checking = false;
+      var startTime = Date.now();
+      var feedMsg = 'Tap an empty white box, then choose a number from 1 to 9.';
+      var feedTone = '';
+
+      function setFeed(msg, tone) {
+        feedMsg = msg;
+        feedTone = tone || '';
+        var f = api.stage.querySelector('#cipherFeed');
+        if (f) {
+          f.textContent = msg;
+          f.className = 'ag-cipher2-feed' + (tone ? ' is-' + tone : '');
+        }
+      }
+      function isComplete() {
+        for (var i = 0; i < 81; i++) if (!board[i]) return false;
+        return true;
+      }
+      function computeScore() {
+        var base = lives >= 3 ? 30 : lives === 2 ? 25 : 20;
+        var hintDeduction = hintsUsed * 2;
+        var extraDeduction = extraMode ? extraMistakes * 2 : 0;
+        return {
+          base: base,
+          hintDeduction: hintDeduction,
+          extraDeduction: extraDeduction,
+          score: Math.max(0, base - hintDeduction - extraDeduction)
+        };
+      }
+
+      function paint() {
+        var sc = computeScore();
+        var hearts = '';
+        for (var hi = 0; hi < 3; hi++) {
+          hearts += '<span class="ag-cipher2-heart' + (hi < lives ? ' on' : '') + '">♥</span>';
+        }
+        var sr = selected >= 0 ? (selected / 9) | 0 : -1;
+        var scc = selected >= 0 ? selected % 9 : -1;
+        var sb = selected >= 0 ? ((sr / 3) | 0) * 3 + ((scc / 3) | 0) : -1;
+        var selVal = selected >= 0 ? board[selected] : 0;
+        var cellsHtml = '';
+        for (var i = 0; i < 81; i++) {
+          var r = (i / 9) | 0, c = i % 9, b = ((r / 3) | 0) * 3 + ((c / 3) | 0);
+          var cls = 'ag-cipher2-cell';
+          if (c === 2 || c === 5) cls += ' br';
+          if (r === 2 || r === 5) cls += ' bb';
+          if (c === 0 || c === 3 || c === 6) cls += ' bl';
+          if (r === 0 || r === 3 || r === 6) cls += ' bt';
+          if (given[i]) cls += ' is-given';
+          else if (hintCells[i]) cls += ' is-hint';
+          if (selected >= 0 && (r === sr || c === scc || b === sb)) cls += ' is-hl';
+          if (i === selected) cls += ' is-selected';
+          if (selVal && board[i] && i !== selected && board[i] === selVal) cls += ' is-same';
+          if (badBox === b) cls += ' is-badbox';
+          if (i === badCell) cls += ' is-wrong';
+          var showVal = board[i] ? board[i] : (i === badCell && wrongVal ? wrongVal : '');
+          cellsHtml += '<button type="button" class="' + cls + '" data-sudoku-cell="' + i + '"' +
+            (given[i] ? ' data-given="1"' : '') + '>' + (showVal || '') + '</button>';
+        }
+        var counts = {};
+        for (var ci = 0; ci < 81; ci++) if (board[ci]) counts[board[ci]] = (counts[board[ci]] || 0) + 1;
+        var padHtml = '';
+        for (var d = 1; d <= 9; d++) {
+          var left = 9 - (counts[d] || 0);
+          padHtml += '<button type="button" class="ag-cipher2-num' + (left <= 0 ? ' is-done' : '') +
+            '" data-sudoku-num="' + d + '"' + (left <= 0 || checking || finished || gameOver ? ' disabled' : '') + '>' +
+            '<b>' + d + '</b><small>' + Math.max(0, left) + '</small></button>';
+        }
+        var elapsed = (Date.now() - startTime) / 1000;
+        var locked = checking || finished || gameOver;
+        api.stage.innerHTML =
+          '<div class="ag-playground ag-cipher2' + (extraMode ? ' is-extra' : '') + '">' +
+            '<div class="ag-cipher2-hud">' +
+              '<div class="ag-cipher2-hudbox"><small>DIFFICULTY</small><b>' + esc(diffLabel) + '</b></div>' +
+              '<div class="ag-cipher2-hudbox ag-cipher2-lifebox' + (extraMode ? ' is-extra' : '') + '">' +
+                '<small>LIFE' + (extraMode ? ' · EXTRA CHANCE' : '') + '</small>' +
+                '<b class="ag-cipher2-hearts">' + hearts + '</b>' +
+              '</div>' +
+              '<div class="ag-cipher2-hudbox"><small>TIME</small><b id="cipherClock">' + formatClock(elapsed) + '</b></div>' +
+            '</div>' +
+            '<div class="ag-cipher2-boardwrap">' +
+              '<div class="ag-cipher2-board" role="grid" aria-label="Sudoku grid">' + cellsHtml + '</div>' +
+            '</div>' +
+            '<div class="ag-cipher2-scorehint">' +
+              '<span>Lives ' + lives + ' → <b>' + sc.base + ' pts</b></span>' +
+              (hintsUsed
+                ? '<span class="is-pen">Hints ' + hintsUsed + ' × −2 = −' + sc.hintDeduction + '</span>'
+                : '<span>Hint −2 each</span>') +
+              (extraMode ? '<span class="is-pen">Extra mistakes −' + sc.extraDeduction + '</span>' : '') +
+              '<span class="is-total">If cleared: <b>' + sc.score + ' / 30</b></span>' +
+            '</div>' +
+            '<div class="ag-cipher2-pad" role="group" aria-label="Numbers 1 to 9">' + padHtml + '</div>' +
+            '<div class="ag-cipher2-actions">' +
+              '<button type="button" class="ag-btn ag-btn--ghost ag-cipher2-hintbtn" id="agCipherHint"' + (locked ? ' disabled' : '') + '>💡 HINT <small>−2 pts</small></button>' +
+            '</div>' +
+            '<div class="ag-cipher2-feed' + (feedTone ? ' is-' + feedTone : '') + '" id="cipherFeed">' + esc(feedMsg) + '</div>' +
+          '</div>';
+
+        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-sudoku-cell]'), function (btn) {
+          btn.onclick = function () {
+            if (checking || finished || gameOver) return;
+            var idx = Number(btn.getAttribute('data-sudoku-cell'));
+            selected = idx;
+            setFeed(given[idx]
+              ? 'Given number — its row, column and 3×3 box are highlighted.'
+              : board[idx]
+                ? 'Correct entry — its row, column and 3×3 box are highlighted.'
+                : 'Empty box selected — choose a number below.');
+            paint();
+          };
+        });
+        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-sudoku-num]'), function (btn) {
+          btn.onclick = function () {
+            if (checking || finished || gameOver) return;
+            var d = Number(btn.getAttribute('data-sudoku-num'));
+            if (selected < 0) { setFeed('Tap an empty white box first.', 'bad'); return; }
+            if (given[selected] || board[selected]) {
+              setFeed('Pick an empty white box — this one is already filled.', '');
+              return;
+            }
+            enterNumber(d);
+          };
+        });
+        var hb = api.stage.querySelector('#agCipherHint');
+        if (hb) hb.onclick = useHint;
+      }
+
+      function enterNumber(d) {
+        if (finished || gameOver || checking || selected < 0) return;
+        if (d === solution[selected]) {
+          board[selected] = d;
+          if (isComplete()) { finishSudoku(); return; }
+          setFeed('✅ ' + d + ' fits here — row, column and box stay clean.', 'ok');
+          paint();
+          return;
+        }
+        wrongVal = d;
+        badCell = selected;
+        badBox = ((selected / 27) | 0) * 3 + (((selected % 9) / 3) | 0);
+        checking = true;
+        lives = Math.max(0, lives - 1);
+        if (extraMode) extraMistakes++;
+        setFeed(
+          extraMode
+            ? '❌ Invalid entry! The 3×3 box flashes red · −1 life and −2 points (extra-lives rule).'
+            : '❌ Invalid entry! The 3×3 box flashes red · 1 life lost.',
+          'bad'
+        );
+        paint();
+        wrongTimer = scheduleMiniTimeout(function () {
+          wrongTimer = null;
+          wrongVal = 0; badCell = -1; badBox = -1; checking = false;
+          if (lives <= 0) {
+            paint();
+            showGameOver();
+            return;
+          }
+          paint();
+          setFeed(
+            extraMode
+              ? 'Extra chance active: each mistake costs 1 life and −2 points.'
+              : 'Try again — check the row, column and 3×3 box for the right number.'
+          );
+        }, 980);
+      }
+
+      function useHint() {
+        if (checking || finished || gameOver) return;
+        var target = selected;
+        if (target < 0 || given[target] || board[target]) {
+          var empties = [];
+          for (var i = 0; i < 81; i++) if (!board[i]) empties.push(i);
+          if (!empties.length) return;
+          target = empties[Math.floor(Math.random() * empties.length)];
+          selected = target;
+        }
+        board[target] = solution[target];
+        hintCells[target] = 1;
+        hintsUsed++;
+        setFeed('💡 Hint placed ' + solution[target] + ' — −2 points.', 'hint');
+        if (isComplete()) { finishSudoku(); return; }
+        paint();
+      }
+
+      function showGameOver() {
+        gameOver = true;
+        checking = false;
+        var old = api.stage.querySelector('#agCipherModal');
+        if (old) old.remove();
+        var canRevive = !reviveUsed;
+        var modal = document.createElement('div');
+        modal.className = 'ag-cipher2-modal';
+        modal.id = 'agCipherModal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.innerHTML =
+          '<div class="ag-cipher2-modal-card">' +
+            '<div class="ag-cipher2-loser">LOSER</div>' +
+            '<p class="ag-cipher2-modal-sub">All your lives are gone.</p>' +
+            '<h3 class="ag-cipher2-what">What to do?</h3>' +
+            '<div class="ag-cipher2-modal-actions">' +
+              '<button type="button" class="ag-cipher2-action ag-cipher2-action--play" id="agCipherAnother">Play Another</button>' +
+              (canRevive
+                ? '<button type="button" class="ag-cipher2-action ag-cipher2-action--revive" id="agCipherRevive">Get Extra 3 Lives</button>'
+                : '') +
+            '</div>' +
+            '<small class="ag-cipher2-modal-note">' +
+              (canRevive
+                ? 'One-time rescue: extra 3 lives resume this board. Each mistake after that deducts 2 points.'
+                : 'No extra lives left this run.') +
+            '</small>' +
+          '</div>';
+        api.stage.appendChild(modal);
+        modal.querySelector('#agCipherAnother').onclick = function () {
+          modal.remove();
+          launchPuzzle(diff);
+        };
+        var rb = modal.querySelector('#agCipherRevive');
+        if (rb) rb.onclick = function () {
+          modal.remove();
+          grantExtraLives();
+        };
+      }
+
+      function grantExtraLives() {
+        lives = 3;
+        extraMode = true;
+        reviveUsed = true;
+        extraMistakes = 0;
+        gameOver = false;
+        checking = false;
+        wrongVal = 0; badCell = -1; badBox = -1;
+        if (wrongTimer) { clearTimeout(wrongTimer); wrongTimer = null; }
+        setFeed('Loser given 3 more chance — extra lives active!', 'ok');
+        paint();
+        showCipherToast('Loser given 3 more chance', 'Extra 3 lives granted · every mistake from now on deducts 2 points');
+      }
+
+      function finishSudoku() {
+        if (finished) return;
+        finished = true;
+        if (wrongTimer) { clearTimeout(wrongTimer); wrongTimer = null; }
+        if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+        var elapsed = Math.max(0, (Date.now() - startTime) / 1000);
+        var sc = computeScore();
+        api.score = sc.score;
+        recordHistory(api, {
+          question: 'Cipher Grid · ' + diffLabel + ' Sudoku',
+          yourAnswer: 'Solved in ' + formatClock(elapsed) + ' · ' + lives + ' lives left' + (extraMode ? ' · extra chance used' : ''),
+          correctAnswer: 'Lives 3→30, 2→25, 1→20 · hint −2 each' + (extraMode ? ' · extra mistake −2 each' : ''),
+          correct: true, skipped: false
+        });
+        roundHead(api, 'Cipher Grid · Solved');
+        api.stage.innerHTML =
+          '<div class="ag-playground ag-cipher2 ag-cipher2--done">' +
+            '<div class="ag-result-bubble">GRID COMPLETE!</div>' +
+            '<div class="ag-cipher2-result">' +
+              '<div class="ag-cipher2-result-row"><span>Difficulty</span><b>' + esc(diffLabel) + '</b></div>' +
+              '<div class="ag-cipher2-result-row"><span>Lives left · ' + lives + ' → ' + sc.base + ' pts</span><b>+' + sc.base + '</b></div>' +
+              '<div class="ag-cipher2-result-row is-penalty"><span>Hints used · ' + hintsUsed + ' × −2</span><b>−' + sc.hintDeduction + '</b></div>' +
+              (extraMode
+                ? '<div class="ag-cipher2-result-row is-penalty"><span>Extra-lives mistakes · ' + extraMistakes + ' × −2</span><b>−' + sc.extraDeduction + '</b></div>'
+                : '') +
+              '<div class="ag-cipher2-result-row"><span>Time</span><b>' + formatClock(elapsed) + '</b></div>' +
+              '<div class="ag-cipher2-result-total"><span>Final score</span><b>' + sc.score + ' / 30</b></div>' +
+            '</div>' +
+            '<p class="ag-start-note">Lives 3 → 30 · 2 → 25 · 1 → 20 · every hint −2' +
+              (extraMode ? ' · every mistake after extra lives −2' : '') + ' · minimum 0.</p>' +
+          '</div>';
+        scheduleMiniTimeout(function () {
+          api.score = sc.score;
+          api.finish(sc.score, 30);
+        }, 1400);
+      }
+
+      clockTimer = scheduleMiniInterval(function () {
+        if (finished || gameOver) return;
+        var c = api.stage.querySelector('#cipherClock');
+        if (c) c.textContent = formatClock((Date.now() - startTime) / 1000);
+      }, 250);
+      paint();
+    }
+
+    showStart();
+  }
+
+  function buildFrameShift(api, g) {
+    var selectedDiff = 'easy';
+    var frameMeta = {
+      easy:      { label: 'Easy',      big: '6',  sub: 'pieces · 2×3', cols: 3, rows: 2 },
+      hard:      { label: 'Hard',      big: '8',  sub: 'pieces · 3×3', cols: 3, rows: 3 },
+      difficult: { label: 'Difficult', big: '12', sub: 'pieces · 4×3', cols: 4, rows: 3 }
+    };
+    var fallbackScenes = [
+      { id: 'naruto', anime: 'Naruto', image: 'Assets/scenes/naruto.jpg' },
+      { id: 'one-piece', anime: 'One Piece', image: 'Assets/scenes/one-piece.jpg' },
+      { id: 'attack-on-titan', anime: 'Attack on Titan', image: 'Assets/scenes/attack-on-titan.jpg' },
+      { id: 'demon-slayer', anime: 'Demon Slayer', image: 'Assets/scenes/demon-slayer.jpg' },
+      { id: 'jujutsu-kaisen', anime: 'Jujutsu Kaisen', image: 'Assets/scenes/jujutsu-kaisen.jpg' },
+      { id: 'fullmetal-alchemist', anime: 'Fullmetal Alchemist: Brotherhood', image: 'Assets/scenes/fullmetal-alchemist.jpg' },
+      { id: 'death-note', anime: 'Death Note', image: 'Assets/scenes/death-note.jpg' },
+      { id: 'hunter-x-hunter', anime: 'Hunter x Hunter', image: 'Assets/scenes/hunter-x-hunter.jpg' },
+      { id: 'bleach', anime: 'Bleach', image: 'Assets/scenes/bleach.jpg' },
+      { id: 'dragon-ball-z', anime: 'Dragon Ball Z', image: 'Assets/scenes/dragon-ball-z.jpg' },
+      { id: 'my-hero-academia', anime: 'My Hero Academia', image: 'Assets/scenes/my-hero-academia.jpg' },
+      { id: 'sword-art-online', anime: 'Sword Art Online', image: 'Assets/scenes/sword-art-online.jpg' },
+      { id: 'tokyo-ghoul', anime: 'Tokyo Ghoul', image: 'Assets/scenes/tokyo-ghoul.jpg' },
+      { id: 'chainsaw-man', anime: 'Chainsaw Man', image: 'Assets/scenes/chainsaw-man.jpg' },
+      { id: 'steins-gate', anime: 'Steins;Gate', image: 'Assets/scenes/steins-gate.jpg' },
+      { id: 'fairy-tail', anime: 'Fairy Tail', image: 'Assets/scenes/fairy-tail.jpg' }
+    ];
+    var sceneCache = null, scenePromise = null;
+    var lastSceneId = '';
+    var clockTimer = null, revealTimer = null, finishTimer = null;
+    var loadToken = 0, roundToken = 0;
+
+    function clearFrameTimers() {
+      if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+      if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+      if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
+    }
+    function formatClock(sec) {
+      var s = Math.max(0, Math.floor(sec));
+      var m = Math.floor(s / 60);
+      s = s % 60;
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+    function timePointsFor(sec) {
+      if (sec <= 30) return 10;
+      if (sec <= 45) return 8;
+      if (sec <= 120) return 6;
+      if (sec <= 360) return 4;
+      return 2;
+    }
+    function timeTierLabel(sec) {
+      if (sec <= 30) return '30s or less → 10 pts';
+      if (sec <= 45) return '45s or less → 8 pts';
+      if (sec <= 120) return '2 minutes or less → 6 pts';
+      if (sec <= 360) return '6 minutes or less → 4 pts';
+      return 'over 6 minutes → 2 pts';
+    }
+    function sceneUrl(scene) {
+      if (!scene) return '';
+      var img = String(scene.image || '');
+      if (!img) return '';
+      if (/^https?:\/\//i.test(img) || /^data:/i.test(img)) return img;
+      img = img.replace(/^\.?\//, '');
+      try { return new URL('../' + img, SITE_BASE).href; } catch (e) { return img; }
+    }
+    function loadScenes() {
+      if (sceneCache) return Promise.resolve(sceneCache);
+      if (scenePromise) return scenePromise;
+      var url;
+      try { url = new URL('../Assets/scenes/manifest.json', SITE_BASE).href; }
+      catch (e) { url = 'Assets/scenes/manifest.json'; }
+      scenePromise = fetch(url, { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (data) {
+          var list = (data && Array.isArray(data.items)) ? data.items.filter(function (it) { return it && it.image; }) : [];
+          if (!list.length) throw new Error('no scenes');
+          sceneCache = list;
+          return list;
+        })
+        .catch(function () {
+          sceneCache = fallbackScenes.slice();
+          return sceneCache;
+        });
+      return scenePromise;
+    }
+    function pickScene(scenes, avoidId) {
+      var pool = scenes.filter(function (s) { return s.id !== avoidId; });
+      if (!pool.length) pool = scenes.slice();
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    function shuffleLocal(arr) {
+      for (var i = arr.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+      }
+      return arr;
+    }
+    /* General solvability test for any cols × rows sliding puzzle.
+       arr holds 0..cells-1; the last value (cells-1) is the empty gap. */
+    function isSolvable(arr, cols, rows) {
+      var cells = cols * rows;
+      var blank = cells - 1;
+      var inv = 0;
+      for (var i = 0; i < cells; i++) {
+        if (arr[i] === blank) continue;
+        for (var j = i + 1; j < cells; j++) {
+          if (arr[j] === blank) continue;
+          if (arr[i] > arr[j]) inv++;
+        }
+      }
+      if (cols % 2 === 1) return inv % 2 === 0;
+      var blankIndex = arr.indexOf(blank);
+      var rowFromTop = Math.floor(blankIndex / cols);
+      var rowFromBottom = rows - rowFromTop; // 1-based from bottom
+      return (inv + rowFromBottom) % 2 === 1;
+    }
+    function isSolvedBoard(arr) {
+      for (var i = 0; i < arr.length; i++) if (arr[i] !== i) return false;
+      return true;
+    }
+    function makeScramble(cols, rows) {
+      var cells = cols * rows;
+      var solved = [];
+      for (var i = 0; i < cells; i++) solved.push(i);
+      var minMisplaced = Math.min(cells - 1, 4);
+      for (var tries = 0; tries < 2500; tries++) {
+        var arr = shuffleLocal(solved.slice());
+        if (isSolvedBoard(arr)) continue;
+        if (!isSolvable(arr, cols, rows)) continue;
+        var misplaced = 0;
+        for (var k = 0; k < cells; k++) if (arr[k] !== k) misplaced++;
+        if (misplaced >= minMisplaced) return arr;
+      }
+      /* Guaranteed fallback: random legal slides away from the solved frame. */
+      var arr2 = solved.slice();
+      var blankPos = cells - 1;
+      var prevBlank = -1;
+      var steps = 80 + cells * 6;
+      for (var m = 0; m < steps; m++) {
+        var br = Math.floor(blankPos / cols), bc = blankPos % cols;
+        var opts = [];
+        if (br > 0) opts.push(blankPos - cols);
+        if (br < rows - 1) opts.push(blankPos + cols);
+        if (bc > 0) opts.push(blankPos - 1);
+        if (bc < cols - 1) opts.push(blankPos + 1);
+        opts = opts.filter(function (o) { return o !== prevBlank; });
+        var next = opts[Math.floor(Math.random() * opts.length)];
+        arr2[blankPos] = arr2[next];
+        arr2[next] = cells - 1;
+        prevBlank = blankPos;
+        blankPos = next;
+      }
+      if (isSolvedBoard(arr2)) {
+        var tmp = arr2[cells - 1]; arr2[cells - 1] = arr2[cells - 2]; arr2[cells - 2] = tmp;
+      }
+      return arr2;
+    }
+
+    function showStart() {
+      clearFrameTimers();
+      loadToken++;
+      roundToken++;
+      var diffsHtml = '<div class="ag-frame2-diffs" role="group" aria-label="Difficulty">' +
+        Object.keys(frameMeta).map(function (k) {
+          var m = frameMeta[k];
+          return '<button type="button" class="ag-frame2-diff' + (k === selectedDiff ? ' is-active' : '') +
+            '" data-frame-diff="' + k + '" aria-pressed="' + (k === selectedDiff ? 'true' : 'false') + '">' +
+            '<b class="ag-frame2-diff-num">' + m.big + '</b>' +
+            '<span class="ag-frame2-diff-meta"><strong>' + m.label + '</strong><small>' + m.sub + '</small></span>' +
+          '</button>';
+        }).join('') +
+      '</div>';
+      startScreen(api, 'frameshift', g.title,
+        'Each board hides a famous anime scene. Slide the tiles into the empty gap to rebuild the original frame. The timer starts once the frame has loaded.',
+        'agFrameStart', function () {
+          api.round = 1; api.rounds = 1; api.score = 0;
+          var token = ++loadToken;
+          api.stage.innerHTML = '<div class="ag-playground ag-frame2"><div class="ag-assets-loading"><div class="ag-assets-spinner"></div>Loading a famous anime scene…</div></div>';
+          loadScenes().then(function (scenes) {
+            if (token !== loadToken) return;
+            startRound(scenes);
+          });
+        }, { soloOnly: true, primaryLabel: '🎮 START PUZZLE ▸', extraHtml: diffsHtml });
+      Array.prototype.forEach.call(api.stage.querySelectorAll('[data-frame-diff]'), function (btn) {
+        btn.onclick = function () {
+          selectedDiff = btn.getAttribute('data-frame-diff');
+          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-frame-diff]'), function (b) {
+            var on = b === btn;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        };
+      });
+      loadScenes();
+    }
+
+    function startRound(scenes) {
+      clearFrameTimers();
+      roundToken++;
+      loadToken++;
+      var cfg = frameMeta[selectedDiff] || frameMeta.easy;
+      var scene = pickScene(scenes, lastSceneId);
+      var url = sceneUrl(scene);
+      var token = loadToken;
+      api.stage.innerHTML = '<div class="ag-playground ag-frame2"><div class="ag-assets-loading"><div class="ag-assets-spinner"></div>Loading the scene frame…</div></div>';
+      if (!url) {
+        attemptNextScene(scenes, scene.id, 1, token);
+        return;
+      }
+      var img = new Image();
+      img.onload = function () {
+        if (token !== loadToken || !api.stage.isConnected) return;
+        lastSceneId = scene.id;
+        startPuzzle(scene, url, cfg);
+      };
+      img.onerror = function () {
+        if (token !== loadToken) return;
+        attemptNextScene(scenes, scene.id, 1, token);
+      };
+      img.src = url;
+    }
+
+    function attemptNextScene(scenes, avoidId, tries, token) {
+      if (tries > Math.min(scenes.length, 6)) {
+        api.stage.innerHTML =
+          '<div class="ag-playground ag-frame2">' +
+            '<div class="ag-start-title">Scene vault unavailable</div>' +
+            '<p class="ag-start-note">The curated scene images could not be loaded. Check your connection and try again.</p>' +
+            '<div class="ag-frame2-actions">' +
+              '<button type="button" class="ag-btn ag-btn--go" id="frameRetryBtn">TRY AGAIN</button>' +
+              '<button type="button" class="ag-btn ag-btn--ghost" id="frameBackBtn">CHOOSE DIFFICULTY</button>' +
+            '</div>' +
+          '</div>';
+        var rb = api.stage.querySelector('#frameRetryBtn');
+        if (rb) rb.onclick = function () { if (token === loadToken) startRound(scenes); };
+        var bb = api.stage.querySelector('#frameBackBtn');
+        if (bb) bb.onclick = function () { showStart(); };
+        return;
+      }
+      var scene = pickScene(scenes, avoidId);
+      var url = sceneUrl(scene);
+      if (!url) { attemptNextScene(scenes, scene.id, tries + 1, token); return; }
+      var img = new Image();
+      img.onload = function () {
+        if (token !== loadToken || !api.stage.isConnected) return;
+        lastSceneId = scene.id;
+        var cfg = frameMeta[selectedDiff] || frameMeta.easy;
+        startPuzzle(scene, url, cfg);
+      };
+      img.onerror = function () {
+        if (token !== loadToken) return;
+        attemptNextScene(scenes, scene.id, tries + 1, token);
+      };
+      img.src = url;
+    }
+
+    function startPuzzle(scene, url, cfg) {
+      roundToken++;
+      var myToken = roundToken;
+      var cols = cfg.cols, rows = cfg.rows, cells = cols * rows;
+      var blankPiece = cells - 1;
+      var initialBoard = makeScramble(cols, rows);
+      var board = initialBoard.slice();
+      var moves = 0, hintsUsed = 0, extraHintPenalty = 0;
+      var startedAt = Date.now();
+      var finished = false, hintVisible = false;
+      var tileEls = {};
+
+      api.round = 1; api.rounds = 1; api.score = 0;
+      roundHead(api, 'Frame Shift · ' + cfg.label + ' · ' + scene.anime);
+      api.stage.innerHTML =
+        '<div class="ag-playground ag-frame2">' +
+          '<div class="ag-frame2-hud">' +
+            '<div class="ag-frame2-chip"><small>SCENE</small><b>' + esc(scene.anime || 'Anime Scene') + '</b></div>' +
+            '<div class="ag-frame2-chip"><small>FRAME</small><b>' + cfg.big + ' · ' + esc(cfg.label) + '</b></div>' +
+            '<div class="ag-frame2-chip"><small>TIME</small><b id="frameClock">0:00</b></div>' +
+            '<div class="ag-frame2-chip"><small>MOVES</small><b id="frameMoves">0</b></div>' +
+          '</div>' +
+          '<div class="ag-frame2-stage">' +
+            '<div class="ag-frame2-board" id="frameBoard"></div>' +
+            '<div class="ag-frame2-reveal" id="frameReveal" aria-hidden="true"></div>' +
+          '</div>' +
+          '<div class="ag-frame2-potential" id="framePotential"></div>' +
+          '<div class="ag-frame2-actions">' +
+            '<button type="button" class="ag-btn ag-btn--go ag-frame2-btn" id="frameHintBtn"></button>' +
+            '<button type="button" class="ag-btn ag-btn--ghost ag-frame2-btn" id="frameResetBtn">↺ RESET</button>' +
+            '<button type="button" class="ag-btn ag-btn--ghost ag-frame2-btn" id="frameShuffleBtn">🔀 SHUFFLE</button>' +
+          '</div>' +
+          '<div class="ag-frame2-feed" id="frameFeed">Slide a tile next to the gap to rebuild this famous anime frame.</div>' +
+        '</div>';
+
+      var boardEl = api.stage.querySelector('#frameBoard');
+      var revealEl = api.stage.querySelector('#frameReveal');
+      var clockEl = api.stage.querySelector('#frameClock');
+      var movesEl = api.stage.querySelector('#frameMoves');
+      var potentialEl = api.stage.querySelector('#framePotential');
+      var hintBtn = api.stage.querySelector('#frameHintBtn');
+      var feedEl = api.stage.querySelector('#frameFeed');
+      if (boardEl) {
+        boardEl.style.setProperty('--cols', String(cols));
+        boardEl.style.setProperty('--rows', String(rows));
+        boardEl.style.aspectRatio = cols + ' / ' + rows;
+      }
+      if (revealEl) revealEl.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+
+      function setFeed(msg, tone) {
+        if (!feedEl) return;
+        feedEl.textContent = msg;
+        feedEl.className = 'ag-frame2-feed' + (tone ? ' is-' + tone : '');
+      }
+      function buildTiles() {
+        if (!boardEl) return;
+        boardEl.innerHTML = '';
+        tileEls = {};
+        for (var p = 0; p < blankPiece; p++) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ag-frame2-tile';
+          btn.setAttribute('aria-label', 'Slide tile ' + (p + 1));
+          btn.setAttribute('data-frame-piece', String(p));
+          var span = document.createElement('span');
+          span.className = 'ag-frame2-tile-img';
+          var origCol = p % cols, origRow = Math.floor(p / cols);
+          span.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+          span.style.backgroundSize = (cols * 100) + '% ' + (rows * 100) + '%';
+          span.style.backgroundPosition =
+            (cols > 1 ? (origCol / (cols - 1)) * 100 : 0) + '% ' +
+            (rows > 1 ? (origRow / (rows - 1)) * 100 : 0) + '%';
+          btn.appendChild(span);
+          (function (piece) {
+            btn.onclick = function () { tileClick(piece); };
+          })(p);
+          boardEl.appendChild(btn);
+          tileEls[p] = btn;
+        }
+        positionTiles();
+      }
+      function positionTiles() {
+        for (var i = 0; i < cells; i++) {
+          var p = board[i];
+          if (p === blankPiece) continue;
+          var el = tileEls[p];
+          if (!el) continue;
+          var col = i % cols, row = Math.floor(i / cols);
+          el.style.transform = 'translate(' + (col * 100) + '%,' + (row * 100) + '%)';
+        }
+      }
+      function updateHintBtn() {
+        if (!hintBtn) return;
+        if (finished) { hintBtn.disabled = true; return; }
+        hintBtn.disabled = hintVisible;
+        if (hintVisible) {
+          hintBtn.innerHTML = '👁 REVEALING…';
+        } else if (hintsUsed < 3) {
+          hintBtn.innerHTML = '💡 HINT <small>' + (3 - hintsUsed) + ' free left</small>';
+        } else {
+          hintBtn.innerHTML = '💡 HINT <small>extra −1 pt</small>';
+        }
+      }
+      function updateClockAndPotential() {
+        if (finished) return;
+        var elapsed = Math.max(0, (Date.now() - startedAt) / 1000);
+        if (clockEl) clockEl.textContent = formatClock(elapsed);
+        if (potentialEl) {
+          var pts = timePointsFor(elapsed);
+          var total = Math.max(0, pts - extraHintPenalty);
+          potentialEl.innerHTML =
+            '<span>Time points now: <b>' + pts + '</b></span>' +
+            '<span>Extra hint penalty: <b>' + (extraHintPenalty ? '−' + extraHintPenalty : '0') + '</b></span>' +
+            '<span class="is-total">Potential score: <b>' + total + ' / 10</b></span>';
+        }
+        if (movesEl) movesEl.textContent = String(moves);
+        updateHintBtn();
+      }
+      function tileClick(piece) {
+        if (finished || hintVisible) return;
+        var pos = board.indexOf(piece);
+        var blankPos = board.indexOf(blankPiece);
+        if (pos < 0 || blankPos < 0) return;
+        var pr = Math.floor(pos / cols), pc = pos % cols;
+        var br = Math.floor(blankPos / cols), bc = blankPos % cols;
+        if (Math.abs(pr - br) + Math.abs(pc - bc) !== 1) return;
+        board[pos] = blankPiece;
+        board[blankPos] = piece;
+        moves++;
+        positionTiles();
+        if (movesEl) movesEl.textContent = String(moves);
+        if (isSolvedBoard(board)) {
+          finishFrame();
+          return;
+        }
+        if (moves === 1) setFeed('Nice slide — keep rebuilding the frame.');
+      }
+      function showReveal() {
+        if (finished || hintVisible) return;
+        if (hintsUsed < 3) {
+          hintsUsed++;
+          setFeed('Free hint ' + hintsUsed + ' of 3 — original frame revealed for 3 seconds.', 'hint');
+        } else {
+          extraHintPenalty += 1;
+          setFeed('Extra hint used — 1 point deducted. Original frame revealed for 3 seconds.', 'bad');
+        }
+        hintVisible = true;
+        if (revealEl) revealEl.classList.add('is-on');
+        updateClockAndPotential();
+        if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+        revealTimer = scheduleMiniTimeout(function () {
+          revealTimer = null;
+          hintVisible = false;
+          if (revealEl) revealEl.classList.remove('is-on');
+          if (!finished) {
+            updateClockAndPotential();
+            setFeed('Keep sliding — rebuild the original scene.');
+          }
+        }, 3000);
+      }
+      function resetFrame() {
+        if (finished) return;
+        if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+        hintVisible = false;
+        if (revealEl) revealEl.classList.remove('is-on');
+        board = initialBoard.slice();
+        moves = 0;
+        hintsUsed = 0;
+        extraHintPenalty = 0;
+        startedAt = Date.now();
+        positionTiles();
+        updateClockAndPotential();
+        setFeed('Reset — same initial scramble, timer and hint count restarted.');
+      }
+      function finishFrame() {
+        if (finished) return;
+        finished = true;
+        if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+        if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+        hintVisible = false;
+        if (revealEl) revealEl.classList.remove('is-on');
+        var elapsed = Math.max(0, (Date.now() - startedAt) / 1000);
+        var basePts = timePointsFor(elapsed);
+        var finalScore = Math.max(0, basePts - extraHintPenalty);
+        api.score = finalScore;
+        recordHistory(api, {
+          question: 'Frame Shift · ' + cfg.label + ' (' + scene.anime + ')',
+          yourAnswer: 'Restored in ' + elapsed.toFixed(1) + 's · ' + moves + ' moves',
+          correctAnswer: timeTierLabel(elapsed) + ' · extra hints −' + extraHintPenalty,
+          correct: true, skipped: false
+        });
+        roundHead(api, 'Frame restored');
+        api.stage.innerHTML =
+          '<div class="ag-playground ag-frame2 ag-frame2--done">' +
+            '<div class="ag-frame2-thumb" id="frameDoneThumb"></div>' +
+            '<div class="ag-result-bubble">FRAME RESTORED!</div>' +
+            '<div class="ag-frame2-result">' +
+              '<div class="ag-frame2-result-row"><span>Scene</span><b>' + esc(scene.anime || 'Anime Scene') + '</b></div>' +
+              '<div class="ag-frame2-result-row"><span>Difficulty</span><b>' + esc(cfg.label) + ' · ' + cfg.big + ' pieces</b></div>' +
+              '<div class="ag-frame2-result-row"><span>Time · ' + formatClock(elapsed) + ' · ' + timeTierLabel(elapsed) + '</span><b>+' + basePts + '</b></div>' +
+              '<div class="ag-frame2-result-row is-penalty"><span>Extra hints · ' + extraHintPenalty + ' × −1</span><b>−' + extraHintPenalty + '</b></div>' +
+              '<div class="ag-frame2-result-row"><span>Moves</span><b>' + moves + '</b></div>' +
+              '<div class="ag-frame2-result-total"><span>Final score</span><b>' + finalScore + ' / 10</b></div>' +
+            '</div>' +
+            '<p class="ag-start-note">Time points: 30s or less 10 · 45s or less 8 · 2 min or less 6 · 6 min or less 4 · over 6 min 2. First 3 hints per round are free; every hint from the 4th click on deducts 1 point (minimum 0).</p>' +
+          '</div>';
+        var thumb = api.stage.querySelector('#frameDoneThumb');
+        if (thumb) thumb.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+        finishTimer = scheduleMiniTimeout(function () {
+          finishTimer = null;
+          if (myToken !== roundToken) return;
+          api.score = finalScore;
+          api.finish(finalScore, 10);
+        }, 1500);
+      }
+
+      buildTiles();
+      if (hintBtn) hintBtn.onclick = showReveal;
+      var resetBtn = api.stage.querySelector('#frameResetBtn');
+      if (resetBtn) resetBtn.onclick = resetFrame;
+      var shuffleBtn = api.stage.querySelector('#frameShuffleBtn');
+      if (shuffleBtn) shuffleBtn.onclick = function () {
+        if (finished) return;
+        startRound(sceneCache || fallbackScenes);
+      };
+      updateClockAndPotential();
+      /* Timer starts only now — after the scene image loaded and the board is on screen. */
+      startedAt = Date.now();
+      clockTimer = scheduleMiniInterval(function () {
+        if (finished || myToken !== roundToken) return;
+        updateClockAndPotential();
+      }, 250);
+    }
+
+    showStart();
+  }
+
   function buildExpandedPlayground(api) {
     var g = GAME_BY_KEY[api.key];
+    if (api.key === 'ciphergrid') { buildCipherGrid(api, g); return; }
+    if (api.key === 'frameshift') { buildFrameShift(api, g); return; }
+    if (api.key === 'relicdash') { buildRelicDash(api, g); return; }
+    if (api.key === 'twinorb') { buildTwinOrb(api, g); return; }
     function runExpanded() {
       roundHead(api, g.title);
       var characterUrls = [], sceneUrls = [];
@@ -4192,152 +5386,379 @@
       }
 
       if (api.key === 'relicdash') {
-        var gameState = {
-          playerCount: 2,
-          currentPlayer: 0,
-          pawns: { player1: { positions: [0, 0] }, player2: { positions: [0, 0] } },
-          deck: [],
-          discard: [],
-          boostTiles: [2, 9, 19, 26, 35, 42, 51, 58, 67, 74],
-          goalTile: 79,
-          gameOver: false,
-          lastCard: null,
-          mode: 'bot'
-        };
+        /* ── Relic Dash: one token per player on an 80-tile race track ── */
+        var GOAL = 80;
+        var BOOSTS = [2, 9, 19, 26, 35, 42, 51, 58, 67, 74];
+        var room = !!(window.GameRooms && window.GameRooms.currentRoom && window.GameRooms.currentRoom() && roomSeries);
+        var mode = room ? 'room' : (match && match.key === 'relicdash' ? 'local' : 'bot');
+        var logoUrl = new URL('../Assets/logo.png', SITE_BASE).href;
+        var localP = room ? (roomSeries.side === 'host' ? roomSeries.host : roomSeries.guest)
+                          : (primaryPlayer || player);
+        if (!localP) localP = player || { name: profileName() || 'You', avatar: profileAvatar() || '' };
+        if (mode !== 'room' && !localP.avatar) {
+          localP = Object.assign({}, localP, { avatar: profileAvatar() || '' });
+        }
+        var otherP;
+        if (mode === 'room') {
+          otherP = roomSeries.side === 'host' ? roomSeries.guest : roomSeries.host;
+        } else if (mode === 'local') {
+          otherP = (match.players || []).filter(function (p) {
+            return p !== primaryPlayer && String(p.id) !== String(primaryPlayer && primaryPlayer.id);
+          })[0] || (match.players || [])[1];
+        } else {
+          otherP = { name: 'CPU', avatar: '', bot: true };
+        }
+        if (!otherP) otherP = { name: 'Rival', avatar: '' };
+        var localIdx = mode === 'room' ? (roomSeries.side === 'host' ? 0 : 1) : 0;
+        var players = localIdx === 0 ? [localP, otherP] : [otherP, localP];
 
-        function initDeck() {
-          var numberCards = [];
-          for (var i = 2; i <= 10; i++) {
-            for (var j = 0; j < 4; j++) numberCards.push(i);
+        function avatarHtmlFor(p, cls) {
+          if (p && p.bot) return '<img class="' + cls + '" src="' + esc(logoUrl) + '" alt="CPU">';
+          var av = (p && p.avatar) || (p === localP ? profileAvatar() : '') || '';
+          return avatarMarkup(av, cls, (p && p.name) || 'Player');
+        }
+        function isBoost(t) { return t > 1 && t < GOAL && BOOSTS.indexOf(t) !== -1; }
+
+        var CARD_DEFS = [];
+        for (var cn = 1; cn <= 6; cn++) for (var cc = 0; cc < 4; cc++) CARD_DEFS.push(cn);
+        for (var cs = 0; cs < 6; cs++) CARD_DEFS.push('Swap');
+        for (var ch = 0; ch < 6; ch++) CARD_DEFS.push('Send-Home');
+        var deck = shuffle(CARD_DEFS.slice()), discard = [], hand = [];
+        var positions = [1, 1];
+        var turnIdx = 0, turnCount = 0;
+        var busy = false, ended = false;
+        var startTime = Date.now(), botTimer = null, clockTimer = null;
+        api.round = 1; api.rounds = 1; api.score = 0;
+
+        function drawOne() {
+          if (!deck.length) {
+            if (!discard.length) deck = shuffle(CARD_DEFS.slice());
+            else { deck = shuffle(discard.slice()); discard = []; }
           }
-          var specialCards = [];
-          for (var k = 0; k < 8; k++) {
-            specialCards.push('Swap');
-            specialCards.push('Send-Home');
-          }
-          var allCards = numberCards.concat(specialCards);
-          for (var i = allCards.length - 1; i > 0; i--) {
-            var j = Math.floor(Math.random() * (i + 1));
-            var tmp = allCards[i]; allCards[i] = allCards[j]; allCards[j] = tmp;
-          }
-          gameState.deck = allCards;
-          gameState.discard = [];
+          return deck.length ? deck.pop() : 1;
+        }
+        function drawHand() {
+          var out = [];
+          for (var i = 0; i < 3; i++) out.push(drawOne());
+          return out;
+        }
+        function formatClock(sec) {
+          var s = Math.max(0, Math.floor(sec));
+          var m = Math.floor(s / 60);
+          s = s % 60;
+          return m + ':' + (s < 10 ? '0' : '') + s;
+        }
+        function cardLabel(card) { return typeof card === 'number' ? String(card) : card; }
+        function cardDesc(card) {
+          if (typeof card === 'number') return '+' + card + ' steps';
+          if (card === 'Swap') return 'Swap if it moves you ahead, else +2';
+          return 'Send rival to START, else +2';
+        }
+        function cardIcon(card) {
+          if (typeof card === 'number') return '👟';
+          return card === 'Swap' ? '🔄' : '🌀';
         }
 
-        function drawCard() {
-          if (gameState.deck.length === 0) {
-            gameState.deck = gameState.discard.sort(function() { return Math.random() - 0.5; });
-            gameState.discard = [];
-          }
-          if (gameState.deck.length === 0) return null;
-          var card = gameState.deck.pop();
-          gameState.discard.push(card);
-          return card;
-        }
-
-        function getCardSteps(cardType) {
-          var stepMap = { 'Swap': 3, 'Send-Home': 5 };
-          return stepMap[cardType] || 3;
-        }
-
-        function movePawn(player, steps) {
-          var pawnKey = 'player' + player;
-          var currentPos = gameState.pawns[pawnKey].positions[0] || 0;
-          if (currentPos === 0) currentPos = steps;
-          else currentPos += steps;
-          if (currentPos > gameState.goalTile) {
-            currentPos = gameState.goalTile - (currentPos - gameState.goalTile);
-          }
-          gameState.pawns[pawnKey].positions[0] = currentPos;
-          return currentPos;
-        }
-
-        function renderBoard() {
-          var cells = [];
-          for (var i = 1; i <= 80; i++) {
-            var cls = 'ag-relic-cell';
-            if (gameState.boostTiles.indexOf(i) !== -1) cls += ' is-boost';
-            var pawnHtml = '';
-            for (var p = 1; p <= 2; p++) {
-              var pos = gameState.pawns['player' + p].positions[0];
-              if (pos === i) {
-                pawnHtml += image(p - 1, 'ag-relic-pawn', 'Relic pawn ' + p);
-              }
+        /* Work out the result of playing a card, without touching live state. */
+        function previewCard(card, myPos, rivalPos) {
+          var res = { myPos: myPos, rivalPos: rivalPos, win: false, boosted: false, knocked: false, text: '' };
+          function numeric(steps) {
+            var np = Math.min(GOAL, res.myPos + steps);
+            var boosted = false, knocked = false;
+            if (np < GOAL && isBoost(np)) { np = Math.min(GOAL, np + 2); boosted = true; }
+            if (np >= GOAL) {
+              res.myPos = GOAL; res.win = true; res.boosted = boosted;
+              res.text = 'Card ' + steps + ' reached tile 80 — GOAL!';
+              return;
             }
-            var label = (gameState.boostTiles.indexOf(i) !== -1) ? '▶' : (i === gameState.goalTile ? 'GOAL' : '');
-            cells.push('<button type="button" class="' + cls + '" data-relic-cell="' + i + '">' + label + pawnHtml + '</button>');
+            if (np === res.rivalPos && np > 1) { res.rivalPos = 1; knocked = true; }
+            res.myPos = np; res.boosted = boosted; res.knocked = knocked;
+            res.text = 'Card ' + steps + ' → tile ' + np +
+              (boosted ? ' · ⚡ boost +2!' : '') +
+              (knocked ? ' · rival sent home!' : '');
           }
+          if (typeof card === 'number') { numeric(card); return res; }
+          if (card === 'Swap') {
+            if (res.rivalPos > res.myPos) {
+              var mine = res.myPos;
+              res.myPos = res.rivalPos;
+              res.rivalPos = mine;
+              res.text = 'Swap → jumped to tile ' + res.myPos + ', rival dropped to ' + res.rivalPos + '!';
+            } else {
+              numeric(2);
+              res.text = 'Swap would set you back — +2 instead · ' + res.text.replace(/^Card 2 /, '');
+            }
+            return res;
+          }
+          if (card === 'Send-Home') {
+            if (res.rivalPos > 1) {
+              var from = res.rivalPos;
+              res.rivalPos = 1;
+              res.text = 'Send-Home → rival warped from tile ' + from + ' back to START!';
+            } else {
+              numeric(2);
+              res.text = 'Rival is already home — +2 instead · ' + res.text.replace(/^Card 2 /, '');
+            }
+            return res;
+          }
+          numeric(Number(card) || 1);
+          return res;
+        }
 
-          var turnLabel = gameState.currentPlayer === 0 ? 'Player 1' : 'Player 2';
-          var p1Pos = gameState.pawns.player1.positions[0] || 'H';
-          var p2Pos = gameState.pawns.player2.positions[0] || 'H';
+        api.stage.innerHTML =
+          '<div class="ag-playground ag-rd2">' +
+            '<div class="ag-rd2-top">' +
+              '<div class="ag-rd2-pinfo is-active" id="rdP1"></div>' +
+              '<div class="ag-rd2-goalchip"><span>🏁</span><b>80</b><small>GOAL</small></div>' +
+              '<div class="ag-rd2-pinfo is-opp" id="rdP2"></div>' +
+            '</div>' +
+            '<div class="ag-rd2-bar"><span id="rdStatusBar">Your turn</span><span id="rdClock">⏱ 0:00</span></div>' +
+            '<div class="ag-rd2-board" id="rdBoard"></div>' +
+            '<div class="ag-rd2-legend">' +
+              '<span><i>⚡</i> Boost tile: +2</span>' +
+              '<span><i>🏁</i> Reach 80 to win</span>' +
+              '<span><i>🪙</i> One token each</span>' +
+            '</div>' +
+            '<div class="ag-rd2-hand" id="rdHand"></div>' +
+            '<div class="ag-rd2-feed" id="rdFeed">Pick one of three cards each turn. Land on ⚡ boost tiles for +2.</div>' +
+          '</div>';
 
-          api.stage.innerHTML =
-            '<div class="ag-playground ag-relicdash">' +
-            '<div class="ag-mini-status">Turn: ' + turnLabel + ' | Pawns: ' + p1Pos + ', ' + p2Pos + ' | Goal: ' + gameState.goalTile + '</div>' +
-            '<div class="ag-relic-board">' + cells.join('') + '</div>' +
-            (gameState.lastCard ? '<div class="ag-relic-card">' + image(gameState.lastCard.art, 'ag-relic-card-art', gameState.lastCard.label) + '<b>' + esc(gameState.lastCard.label) + '</b></div>' : '') +
-            '<button class="ag-btn ag-btn--go" id="agDrawRelicCard">' + (gameState.gameOver ? 'Game Over' : 'Draw Card') + '</button></div>';
+        function paintInfo() {
+          [0, 1].forEach(function (idx) {
+            var box = api.stage.querySelector('#rdP' + (idx + 1));
+            if (!box) return;
+            var active = !ended && turnIdx === idx;
+            box.className = 'ag-rd2-pinfo ag-rd2-p' + (idx + 1) + (active ? ' is-active' : ' is-opp');
+            box.innerHTML =
+              '<span class="ag-rd2-ava">' + avatarHtmlFor(players[idx], 'ag-rd2-ava-in') + '</span>' +
+              '<span class="ag-rd2-meta">' +
+                '<b>' + esc(players[idx].name || ('Player ' + (idx + 1))) + '</b>' +
+                '<small>Tile ' + positions[idx] + ' / 80</small>' +
+                '<span class="ag-rd2-posbar"><i style="width:' + Math.max(4, Math.round((positions[idx] - 1) / (GOAL - 1) * 100)) + '%"></i></span>' +
+              '</span>';
+          });
+          var bar = api.stage.querySelector('#rdStatusBar');
+          if (bar) {
+            var turnName = players[turnIdx].name || ('Player ' + (turnIdx + 1));
+            bar.textContent = ended ? 'Race complete'
+              : mode === 'bot' ? (turnIdx === 0 ? 'Your turn' : 'CPU turn')
+              : mode === 'room' ? (turnIdx === localIdx ? 'Your turn' : 'Rival turn')
+              : turnName + '\'s turn';
+          }
+        }
 
-          var drawBtn = api.stage.querySelector('#agDrawRelicCard');
-          if (drawBtn) {
-            drawBtn.disabled = gameState.gameOver;
-            drawBtn.onclick = function () {
-              if (gameState.gameOver) return;
-              var card = drawCard();
-              if (card === null) return;
-              var steps = typeof card === 'number' ? card : getCardSteps(card);
-              var player = gameState.currentPlayer + 1;
-              var newPos = movePawn(player, steps);
+        function paintBoard() {
+          var boardEl = api.stage.querySelector('#rdBoard');
+          if (!boardEl) return;
+          var tokensAt = {};
+          [0, 1].forEach(function (idx) {
+            var t = positions[idx];
+            (tokensAt[t] = tokensAt[t] || []).push(idx);
+          });
+          var cells = [];
+          for (var t = 1; t <= GOAL; t++) {
+            var cls = 'ag-rd2-cell';
+            if (isBoost(t)) cls += ' is-boost';
+            if (t === 1) cls += ' is-start';
+            if (t === GOAL) cls += ' is-goal';
+            var toks = '';
+            (tokensAt[t] || []).forEach(function (idx) {
+              var active = !ended && turnIdx === idx;
+              toks += '<span class="ag-rd2-token p' + (idx + 1) + (active ? ' is-active' : '') + '">' +
+                avatarHtmlFor(players[idx], 'ag-rd2-token-in') + '</span>';
+            });
+            cells.push(
+              '<div class="' + cls + '" data-rd-tile="' + t + '">' +
+                '<span class="ag-rd2-tile-num">' + (t === GOAL ? '🏁' : t) + '</span>' +
+                (isBoost(t) ? '<span class="ag-rd2-tile-boost" title="Boost tile: +2">⚡</span>' : '') +
+                (toks ? '<span class="ag-rd2-tokens">' + toks + '</span>' : '') +
+              '</div>');
+          }
+          boardEl.innerHTML = cells.join('');
+        }
 
-              var tile = api.stage.querySelector('[data-relic-cell="' + newPos + '"]');
-              if (tile) {
-                var opponent = gameState.currentPlayer === 0 ? 2 : 1;
-                if (gameState.pawns['player' + opponent].positions[0] === newPos && newPos !== 0) {
-                  gameState.pawns['player' + opponent].positions[0] = 0;
-                  addStatus('Player ' + player + ' sent Player ' + opponent + '\'s pawn home!');
-                }
-                if (gameState.boostTiles.indexOf(newPos) !== -1) {
-                  addStatus('Boost tile! Player ' + player + ' moves farther!');
-                  var bonusPos = newPos + 2;
-                  if (bonusPos > gameState.goalTile) bonusPos = gameState.goalTile - (bonusPos - gameState.goalTile);
-                  gameState.pawns['player' + player].positions[0] = bonusPos;
-                  if (gameState.pawns['player' + opponent].positions[0] === bonusPos && bonusPos !== 0) {
-                    gameState.pawns['player' + opponent].positions[0] = 0;
-                    addStatus('Player ' + player + '\'s boost knocked out Player ' + opponent + '\'s pawn!');
-                  }
-                }
+        function paintHand(finished) {
+          var handEl = api.stage.querySelector('#rdHand');
+          if (!handEl) return;
+          if (finished || ended) { handEl.innerHTML = ''; return; }
+          var isBotTurn = mode === 'bot' && turnIdx === 1;
+          var isRemoteTurn = mode === 'room' && turnIdx !== localIdx;
+          if (isRemoteTurn || !hand.length) {
+            handEl.innerHTML = '<div class="ag-rd2-wait">Waiting for rival\'s card…</div>';
+            return;
+          }
+          if (isBotTurn) {
+            handEl.innerHTML = hand.map(function () {
+              return '<div class="ag-rd2-card ag-rd2-card--back"><span>?</span></div>';
+            }).join('');
+            return;
+          }
+          var canClick = !busy && (mode !== 'room' || turnIdx === localIdx);
+          handEl.innerHTML = hand.map(function (card, i) {
+            var seed = (turnCount * 3 + i + (typeof card === 'number' ? card * 5 : 17)) % 24;
+            return '<button type="button" class="ag-rd2-card' + (typeof card === 'number' ? ' is-num' : ' is-special') +
+              '" data-rd-card="' + i + '"' + (canClick ? '' : ' disabled') + '>' +
+              '<span class="ag-rd2-card-artwrap">' + image(seed, 'ag-rd2-card-art', cardLabel(card)) + '</span>' +
+              '<span class="ag-rd2-card-icon">' + cardIcon(card) + '</span>' +
+              '<b class="ag-rd2-card-val">' + esc(cardLabel(card)) + '</b>' +
+              '<small class="ag-rd2-card-desc">' + esc(cardDesc(card)) + '</small>' +
+            '</button>';
+          }).join('');
+          Array.prototype.forEach.call(handEl.querySelectorAll('[data-rd-card]'), function (btn) {
+            btn.onclick = function () {
+              if (ended || busy) return;
+              if (mode === 'room' && turnIdx !== localIdx) return;
+              var i = Number(btn.getAttribute('data-rd-card'));
+              var chosen = hand[i];
+              if (chosen === undefined) return;
+              busy = true;
+              if (mode === 'room' && window.GameRooms && window.GameRooms.sendGameAction) {
+                window.GameRooms.sendGameAction({ gameKey: 'relicdash', turn: turnCount, card: chosen });
               }
-
-              if (gameState.pawns['player' + player].positions[0] === gameState.goalTile) {
-                gameState.gameOver = true;
-                addStatus('🎉 Player ' + player + ' wins!');
-                setTimeout(function() { finish(player, 2); }, 500);
-              }
-
-              gameState.currentPlayer = gameState.currentPlayer === 0 ? 1 : 0;
-              if (!gameState.gameOver && gameState.mode === 'bot' && gameState.currentPlayer === 1) {
-                setTimeout(function() {
-                  var botCard = drawCard();
-                  if (botCard) {
-                    var botSteps = typeof botCard === 'number' ? botCard : getCardSteps(botCard);
-                    movePawn(2, botSteps);
-                    renderBoard();
-                  }
-                }, 800);
-              }
-              renderBoard();
+              playCard(chosen);
             };
+          });
+        }
+
+        function setFeed(msg) {
+          var feed = api.stage.querySelector('#rdFeed');
+          if (feed) feed.textContent = msg;
+        }
+
+        function playCard(card) {
+          if (ended) return;
+          var actor = turnIdx, rival = 1 - actor;
+          var pv = previewCard(card, positions[actor], positions[rival]);
+          positions[actor] = pv.myPos;
+          positions[rival] = pv.rivalPos;
+          if (hand.length) { discard = discard.concat(hand); hand = []; }
+          turnCount++;
+          setFeed((players[actor].name || 'Player') + ': ' + pv.text);
+          if (pv.win) {
+            busy = true;
+            paintInfo(); paintBoard(); paintHand(true);
+            scheduleMiniTimeout(function () { finishRelic(actor); }, 750);
+            return;
           }
+          turnIdx = rival;
+          paintInfo(); paintBoard();
+          scheduleMiniTimeout(beginTurn, 520);
         }
 
-        function addStatus(msg) {
-          var status = api.stage.querySelector('.ag-mini-status');
-          if (status) status.textContent = msg;
+        /* CPU evaluates all three cards: it takes a winning move, blocks a rival
+           near the goal with Send-Home, swaps when that moves it ahead, and
+           otherwise races for tiles and boost squares. */
+        function botChoose() {
+          if (ended || mode !== 'bot' || turnIdx !== 1 || busy || !hand.length) return;
+          var bestIdx = 0, bestScore = -Infinity;
+          for (var i = 0; i < hand.length; i++) {
+            var pv = previewCard(hand[i], positions[1], positions[0]);
+            var sc;
+            if (pv.win) sc = 100000;
+            else {
+              var gained = pv.myPos - positions[1];
+              var pushed = positions[0] - pv.rivalPos;
+              sc = pv.myPos * 1.0 - pv.rivalPos * 0.88;
+              sc += gained * 0.35 + pushed * 0.45;
+              if (pv.boosted) sc += 1.2;
+              if (pv.knocked) sc += 2.5;
+              if (pv.myPos >= 74) sc += 4;
+              if (positions[0] >= 70 && pushed > 0) sc += 5;
+              if (positions[0] - pv.rivalPos >= 10) sc += 2;
+            }
+            if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+          }
+          busy = true;
+          var choice = hand[bestIdx];
+          setFeed('CPU is playing ' + cardLabel(choice) + '…');
+          playCard(choice);
         }
 
-        initDeck();
-        renderBoard();
+        function beginTurn() {
+          if (ended) return;
+          busy = false;
+          paintInfo(); paintBoard();
+          var roomRemote = mode === 'room' && turnIdx !== localIdx;
+          var botTurn = mode === 'bot' && turnIdx === 1;
+          hand = roomRemote ? [] : drawHand();
+          if (roomRemote || botTurn) {
+            paintHand();
+            if (roomRemote) {
+              setFeed('Waiting for ' + (players[1 - localIdx].name || 'rival') + ' to play a card…');
+            } else {
+              setFeed('CPU is choosing a card…');
+              botTimer = scheduleMiniTimeout(botChoose, 900);
+            }
+            return;
+          }
+          paintHand();
+          setFeed(mode === 'local'
+            ? (players[turnIdx].name || 'Player') + ' · pick a card'
+            : 'Your turn · pick a card');
+        }
+
+        function finishRelic(winnerIdx) {
+          if (ended) return;
+          ended = true;
+          if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+          if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+          roomGameAction = null;
+          var elapsed = Math.max(0, (Date.now() - startTime) / 1000);
+          var under30 = elapsed <= 30;
+          var winScore = 15 + (under30 ? 10 : 0);
+          var iWon = winnerIdx === localIdx;
+          var myScore = iWon ? winScore : 0;
+          var winner = players[winnerIdx];
+          if (mode === 'local') { match = null; player = primaryPlayer || player; }
+          recordHistory(api, {
+            question: 'Relic Dash (' + (mode === 'bot' ? 'vs CPU' : mode === 'room' ? 'Online duel' : 'Friend duel') + ')',
+            yourAnswer: (iWon ? 'Won' : 'Lost') + ' in ' + elapsed.toFixed(1) + 's',
+            correctAnswer: 'Reach tile 80 first · win 15 pts + 10 speed bonus under 30s',
+            correct: iWon, skipped: false
+          });
+          roundHead(api, 'Race complete');
+          var title = iWon
+            ? (mode === 'room' ? 'YOU WIN THE RACE!' : mode === 'bot' ? 'YOU BEAT THE CPU!' : (localP.name || 'Player 1') + ' WINS!')
+            : (winner.name || 'Rival') + ' WINS!';
+          api.stage.innerHTML =
+            '<div class="ag-playground ag-rd2 ag-rd2--done">' +
+              '<div class="ag-result-bubble">' + esc(title) + '</div>' +
+              '<div class="ag-rd2-result">' +
+                '<span class="ag-rd2-ava">' + avatarHtmlFor(winner, 'ag-rd2-ava-in') + '</span>' +
+                '<div class="ag-rd2-result-meta">' +
+                  '<b>' + esc(winner.name || 'Winner') + '</b>' +
+                  '<span>Reached tile 80 first</span>' +
+                  '<small>Finished in ' + elapsed.toFixed(1) + 's' + (under30 ? ' · ⚡ under 30s' : '') + '</small>' +
+                '</div>' +
+              '</div>' +
+              '<div class="ag-rd2-scorecard">' +
+                '<div class="ag-rd2-score-row"><span>Win bonus</span><b>+15</b></div>' +
+                '<div class="ag-rd2-score-row' + (under30 ? ' is-on' : ' is-off') + '"><span>Speed bonus (finish within 30s)</span><b>' + (under30 ? '+10' : '+0') + '</b></div>' +
+                '<div class="ag-rd2-score-total"><span>' + (iWon ? 'Your points' : 'Your points (race lost)') + '</span><b>' + myScore + ' / 25</b></div>' +
+              '</div>' +
+              '<p class="ag-start-note">Win 15 points, plus 10 more when you reach tile 80 within 30 seconds.</p>' +
+            '</div>';
+          scheduleMiniTimeout(function () {
+            api.score = myScore;
+            api.finish(myScore, 25);
+          }, 1100);
+        }
+
+        if (mode === 'room') {
+          roomGameAction = function (event) {
+            if (ended || !event || event.gameKey !== 'relicdash') return;
+            if (turnIdx === localIdx) return;
+            if (Number(event.turn) !== turnCount) return;
+            playCard(event.card);
+          };
+        } else roomGameAction = null;
+
+        clockTimer = scheduleMiniInterval(function () {
+          var clock = api.stage.querySelector('#rdClock');
+          if (clock) clock.textContent = '⏱ ' + formatClock((Date.now() - startTime) / 1000);
+        }, 250);
+        paintInfo(); paintBoard();
+        beginTurn();
         return;
       }
 
@@ -4384,130 +5805,264 @@
       }
 
       if (api.key === 'twinorb') {
-        var twinScoreA = 0, twinScoreB = 0, twinTick = null;
-        function twinRound() {
-          roundHead(api, 'Twin Orb Relic Hunt');
-          if (twinScoreA >= 10 || twinScoreB >= 10) { finish(twinScoreA, 10); return; }
-          var matchIndex = Math.floor(Math.random() * 8);
-          var idsA = shuffle([0,1,2,3,4,5,6,7].filter(function (n) { return n !== matchIndex; }).concat([matchIndex])).slice(0,8);
-          var idsB = shuffle([8,9,10,11,12,13,14,15].filter(function (n) { return n !== matchIndex; }).concat([matchIndex])).slice(0,8);
-          if (idsA.indexOf(matchIndex) === -1) idsA[0] = matchIndex;
-          if (idsB.indexOf(matchIndex) === -1) idsB[0] = matchIndex;
-          var left = 6, resolved = false;
-          function paintStatus() {
-            var s = api.stage.querySelector('.ag-mini-status');
-            if (s) s.textContent = 'You ' + twinScoreA + ' - ' + twinScoreB + ' Rival | Time 0' + Math.max(0, left) + 's';
-          }
-          api.stage.innerHTML = '<div class="ag-playground ag-twinorb">' +
-            '<div class="ag-mini-status"></div>' +
-            '<div class="ag-twin-circles">' +
-            '<div class="ag-twin-circle">' + idsA.map(function (id) {
-              return '<button class="ag-twin-item" data-twin="' + id + '" data-match="' + (id === matchIndex ? '1' : '0') + '">' +
-                image(id, 'ag-twin-thumb', 'Relic ' + id) + '</button>';
-            }).join('') + '</div>' +
-            '<div class="ag-twin-circle">' + idsB.map(function (id) {
-              return '<button class="ag-twin-item" data-twin="' + id + '" data-match="' + (id === matchIndex ? '1' : '0') + '">' +
-                image(id, 'ag-twin-thumb', 'Relic ' + id) + '</button>';
-            }).join('') + '</div></div></div>';
-          paintStatus();
-          function resolve(correct) {
-            if (resolved) return;
-            resolved = true;
-            if (twinTick) { clearInterval(twinTick); twinTick = null; }
-            if (correct === null) twinScoreB++;
-            else if (correct) twinScoreA++; else twinScoreB++;
-            Array.prototype.forEach.call(api.stage.querySelectorAll('[data-twin]'), function (item) { item.disabled = true; });
-            scheduleMiniTimeout(twinRound, 650);
-          }
-          twinTick = setInterval(function () {
-            if (resolved) return;
-            left--;
-            paintStatus();
-            if (left <= 0) resolve(null);
-          }, 1000);
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-twin]'), function (button) {
-            button.onclick = function () { resolve(button.getAttribute('data-match') === '1'); };
-          });
+        /* ── Twin Orb: solo Common Item (5 rounds, 2 boxes × 7 items) ── */
+        api.stage.innerHTML = '<div class="ag-playground ag-twin2"><div class="ag-assets-loading"><div class="ag-assets-spinner"></div>Opening the relic vault…</div></div>';
+        var twinFallback = [
+          ['kunai', 'Kunai', 'Naruto'], ['shuriken', 'Shuriken', 'Naruto'],
+          ['forehead-protector', 'Forehead Protector', 'Naruto'], ['substitution-log', 'Substitution Log', 'Naruto'],
+          ['ninja-scroll', 'Ninja Scroll', 'Naruto'], ['explosive-tag', 'Explosive Tag', 'Naruto'],
+          ['senbon', 'Senbon', 'Naruto'], ['akatsuki-cloak', 'Akatsuki Cloak', 'Naruto'],
+          ['rinnegan-eye', 'Rinnegan Eye', 'Naruto'], ['byakugan-eye', 'Byakugan Eye', 'Naruto'],
+          ['straw-hat', 'Straw Hat', 'One Piece'], ['devil-fruit', 'Devil Fruit', 'One Piece'],
+          ['log-pose', 'Log Pose', 'One Piece'], ['transponder-snail', 'Transponder Snail', 'One Piece'],
+          ['poneglyph', 'Poneglyph', 'One Piece'], ['vivre-card', 'Vivre Card', 'One Piece'],
+          ['clima-tact', 'Clima-Tact', 'One Piece'], ['nichirin-sword', 'Nichirin Sword', 'Demon Slayer'],
+          ['hanafuda-earrings', 'Hanafuda Earrings', 'Demon Slayer'], ['bamboo-muzzle', 'Bamboo Muzzle', 'Demon Slayer'],
+          ['demon-slayer-uniform', 'Demon Slayer Uniform', 'Demon Slayer'], ['kasugai-crow', 'Kasugai Crow', 'Demon Slayer'],
+          ['odm-gear', 'ODM Gear', 'Attack on Titan'], ['survey-corps-cape', 'Survey Corps Cape', 'Attack on Titan'],
+          ['thunder-spear', 'Thunder Spear', 'Attack on Titan'], ['basement-key', 'Basement Key', 'Attack on Titan'],
+          ['hunter-license', 'Hunter License', 'Hunter x Hunter'], ['gon-fishing-rod', "Gon's Fishing Rod", 'Hunter x Hunter'],
+          ['killua-yoyo', "Killua's Yo-Yo", 'Hunter x Hunter'], ['dragon-ball', 'Dragon Ball', 'Dragon Ball'],
+          ['senzu-bean', 'Senzu Bean', 'Dragon Ball'], ['scouter', 'Scouter', 'Dragon Ball'],
+          ['philosophers-stone', "Philosopher's Stone", 'Fullmetal Alchemist'], ['death-note', 'Death Note', 'Death Note'],
+          ['zanpakuto', 'Zanpakuto', 'Bleach'], ['sharingan-eye', 'Sharingan Eye', 'Naruto'],
+          ['seal-scroll', 'Seal Scroll', 'Naruto']
+        ].map(function (row, i) {
+          return { id: row[0], key: 'fb' + i, name: row[1], anime: row[2], image: 'Assets/items/' + row[0] + '.webp', priority: true };
+        });
+        var twinManifestUrl = new URL('../Assets/items/manifest.json', SITE_BASE).href;
+        function twinAssetUrl(item) {
+          var p = String(item && item.image || '').replace(/^\.?\//, '');
+          if (!p) return '';
+          try { return new URL('../' + p, SITE_BASE).href; } catch (e) { return p; }
         }
-        twinRound(); return;
-      }
+        function twinNorm(list, markPriority) {
+          var seen = {}, out = [];
+          list.forEach(function (raw, i) {
+            if (!raw || !raw.image) return;
+            var id = String(raw.id || ('item-' + i));
+            if (seen[id]) return;
+            seen[id] = 1;
+            out.push({
+              id: id, key: 'tw' + out.length, name: raw.name || id, anime: raw.anime || '',
+              image: raw.image, src: twinAssetUrl(raw), remote: raw.source || '',
+              priority: markPriority && i < 40
+            });
+          });
+          return out;
+        }
+        fetch(twinManifestUrl, { cache: 'no-cache' })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (data) {
+            var list = twinNorm((data && Array.isArray(data.items)) ? data.items : [], true);
+            if (list.length < 13) throw new Error('manifest too small');
+            twinStartGame(list);
+          })
+          .catch(function () { twinStartGame(twinNorm(twinFallback, true)); });
 
-      if (api.key === 'runegrid') {
-        var rune = Array(81).fill(0), runeScore = 0, streak = 0, combo = 0;
-        var pieces = [[1,1,1],[1,1,1],[1,1,1]], pieceIndex = 0;
-        function drawRune() {
-          roundHead(api, 'Rune Grid Shatter');
-          var html = '<div class="ag-playground ag-rune"><div class="ag-mini-status">Score ' + runeScore +
-            ' | Streak x' + streak + ' | Combo x' + combo + '</div><div class="ag-rune-board">';
-          for (var i = 0; i < 81; i++) {
-            html += '<button class="ag-rune-cell' + (rune[i] ? ' filled' : '') + '" data-rune="' + i + '">' +
-              (rune[i] ? image(i % 25, 'ag-rune-art', 'Rune') : '') + '</button>';
+        function twinStartGame(items) {
+          var twinRounds = [], twinUsed = {};
+          for (var r = 0; r < 5; r++) {
+            var pool = items.filter(function (it) { return !twinUsed[it.key]; });
+            if (pool.length < 13) { twinUsed = {}; pool = items.slice(); }
+            var iconic = pool.filter(function (it) { return it.priority; });
+            var commonPool = iconic.length ? iconic : pool;
+            var common = commonPool[Math.floor(Math.random() * commonPool.length)];
+            twinUsed[common.key] = 1;
+            var rest = shuffle(pool.filter(function (it) { return it.key !== common.key; }));
+            var others = rest.slice(0, 12);
+            others.forEach(function (it) { twinUsed[it.key] = 1; });
+            var boxA = shuffle([common].concat(others.slice(0, 6)));
+            var boxB = shuffle([common].concat(others.slice(6, 12)));
+            twinRounds.push({ common: common, boxA: boxA, boxB: boxB, wrong: {} });
           }
-          html += '</div><div class="ag-rune-pieces">' + pieces.map(function (piece, p) {
-            return '<button class="ag-rune-piece" data-piece="' + p + '" draggable="true">' + piece.join('') + '</button>';
-          }).join('') + '</div></div>';
-          api.stage.innerHTML = html;
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-piece]'), function (button) {
-            button.addEventListener('dragstart', function (e) {
-              pieceIndex = Number(button.getAttribute('data-piece'));
-              if (e.dataTransfer) e.dataTransfer.setData('text/plain', String(pieceIndex));
+
+          var twinRound = 0, twinMistakes = 0, twinDone = false, twinLocked = false;
+          var twinStart = Date.now(), twinClock = null;
+          api.round = 1; api.rounds = 5; api.score = 0;
+
+          function twinClockText(elapsed) {
+            var s = Math.max(0, Math.floor(elapsed));
+            var m = Math.floor(s / 60);
+            s = s % 60;
+            return m + ':' + (s < 10 ? '0' : '') + s;
+          }
+          function twinFeed(msg, tone) {
+            var f = api.stage.querySelector('#twinFeed');
+            if (!f) return;
+            f.textContent = msg;
+            f.className = 'ag-twin2-feed' + (tone ? ' is-' + tone : '');
+          }
+          function twinPaintHud(elapsedOverride) {
+            var rEl = api.stage.querySelector('#twinRound');
+            if (rEl) rEl.textContent = Math.min(twinRound + 1, 5) + ' / 5';
+            var mEl = api.stage.querySelector('#twinMist');
+            if (mEl) mEl.textContent = '−' + twinMistakes;
+            if (elapsedOverride !== undefined) {
+              var cEl = api.stage.querySelector('#twinClock');
+              if (cEl) cEl.textContent = twinClockText(elapsedOverride);
+            }
+          }
+          function twinWireImages() {
+            Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-twin2-imgwrap img'), function (img) {
+              img.addEventListener('error', function () {
+                var remote = img.getAttribute('data-remote');
+                if (remote && img.getAttribute('data-tried-remote') !== '1') {
+                  img.setAttribute('data-tried-remote', '1');
+                  img.src = remote;
+                  return;
+                }
+                var wrap = img.parentNode;
+                if (!wrap) return;
+                wrap.classList.add('is-failed');
+                img.style.display = 'none';
+                if (!wrap.querySelector('.ag-twin2-fallback')) {
+                  var sp = document.createElement('span');
+                  sp.className = 'ag-twin2-fallback';
+                  sp.textContent = '🎁';
+                  wrap.appendChild(sp);
+                }
+              });
+              var src = img.getAttribute('data-src');
+              if (src) img.src = src;
             });
-          });
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-rune]'), function (button) {
-            button.addEventListener('dragover', function (e) { e.preventDefault(); });
-            button.addEventListener('drop', function (e) {
-              e.preventDefault();
-              if (e.dataTransfer) pieceIndex = Number(e.dataTransfer.getData('text/plain')) || pieceIndex;
-              this.click();
+          }
+          function twinTile(item, box, idx) {
+            return '<button type="button" class="ag-twin2-item" data-twin-box="' + box + '" data-twin-idx="' + idx +
+              '" data-item-key="' + esc(item.key) + '" aria-label="' + esc(item.name + (item.anime ? ' from ' + item.anime : '')) + '">' +
+              '<span class="ag-twin2-imgwrap"><img alt="' + esc(item.name) + '" data-src="' + esc(item.src) + '" data-remote="' + esc(item.remote) + '"></span>' +
+              '<span class="ag-twin2-name">' + esc(item.name) + '</span>' +
+              '<span class="ag-twin2-anime">' + esc(item.anime || '') + '</span>' +
+            '</button>';
+          }
+          function twinRenderRound() {
+            var round = twinRounds[twinRound];
+            var boxA = api.stage.querySelector('#twinBoxA');
+            var boxB = api.stage.querySelector('#twinBoxB');
+            if (!boxA || !boxB) return;
+            boxA.innerHTML = round.boxA.map(function (it, i) { return twinTile(it, 'A', i); }).join('');
+            boxB.innerHTML = round.boxB.map(function (it, i) { return twinTile(it, 'B', i); }).join('');
+            twinWireImages();
+            Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-twin2-item'), function (btn) {
+              btn.onclick = function () {
+                twinPick(btn.getAttribute('data-twin-box'), Number(btn.getAttribute('data-twin-idx')));
+              };
             });
-            button.onclick = function () {
-              var pos = Number(button.getAttribute('data-rune'));
-              if (rune[pos]) return;
-              var row = Math.floor(pos / 9), col = pos % 9;
-              var placed = false;
-              for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) {
-                var rr = row + r - 1, cc = col + c - 1;
-                if (rr >= 0 && rr < 9 && cc >= 0 && cc < 9 && !rune[rr * 9 + cc]) { rune[rr * 9 + cc] = 1; placed = true; }
+            twinPaintHud();
+          }
+          function twinPick(box, idx) {
+            if (twinDone || twinLocked) return;
+            var round = twinRounds[twinRound];
+            var wkey = box + ':' + idx;
+            if (round.wrong[wkey]) return;
+            var item = box === 'A' ? round.boxA[idx] : round.boxB[idx];
+            if (!item) return;
+            var tile = api.stage.querySelector('[data-twin-box="' + box + '"][data-twin-idx="' + idx + '"]');
+            if (item.key === round.common.key) {
+              twinLocked = true;
+              round.wrong = round.wrong || {};
+              Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-twin2-item'), function (btn) {
+                btn.disabled = true;
+                if (btn.getAttribute('data-item-key') === round.common.key) btn.classList.add('is-correct');
+                else btn.classList.add('is-dim');
+              });
+              twinFeed('✅ Match! ' + round.common.name + ' was hidden in both boxes.', 'ok');
+              if (twinRound >= 4) {
+                twinDone = true;
+                var elapsed = Math.max(0, (Date.now() - twinStart) / 1000);
+                if (twinClock) { clearInterval(twinClock); twinClock = null; }
+                twinPaintHud(elapsed);
+                scheduleMiniTimeout(function () { twinFinish(elapsed); }, 950);
+              } else {
+                twinRound++;
+                api.round = twinRound + 1;
+                roundHead(api, 'Twin Orb · Round ' + (twinRound + 1) + ' of 5');
+                scheduleMiniTimeout(function () {
+                  if (twinDone) return;
+                  twinLocked = false;
+                  twinRenderRound();
+                  twinFeed('Pick the common item to clear the round.');
+                }, 900);
               }
-              if (!placed) return;
-              var clears = 0;
-              for (var line = 0; line < 9; line++) {
-                var fullRow = true, fullCol = true;
-                for (var n = 0; n < 9; n++) { if (!rune[line * 9 + n]) fullRow = false; if (!rune[n * 9 + line]) fullCol = false; }
-                if (fullRow) { for (var n1 = 0; n1 < 9; n1++) rune[line * 9 + n1] = 0; clears++; }
-                if (fullCol) { for (var n2 = 0; n2 < 9; n2++) rune[n2 * 9 + line] = 0; clears++; }
-              }
-              for (var br = 0; br < 3; br++) for (var bc = 0; bc < 3; bc++) {
-                var fullRegion = true;
-                for (var rr2 = br * 3; rr2 < br * 3 + 3; rr2++) {
-                  for (var cc2 = bc * 3; cc2 < bc * 3 + 3; cc2++) if (!rune[rr2 * 9 + cc2]) fullRegion = false;
-                }
-                if (fullRegion) {
-                  for (var rr3 = br * 3; rr3 < br * 3 + 3; rr3++) {
-                    for (var cc3 = bc * 3; cc3 < bc * 3 + 3; cc3++) rune[rr3 * 9 + cc3] = 0;
-                  }
-                  clears++;
-                }
-              }
-              if (clears) { streak++; combo = Math.max(combo, clears); runeScore += clears * 100 * streak; }
-              else streak = 0;
-              var canFit = false;
-              for (var pos2 = 0; pos2 < 81 && !canFit; pos2++) {
-                var row2 = Math.floor(pos2 / 9), col2 = pos2 % 9, fits = true;
-                for (var fr = 0; fr < 3 && fits; fr++) for (var fc = 0; fc < 3; fc++) {
-                  var rr4 = row2 + fr - 1, cc4 = col2 + fc - 1;
-                  if (rr4 < 0 || rr4 > 8 || cc4 < 0 || cc4 > 8 || rune[rr4 * 9 + cc4]) { fits = false; break; }
-                }
-                if (fits) canFit = true;
-              }
-              if (!canFit) { finish(runeScore, 5000); return; }
-              if (rune.every(function (v) { return v === 1; })) finish(runeScore, 5000);
-              pieceIndex = (pieceIndex + 1) % 3;
-              drawRune();
-            };
-          });
+              return;
+            }
+            round.wrong[wkey] = 1;
+            twinMistakes++;
+            if (tile) {
+              tile.classList.add('is-wrong');
+              tile.disabled = true;
+              tile.setAttribute('aria-disabled', 'true');
+            }
+            twinPaintHud();
+            var mStat = api.stage.querySelector('.ag-twin2-stat--mistake');
+            if (mStat) {
+              mStat.classList.remove('is-bump');
+              void mStat.offsetWidth;
+              mStat.classList.add('is-bump');
+            }
+            twinFeed('❌ Not the common item — −1 point (mistakes: ' + twinMistakes + '). Keep looking!', 'bad');
+          }
+          function twinFinish(elapsed) {
+            var tier = elapsed <= 30 ? 10 : elapsed <= 45 ? 7 : 5;
+            var tierLabel = elapsed <= 30 ? '30s or less' : elapsed <= 45 ? '45s or less' : 'over 45s';
+            var finalScore = Math.max(0, tier - twinMistakes);
+            api.score = finalScore;
+            recordHistory(api, {
+              question: 'Twin Orb · Common Item (5 rounds)',
+              yourAnswer: elapsed.toFixed(1) + 's · ' + twinMistakes + ' mistake' + (twinMistakes === 1 ? '' : 's'),
+              correctAnswer: 'Base ' + tier + ' pts (' + tierLabel + ') · −1 per wrong pick',
+              correct: finalScore >= 7, skipped: false
+            });
+            roundHead(api, 'Vault cleared');
+            api.stage.innerHTML =
+              '<div class="ag-playground ag-twin2 ag-twin2--done">' +
+                '<div class="ag-result-bubble">' + (finalScore >= 7 ? 'VAULT CLEARED!' : 'ROUNDS COMPLETE') + '</div>' +
+                '<div class="ag-twin2-result">' +
+                  '<div class="ag-twin2-result-row"><span>Rounds cleared</span><b>✅ 5 / 5</b></div>' +
+                  '<div class="ag-twin2-result-row"><span>Total time</span><b>' + elapsed.toFixed(1) + 's</b></div>' +
+                  '<div class="ag-twin2-result-row"><span>Time tier · ' + tierLabel + '</span><b>+' + tier + '</b></div>' +
+                  '<div class="ag-twin2-result-row is-penalty"><span>Wrong picks · ' + twinMistakes + ' × −1</span><b>−' + twinMistakes + '</b></div>' +
+                  '<div class="ag-twin2-result-total"><span>Final score</span><b>' + finalScore + ' / 10</b></div>' +
+                '</div>' +
+                '<p class="ag-start-note">30s or less = 10 pts · 45s or less = 7 pts · over 45s = 5 pts · each wrong pick −1 (minimum 0).</p>' +
+              '</div>';
+            scheduleMiniTimeout(function () {
+              api.score = finalScore;
+              api.finish(finalScore, 10);
+            }, 1300);
+          }
+
+          roundHead(api, 'Twin Orb · Solo Relic Hunt');
+          api.stage.innerHTML =
+            '<div class="ag-playground ag-twin2">' +
+              '<div class="ag-twin2-head">' +
+                '<div class="ag-twin2-stat"><small>ROUND</small><b id="twinRound">1 / 5</b></div>' +
+                '<div class="ag-twin2-stat ag-twin2-stat--goal"><small>COMMON ITEM</small><b>Find the match</b></div>' +
+                '<div class="ag-twin2-stat ag-twin2-stat--mistake"><small>MISTAKES</small><b id="twinMist">−0</b></div>' +
+                '<div class="ag-twin2-stat"><small>TIME</small><b id="twinClock">0:00</b></div>' +
+              '</div>' +
+              '<p class="ag-twin2-lead">Two treasure boxes. <b>One item is hidden in both.</b> Tap that common item in either box.</p>' +
+              '<div class="ag-twin2-boxes">' +
+                '<section class="ag-twin2-box">' +
+                  '<header><span>📦</span><b>Box A</b><small>7 items</small></header>' +
+                  '<div class="ag-twin2-grid" id="twinBoxA"></div>' +
+                '</section>' +
+                '<section class="ag-twin2-box">' +
+                  '<header><span>🎁</span><b>Box B</b><small>7 items</small></header>' +
+                  '<div class="ag-twin2-grid" id="twinBoxB"></div>' +
+                '</section>' +
+              '</div>' +
+              '<div class="ag-twin2-feed" id="twinFeed">Pick the common item to clear the round.</div>' +
+              '<div class="ag-twin2-legend"><span>✅ Correct = next round</span><span>❌ Wrong pick = −1 point</span></div>' +
+            '</div>';
+          twinRenderRound();
+          twinClock = scheduleMiniInterval(function () {
+            if (twinDone) return;
+            var cEl = api.stage.querySelector('#twinClock');
+            if (cEl) cEl.textContent = twinClockText((Date.now() - twinStart) / 1000);
+          }, 200);
         }
-        drawRune(); return;
+        return;
       }
 
       if (api.key === 'ciphergrid') {
@@ -5009,7 +6564,7 @@
       animeAssetService.whenReady().then(function () {
         runExpanded();
       }).catch(function () { runExpanded(); });
-    });
+    }, api.key === 'twinorb' ? { soloOnly: true } : null);
   }
 
   function buildRecentMiniGame(api) {
@@ -5407,18 +6962,36 @@
       });
   }
 
+  /* Cabins from the target game onward are still being finished. Change this
+     title (or the flag in Data/itch-games.json) to move the marker. */
+  var ARCADE_UC_FROM = 'Interact With Me!';
+  function arcadeUnderConstruction(g, index, list) {
+    if (g && g.underConstruction === true) return true;
+    var start = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].title === ARCADE_UC_FROM) { start = i; break; }
+    }
+    return start >= 0 && index >= start;
+  }
+
   function drawArcade(api) {
-    var g = api.games[api.pick % api.games.length];
+    var idx = api.pick % api.games.length;
+    var g = api.games[idx];
+    var uc = arcadeUnderConstruction(g, idx, api.games);
     api.round = api.pick + 1;
     api.rounds = api.games.length;
     api.stage.innerHTML = roundHead(api, 'Game ' + (api.pick + 1) + ' of ' + api.games.length) +
-      '<div class="ag-arcade">' +
+      '<div class="ag-arcade' + (uc ? ' ag-arcade--uc' : '') + '">' +
         '<div class="ag-arcade-head">' +
           '<a class="ag-arcade-title" href="' + esc(g.url) + '" target="_blank" rel="noopener">' + esc(g.title) + '</a>' +
           (g.source ? '<span class="ag-arcade-src">SOURCE CODE</span>' : '<span class="ag-arcade-tag">' + esc(g.tag || 'itch.io') + '</span>') +
+          (uc ? '<span class="ag-uc-chip">UNDER CONSTRUCTION</span>' : '') +
         '</div>' +
         '<p class="ag-arcade-desc">' + esc(g.desc || '') + '</p>' +
-        '<div class="ag-arcade-frame"><iframe src="' + esc(g.embed) + '" width="100%" height="520" frameborder="0" scrolling="no" allowfullscreen></iframe></div>' +
+        '<div class="ag-arcade-frame">' +
+          '<iframe src="' + esc(g.embed) + '" width="100%" height="520" frameborder="0" scrolling="no" allowfullscreen></iframe>' +
+          (uc ? '<span class="ag-uc-badge" title="This cabinet is still under construction">Under Construction</span>' : '') +
+        '</div>' +
         '<div class="ag-arcade-actions">' +
           '<button class="ag-btn ag-btn--go" id="agArcadeNext">NEXT GAME</button>' +
           '<a class="ag-btn ag-btn--ghost" href="' + esc(g.url) + '" target="_blank" rel="noopener">OPEN ON ITCH.IO</a>' +

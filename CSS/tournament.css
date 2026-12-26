@@ -12,8 +12,8 @@
   --tourney-purple:  #aa00ff;
   --tourney-red:     #ff2255;
   --tourney-green:   #00ff88;
-  --tourney-bg:      #0a0a12;
-  --tourney-panel:   rgba(14, 14, 28, 0.97);
+  --tourney-bg:      #05040d;
+  --tourney-panel:   #0d0c1e;
   --tourney-spring:  cubic-bezier(0.34, 1.56, 0.64, 1);
   --tourney-smooth:  cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
@@ -491,19 +491,25 @@
   top: 48px; left: 0; right: 0; bottom: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  z-index: 9001;                 /* sits just above duel (9000) */
+  /* above the games hub (body.body-games z-index 10000) and the game screen */
+  z-index: 100200;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: 22px 18px 60px;
-  background: rgba(6, 6, 18, 0.97);
-  opacity: 0;
-  transition: opacity 0.35s var(--tourney-smooth);
+  background: #05030d;
+  opacity: 1;                    /* never rely on a rAF class to become visible */
+  animation: tourneyOverlayIn 0.3s var(--tourney-smooth) both;
+  transition: opacity 0.28s var(--tourney-smooth);
   font-family: 'Exo 2', sans-serif;
   color: #fff;
 }
+@keyframes tourneyOverlayIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 .tourney-overlay--visible { opacity: 1; }
-.tourney-overlay--hiding  { opacity: 0; }
+.tourney-overlay--hiding  { opacity: 0; animation: none; pointer-events: none; }
 
 .tourney-bg-effect {
   position: absolute; inset: 0;
@@ -585,7 +591,7 @@
 .tourney-header__sub {
   margin-top: 6px;
   font-size: 13px;
-  color: #8aa;
+  color: #cfd8ea;
   letter-spacing: 1px;
 }
 
@@ -1462,7 +1468,7 @@
     radial-gradient(1200px 640px at 50% -12%, rgba(255, 215, 0, .16), transparent 62%),
     radial-gradient(900px 560px at 10% 110%, rgba(140, 60, 255, .18), transparent 62%),
     radial-gradient(900px 560px at 90% 110%, rgba(255, 60, 120, .14), transparent 62%),
-    rgba(8, 4, 18, .97) !important;
+    #05030d !important;
 }
 
 .tourney-bg-effect::after {
