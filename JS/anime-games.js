@@ -527,8 +527,8 @@
     { key: 'arcade', title: 'Action Arcade', icon: '🕹️', tag: 'ITCH.IO',
       desc: 'Real action and anime games from itch.io, playable right here. Some come with their source code.' },
     /* ═══════════ 2-PLAYER MINI-GAMES ═══════════ */
-    { key: 'relic', title: 'Anime Relic Hunt', icon: '🔮', tag: 'HUNT',
-      desc: 'Hide and find 5 famous anime items in closed boxes. Find an item to keep your turn — first to find all 5 wins!' },
+    { key: 'relic', title: 'Anime Relic Sea Battle', icon: '🔮', tag: 'SEA BATTLE',
+      desc: 'Battleship with anime relics. Hide 5 relics on your grid, then take turns to aim and sink the rival fleet. A hit lets you fire again; first to destroy all 5 wins!' },
     { key: 'tug', title: 'Chakra Tug of War', icon: '🪢', tag: 'TAP',
       desc: 'Rapid-tap duel. Pull the chakra meter past the opponent’s threshold to win!' },
     { key: 'kunai', title: 'Kunai Reflex Duel', icon: '⚡', tag: 'REFLEX',
@@ -642,7 +642,7 @@
     frameshift: ['Pick a compact difficulty on the start screen: Easy = 6 (2×3 frame), Hard = 8 (3×3 frame, 8 tiles + gap), Difficult = 12 (4×3 frame).', 'Every board hides a curated famous anime scene. Tap a tile next to the empty gap to slide it; rebuild the original image to win. The timer starts only after the scene has loaded.', 'Time points: 30 seconds or less = 10 pts · 45 seconds or less = 8 pts · 2 minutes or less = 6 pts · 6 minutes or less = 4 pts · over 6 minutes = 2 pts.', 'HINT reveals the complete original scene for 3 seconds. The first 3 hints each round are free; every hint from the 4th click onward deducts 1 extra point (extra hints stack, score never drops below 0).', 'RESET puts the tiles back into the exact initial scramble and restarts the timer and hint count. SHUFFLE loads a different famous anime scene with a fresh scramble.'],
     barrierclash: ['Drag your bottom paddle to move the spirit orb.', 'Break weak and strong center seals while guarding the bottom lane.', 'Unbreakable seals cannot be destroyed.', 'Missing the orb gives the rival a point; first to 5 wins.'],
     quadseal: ['Choose a column to drop your relic disc.', 'Discs fall to the lowest open slot.', 'Connect four discs horizontally, vertically or diagonally.', 'The first player to connect four wins.'],
-    relic: ['STEP 1 — Meet your five famous anime relics.', 'STEP 2 — Place them on your 5×5 grid, or tap Random then Save.', 'STEP 3 — The rival hides five relics on its grid.', 'STEP 4 — Take turns firing: a hit gives an extra turn and marks adjacent cells; a miss passes the turn.', 'STEP 5 — First to sink all five relics wins.'],
+    relic: ['DEPLOY — Pick a relic in the tray and place it on your 10×10 grid. Tap the relic again or tap ROTATE to change its direction. Drag to move it. RANDOM places all relics; SAVE locks your fleet. Relics never touch each other or the board edge.', 'FLEET — 5 anime relics: 1×5, 1×4, 1×3, 1×3 and 1×2 cells. The bot places its fleet behind the "Bot is placing relics..." veil.', 'TARGET — On your turn, tap a cell on the enemy grid. Crosshair cells can be fired at. Each cell can be fired at once.', 'HIT / MISS — X marks a miss. A spark marks a hit. When every cell of a relic is hit, the relic is destroyed and shows as ☠ on the status bar.', 'TURNS — A hit lets you fire again. A miss passes the turn. You and the bot take turns until one fleet is gone.', 'SCORING — Your score is the number of enemy relics you destroy (5 = victory). Destroy all 5 enemy relics first to win.'],
     tug: ['Tap PULL rapidly to drag the chakra meter toward your side.', 'The meter decays slowly back to the centre.', 'Pull it past the rival threshold to win.', 'Watch the rival pace and keep tapping.'],
     kunai: ['Wait for the STRIKE signal — do not tap early.', 'Tap as soon as STRIKE appears.', 'Early taps lose the round.', 'Best of five rounds wins the duel.'],
     ttt: ['Play Best-of-3 against the CPU, a friend on this device, or online. You play as X with your avatar; the CPU/opponent uses the site logo or their own avatar in online PvP.', 'Take turns claiming empty cells on the 3×3 board. The active player\'s circular avatar glows red while the opponent\'s glows soft blue.', 'Three in a row, column or diagonal wins a game. The starting player alternates each game (X starts game 1, O starts game 2, X starts game 3). First to 2 game wins takes the series; a drawn game goes to the next game.', 'The CPU uses a smart minimax search — it blocks, forks and takes wins, so think ahead! You can never win by just waiting for a first-move mistake.', 'After the series, a replay prompt asks "Wanna play another round (4s) [✕]". Click it to replay Best-of-3; wait 4 seconds or click ✕ to reach the series Result screen.'],
@@ -761,6 +761,29 @@
     var fallback = cls.indexOf('ag-turn-ava') !== -1 ? ' ag-turn-ava--none' :
       cls.indexOf('ag-board-ava') !== -1 ? ' ag-board-ava--none' : '';
     return '<span class="' + cls + fallback + ' ag-avatar-fallback">' + esc(String(name || '?').charAt(0).toUpperCase()) + '</span>';
+  }
+  /* Round avatar chip used by the board games. The opponent/bot side always
+     shows the site logo (with a safe badge fallback). The player side shows
+     the sign-in / profile avatar, and falls back to the initial letter when
+     the image is missing or fails to load. */
+  function agAvaChip(p, cls) {
+    var name = (p && p.name) || 'Player';
+    var base = 'ag-ava-chip ' + (cls || '');
+    var logo = new URL('../Assets/logo.png', SITE_BASE).href;
+    var offErr = 'this.style.display=\'none\';var f=this.nextElementSibling;if(f)f.classList.add(\'is-on\')';
+    if (p && p.bot) {
+      return '<span class="' + esc(base) + ' is-bot">' +
+        '<img src="' + esc(logo) + '" alt="Bot" loading="lazy" decoding="async" onerror="' + offErr + '">' +
+        '<b class="ag-ava-fb" aria-hidden="true">🤖</b></span>';
+    }
+    var av = (p && p.avatar) || (p && p.me ? profileAvatar() : '') || '';
+    if (String(av).indexOf('preset:') === 0) return avatarMarkup(av, base, name);
+    if (av) {
+      return '<span class="' + esc(base) + '">' +
+        '<img src="' + esc(av) + '" alt="" loading="lazy" decoding="async" onerror="' + offErr + '">' +
+        '<b class="ag-ava-fb" aria-hidden="true">' + esc(name.charAt(0).toUpperCase() || '?') + '</b></span>';
+    }
+    return avatarMarkup('', base, name);
   }
   function readPlayer() {
     try {
@@ -6720,54 +6743,242 @@
       }
 
       if (api.key === 'quadseal') {
-        var quadBoard = Array.from({length:6}, function(){ return Array(7).fill(0); }), quadTurn = 1, quadMoves = 0;
+        var quadRoom = !!(window.GameRooms && window.GameRooms.currentRoom && window.GameRooms.currentRoom() && roomSeries);
+        var quadMode = quadRoom ? 'room' : (match && match.key === 'quadseal' ? 'local' : 'bot');
+        var quadLocalP = quadRoom ? (roomSeries.side === 'host' ? roomSeries.host : roomSeries.guest)
+                                  : (primaryPlayer || player);
+        if (!quadLocalP) quadLocalP = player || { name: profileName() || 'You', avatar: profileAvatar() || '' };
+        quadLocalP = Object.assign({}, quadLocalP, { avatar: quadLocalP.avatar || profileAvatar() || '', me: true });
+        var quadOtherP;
+        if (quadMode === 'room') {
+          quadOtherP = quadRoom && roomSeries.side === 'host' ? roomSeries.guest : roomSeries.host;
+        } else if (quadMode === 'local' && match) {
+          quadOtherP = (match.players || []).filter(function (p) {
+            return p !== primaryPlayer && String(p.id) !== String(primaryPlayer && primaryPlayer.id);
+          })[0] || (match.players || [])[1];
+        } else {
+          quadOtherP = { name: 'Bot', avatar: '', bot: true };
+        }
+        if (!quadOtherP) quadOtherP = { name: 'Rival', avatar: '' };
+        var quadLocalIdx = quadRoom ? (roomSeries.side === 'host' ? 0 : 1) : 0;
+        var quadPlayers = quadLocalIdx === 0 ? [quadLocalP, quadOtherP] : [quadOtherP, quadLocalP];
+        var QUAD_ROWS = 6, QUAD_COLS = 7, QUAD_DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+        var quadBoard = Array.from({ length: QUAD_ROWS }, function () { return Array(QUAD_COLS).fill(0); });
+        var quadTurn = 0, quadMoves = 0, quadSeq = 0, quadOver = false, quadLocked = false, quadBotTimer = null, quadResultSent = false;
+        api.round = 1; api.rounds = 1; api.score = 0;
+        if (api.wrap) api.wrap.classList.add('ag-quad-mode');
+
+        function quadAva(p) { return agAvaChip(p, 'ag-quad-ava'); }
+        function quadWinnerName(idx) {
+          if (idx < 0) return 'Nobody';
+          if (quadPlayers[idx] && quadPlayers[idx].bot) return 'Bot';
+          return (quadPlayers[idx] && quadPlayers[idx].name) || 'Player';
+        }
+        /* Returns 1 (Flame = player 0), 2 (Frost = player 1), 'draw' or ''. */
         function quadWinner() {
-          for (var r=0;r<6;r++) for (var c=0;c<7;c++) {
-            var p=quadBoard[r][c]; if(!p) continue;
-            var dirs=[[0,1],[1,0],[1,1],[1,-1]];
-            for(var d=0;d<4;d++){var count=1;
-              for(var k=1;k<4;k++){var rr=r+dirs[d][0]*k,cc=c+dirs[d][1]*k;if(rr<0||rr>=6||cc<0||cc>=7||quadBoard[rr][cc]!==p)break;count++;}
-              if(count>=4)return p;
+          for (var r = 0; r < QUAD_ROWS; r++) for (var c = 0; c < QUAD_COLS; c++) {
+            var p = quadBoard[r][c]; if (!p) continue;
+            for (var d = 0; d < 4; d++) {
+              var count = 1;
+              for (var k = 1; k < 4; k++) {
+                var rr = r + QUAD_DIRS[d][0] * k, cc = c + QUAD_DIRS[d][1] * k;
+                if (rr < 0 || rr >= QUAD_ROWS || cc < 0 || cc >= QUAD_COLS || quadBoard[rr][cc] !== p) break;
+                count++;
+              }
+              if (count >= 4) return p;
             }
           }
-          return quadMoves>=42?'draw':'';
+          return quadMoves >= QUAD_ROWS * QUAD_COLS ? 'draw' : '';
         }
-        function drawQuad() {
+        /* Cells of the winning run of four (used to glow the winning line). */
+        function quadWinCells(winnerIdx) {
+          if (winnerIdx < 0) return [];
+          var mark = winnerIdx + 1, out = [];
+          for (var r = 0; r < QUAD_ROWS; r++) for (var c = 0; c < QUAD_COLS; c++) {
+            if (quadBoard[r][c] !== mark) continue;
+            for (var d = 0; d < 4; d++) {
+              var list = [], ok = true;
+              for (var k = 0; k < 4; k++) {
+                var rr = r + QUAD_DIRS[d][0] * k, cc = c + QUAD_DIRS[d][1] * k;
+                if (rr < 0 || rr >= QUAD_ROWS || cc < 0 || cc >= QUAD_COLS || quadBoard[rr][cc] !== mark) { ok = false; break; }
+                list.push(rr * QUAD_COLS + cc);
+              }
+              if (ok) list.forEach(function (i) { if (out.indexOf(i) === -1) out.push(i); });
+            }
+          }
+          return out;
+        }
+        function quadDropRow(col) {
+          if (col < 0 || col >= QUAD_COLS || !isFinite(col)) return -1;
+          for (var r = QUAD_ROWS - 1; r >= 0; r--) if (!quadBoard[r][col]) return r;
+          return -1;
+        }
+        function quadCanLocalMove() {
+          if (quadOver || quadLocked) return false;
+          if (quadMode === 'room') return quadTurn === quadLocalIdx;
+          if (quadMode === 'local') return true;
+          return quadTurn === 0;
+        }
+        function quadTurnText() {
+          if (quadOver) return 'Match finished';
+          if (quadMode === 'bot') return quadTurn === 0 ? 'Your turn — drop the Flame relic' : 'Bot is aiming…';
+          if (quadMode === 'local') return quadTurnTextName(quadTurn) + "'s turn — drop a relic";
+          return quadTurn === quadLocalIdx ? 'Your turn — drop a relic' : 'Waiting for ' + quadTurnTextName(quadTurn) + '…';
+        }
+        function quadTurnTextName(idx) {
+          if (quadMode === 'bot') return idx === 0 ? (quadPlayers[0].name || 'You') : 'Bot';
+          return (quadPlayers[idx] && quadPlayers[idx].name) || 'Player';
+        }
+        /* Would dropping in this column win for `mark` (1 or 2)? */
+        function quadWouldWin(col, mark) {
+          var row = quadDropRow(col);
+          if (row < 0) return false;
+          quadBoard[row][col] = mark;
+          var w = quadWinner();
+          quadBoard[row][col] = 0;
+          return w === mark;
+        }
+        function quadBotCol() {
+          var open = [], i;
+          for (var c = 0; c < QUAD_COLS; c++) if (!quadBoard[0][c]) open.push(c);
+          if (!open.length) return -1;
+          for (i = 0; i < open.length; i++) if (quadWouldWin(open[i], 2)) return open[i]; /* win now */
+          for (i = 0; i < open.length; i++) if (quadWouldWin(open[i], 1)) return open[i]; /* block the player */
+          for (i = 0; i < open.length; i++) if (open[i] === 3) return open[i]; /* centre */
+          return open[Math.floor(Math.random() * open.length)];
+        }
+        function quadBanner(winnerIdx) {
+          var title, sub;
+          if (winnerIdx === -1) { title = 'DRAW'; sub = 'Board full — nobody got four.'; }
+          else if (quadMode === 'bot') { title = winnerIdx === 0 ? 'VICTORY!' : 'DEFEAT'; sub = 'Flame = ' + quadTurnTextName(0) + ' · Frost = Bot'; }
+          else { title = quadWinnerName(winnerIdx).toUpperCase() + ' WINS!'; sub = 'Four relics in a row!'; }
+          return '<div class="ag-quad-banner" role="status">' +
+            '<div class="ag-quad-banner-avas">' +
+              '<span class="ag-quad-banner-side' + (winnerIdx === 0 ? ' is-win' : '') + '">' + quadAva(quadPlayers[0]) + '<b>' + esc(quadTurnTextName(0)) + '</b></span>' +
+              '<em>VS</em>' +
+              '<span class="ag-quad-banner-side' + (winnerIdx === 1 ? ' is-win' : '') + '">' + quadAva(quadPlayers[1]) + '<b>' + esc(quadTurnTextName(1)) + '</b></span>' +
+            '</div>' +
+            '<div class="ag-quad-banner-title">' + esc(title) + '</div>' +
+            '<div class="ag-quad-banner-sub">' + esc(sub) + '</div>' +
+          '</div>';
+        }
+        function quadExit() {
+          if (api.wrap) api.wrap.classList.remove('ag-quad-mode');
+          var x = document.getElementById('agGameClose');
+          if (x) x.click();
+        }
+        function quadStart() {
+          quadBoard = Array.from({ length: QUAD_ROWS }, function () { return Array(QUAD_COLS).fill(0); });
+          quadTurn = 0; quadMoves = 0; quadSeq = 0; quadOver = false; quadLocked = false; quadResultSent = false;
+          api.round = 1; api.rounds = 1; api.score = 0;
+          drawQuad();
+          quadMaybeBot();
+        }
+        function drawQuad(winInfo) {
           roundHead(api, 'Quad Seal: 4-in-a-Row');
-          api.stage.innerHTML = '<div class="ag-playground ag-quad"><div class="ag-mini-status">Turn: ' +
-            (quadTurn===1?'Your Flame Relic':'Rival Frost Relic')+'</div><div class="ag-quad-columns">' +
-            [0,1,2,3,4,5,6].map(function(c){return '<button class="ag-quad-drop" data-quad-col="'+c+'">Drop '+(c+1)+'</button>';}).join('')+
-            '</div><div class="ag-quad-board">' + quadBoard.map(function(row,r){
-              return row.map(function(cell,c){return '<button class="ag-quad-cell" data-quad-cell="'+(r*7+c)+'">'+
-                (cell?'<span class="ag-quad-disc ag-quad-disc-'+cell+'">'+image(c+(r%4),'ag-quad-art','Relic token')+'</span>':'')+'</button>';}).join('');
-            }).join('') + '</div></div>';
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-quad-col]'), function(button){
-            button.onclick=function(){
-              if (quadTurn !== 1) return;
-              var col=Number(button.getAttribute('data-quad-col')), row=-1;
-              for(var r=5;r>=0;r--) if(!quadBoard[r][col]){row=r;break;}
-              if(row<0)return;
-              quadBoard[row][col]=quadTurn;quadMoves++;
-              var result=quadWinner();
-              if(result){finish(result==='draw'?0:quadTurn,1);return;}
-              quadTurn=2;drawQuad();
-              scheduleMiniTimeout(function () {
-                if (quadTurn !== 2) return;
-                var open = [];
-                for (var c = 0; c < 7; c++) if (!quadBoard[0][c]) open.push(c);
-                if (!open.length) { finish(0, 1); return; }
-                var botCol = AgBot.choose(open[Math.floor(Math.random()*open.length)], open[Math.floor(Math.random()*open.length)], 0.85);
-                var botRow = -1;
-                for (var rr = 5; rr >= 0; rr--) if (!quadBoard[rr][botCol]) { botRow = rr; break; }
-                quadBoard[botRow][botCol] = 2; quadMoves++;
-                var botResult = quadWinner();
-                if (botResult) { finish(botResult === 'draw' ? 0 : 2, 1); return; }
-                quadTurn = 1; drawQuad();
-              }, AgBot.delay(500, 1100));
+          var active = quadOver ? -1 : quadTurn;
+          var winSet = {};
+          if (winInfo && winInfo.cells) winInfo.cells.forEach(function (idx) { winSet[idx] = 1; });
+          var hud = '<div class="ag-quad-hud">' + quadPlayers.map(function (p, i) {
+            var cls = 'ag-quad-side ag-quad-side--' + (i + 1) + (active === i ? ' is-turn' : '') + (winInfo && winInfo.winner === i ? ' is-winner' : '');
+            var role = p && p.bot ? 'Bot · Frost' : (i === 0 ? 'Flame' : 'Frost');
+            return '<div class="' + cls + '">' + quadAva(p) + '<span><b>' + esc(p ? p.name || 'Player' : 'Player') + '</b><small>' + esc(role) + '</small></span></div>';
+          }).join('<i class="ag-quad-vs">VS</i>') + '</div>';
+          var colBtns = '';
+          for (var c = 0; c < QUAD_COLS; c++) {
+            var full = !!quadBoard[0][c];
+            var turnOwner = quadTurn === 1 ? 1 : 0;
+            colBtns += '<button type="button" class="ag-quad-drop' + (full ? ' is-full' : '') + '" data-quad-col="' + c + '" aria-label="Drop in column ' + (c + 1) + '"' + (full ? ' disabled' : '') + '>' +
+              '<span class="ag-quad-drop-ava">' + quadAva(quadPlayers[turnOwner]) + '</span><small>▼ ' + (c + 1) + '</small></button>';
+          }
+          var cells = '';
+          for (var r = 0; r < QUAD_ROWS; r++) for (var cc = 0; cc < QUAD_COLS; cc++) {
+            var cell = quadBoard[r][cc], idx = r * QUAD_COLS + cc;
+            var owner = cell ? cell - 1 : -1;
+            cells += '<button type="button" class="ag-quad-cell' + (cell ? ' has-disc ag-quad-cell--' + cell : '') + (winSet[idx] ? ' is-win' : '') + '" data-quad-cell="' + idx + '" tabindex="-1" aria-label="Cell ' + (r + 1) + '-' + (cc + 1) + (cell ? ' ' + esc(quadTurnTextName(owner)) : ' empty') + '">' +
+              (cell ? '<span class="ag-quad-disc ag-quad-disc-' + cell + '">' + quadAva(quadPlayers[owner]) + '</span>' : '') + '</button>';
+          }
+          api.stage.innerHTML = '<div class="ag-playground ag-quad">' +
+            '<div class="ag-quad-top">' +
+              '<button type="button" class="ag-quad-exit" id="quadExit" aria-label="Exit game">✕ EXIT</button>' +
+              hud +
+            '</div>' +
+            '<div class="ag-quad-status' + (quadOver ? ' is-over' : '') + '">' + esc(quadTurnText()) + '</div>' +
+            '<div class="ag-quad-columns">' + colBtns + '</div>' +
+            '<div class="ag-quad-board">' + cells + '</div>' +
+            (quadOver ? quadBanner(winInfo ? winInfo.winner : -1) : '') +
+            '<div class="ag-quad-foot"><button type="button" class="ag-quad-exit" id="quadExit2">✕ EXIT</button>' +
+              '<button type="button" class="ag-quad-rematch" id="quadRematch">🔁 REPLAY</button></div>' +
+          '</div>';
+          var ex1 = api.stage.querySelector('#quadExit'); if (ex1) ex1.onclick = quadExit;
+          var ex2 = api.stage.querySelector('#quadExit2'); if (ex2) ex2.onclick = quadExit;
+          var rem = api.stage.querySelector('#quadRematch'); if (rem) rem.onclick = function () { if (quadOver) quadStart(); };
+          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-quad-col]'), function (button) {
+            button.onclick = function () {
+              if (!quadCanLocalMove()) return;
+              var col = Number(button.getAttribute('data-quad-col'));
+              quadMove(col, quadTurn, true);
             };
           });
         }
-        drawQuad(); return;
+        function quadMove(col, byIdx, local) {
+          if (quadOver || quadLocked) return;
+          if (quadMode === 'room' && local && byIdx !== quadLocalIdx) return;
+          var row = quadDropRow(col);
+          if (row < 0) return;
+          quadBoard[row][col] = byIdx + 1;
+          quadMoves++;
+          quadSeq++;
+          if (quadMode === 'room' && local && window.GameRooms && window.GameRooms.sendGameAction) {
+            window.GameRooms.sendGameAction({ gameKey: 'quadseal', col: col, sequence: quadSeq });
+          }
+          var w = quadWinner();
+          if (w) {
+            quadOver = true; quadLocked = true;
+            var winnerIdx = w === 'draw' ? -1 : w - 1;
+            drawQuad({ winner: winnerIdx, cells: quadWinCells(winnerIdx) });
+            quadFinish(winnerIdx);
+            return;
+          }
+          quadTurn = 1 - quadTurn;
+          drawQuad();
+          quadMaybeBot();
+        }
+        function quadFinish(winnerIdx) {
+          var mySideIdx = quadMode === 'room' ? quadLocalIdx : 0;
+          var won = winnerIdx === mySideIdx;
+          api.score = winnerIdx === -1 ? 0 : (won ? 1 : 0);
+          recordHistory(api, {
+            question: 'Quad Seal: 4-in-a-Row (' + (quadMode === 'bot' ? 'vs Bot' : quadMode === 'room' ? 'Online' : 'Friend') + ')',
+            yourAnswer: winnerIdx === -1 ? 'Draw — board full' : quadWinnerName(winnerIdx) + ' won the match',
+            correctAnswer: 'Connect four relics in a row',
+            correct: won, skipped: false
+          });
+          roomGameAction = null;
+          if (quadMode === 'local') { match = null; player = primaryPlayer || player; }
+          if (api.wrap) api.wrap.classList.remove('ag-quad-mode');
+          var outScore = api.score;
+          if (quadResultSent) return;
+          quadResultSent = true;
+          scheduleMiniTimeout(function () { api.finish(outScore, 1); }, 1400);
+        }
+        function quadMaybeBot() {
+          if (quadMode !== 'bot' || quadOver || quadLocked || quadTurn !== 1) return;
+          quadBotTimer = scheduleMiniTimeout(function () {
+            quadBotTimer = null;
+            if (quadMode !== 'bot' || quadOver || quadLocked || quadTurn !== 1) return;
+            var col = quadBotCol();
+            if (col >= 0) quadMove(col, 1, false);
+          }, AgBot.delay(500, 1000));
+        }
+        if (quadMode === 'room') {
+          roomGameAction = function (event) {
+            if (!event || event.gameKey !== 'quadseal' || quadOver || quadLocked) return;
+            if (Number(event.sequence) !== quadSeq + 1) return;
+            quadMove(Number(event.col), 1 - quadLocalIdx, false);
+          };
+        } else roomGameAction = null;
+        quadStart(); return;
       }
     }
     startScreen(api, api.key, g.title, g.desc, 'agExpandedStart', function () {
@@ -6782,7 +6993,7 @@
   function buildRecentMiniGame(api) {
     var title = GAME_BY_KEY[api.key].title;
     var notes = {
-      relic: 'Hide your relics on the grid, then hunt your rival’s. First to sink all 5 wins.',
+      relic: 'Sea Battle with anime relics: hide your fleet, aim at the enemy grid, and sink all 5 relics first.',
       tug: 'Tap fast to pull the chakra rope to your side before time runs out.',
       kunai: 'Wait for the strike signal, then react quickly. Early taps cost a round.',
       quote: 'Decode the emoji clue and choose the anime it points to.'
@@ -6799,128 +7010,809 @@
       api.stage.innerHTML = '';
     }
     function startRelic() {
-      api.round = 1; api.rounds = 5; api.score = 0;
-      var pool = famousPool().slice(0, 5);
-      while (pool.length < 5) pool.push({ title: 'Anime Relic ' + (pool.length + 1), poster: '' });
-      var mine = [], theirs = [], myShots = {}, rivalShots = [], step = 0;
-      var found = 0, rivalFound = 0, placing = 0, turn = 'me';
-      function relicImg(i) {
-        return animeAssetService.img(pool[i].poster, pool[i].title, 'ag-rl-poster');
+      /* Anime Relic Sea Battle: Battleship loop with anime relics. */
+      var N = 10;
+      var POOLS = {
+        5: [
+          ['nichirin-sword', 'Nichirin Blade', 'Demon Slayer'],
+          ['zangetsu', 'Zangetsu', 'Bleach'],
+          ['enma-sword', 'Enma', 'One Piece'],
+          ['kubikiribocho', 'Dragon Slayer Sword', 'Naruto'],
+          ['samehada', 'Samehada', 'Naruto'],
+          ['elucidator', 'Elucidator', 'Sword Art Online'],
+          ['dark-repulser', 'Dark Repulser', 'Sword Art Online'],
+          ['wado-ichimonji', 'Wado Ichimonji', 'One Piece'],
+          ['sandai-kitetsu', 'Sandai Kitetsu', 'One Piece'],
+          ['slaughter-demon', 'Slaughter Demon', 'Jujutsu Kaisen']
+        ],
+        4: [
+          ['philosophers-stone', "Philosopher's Stone", 'Fullmetal Alchemist'],
+          ['devil-fruit', 'Devil Fruit', 'One Piece'],
+          ['dragon-ball', 'Dragon Ball', 'Dragon Ball'],
+          ['akatsuki-cloak', 'Akatsuki Cloak', 'Naruto'],
+          ['survey-corps-cape', 'Survey Corps Cloak', 'Attack on Titan'],
+          ['magic-crystal', 'Mana Crystal', 'Re:Zero'],
+          ['seal-scroll', 'Spell Scroll', 'Naruto'],
+          ['hogyoku', 'Hogyoku', 'Bleach'],
+          ['shikon-jewel', 'Shikon Jewel', 'Inuyasha'],
+          ['silver-crystal', 'Silver Crystal', 'Sailor Moon']
+        ],
+        3: [
+          ['death-note', 'Death Note', 'Death Note'],
+          ['bingo-book', 'Magic Tome', 'Naruto'],
+          ['ninja-scroll', 'Ninja Scroll', 'Naruto'],
+          ['beako-gospel', 'Grimoire', 'Re:Zero'],
+          ['hero-notebook', 'Hero Notebook', 'My Hero Academia'],
+          ['hunter-license', 'Hunter License', 'Hunter x Hunter'],
+          ['dragon-radar', 'Dragon Radar', 'Dragon Ball'],
+          ['clow-cards', 'Clow Cards', 'Cardcaptor Sakura'],
+          ['celestial-keys', 'Celestial Keys', 'Fairy Tail'],
+          ['flying-thunder-kunai', 'Flying Thunder Kunai', 'Naruto']
+        ],
+        2: [
+          ['kunai', 'Kunai', 'Naruto'],
+          ['shuriken', 'Shuriken', 'Naruto'],
+          ['senbon', 'Senbon', 'Naruto'],
+          ['explosive-tag', 'Explosive Tag', 'Naruto'],
+          ['forehead-protector', 'Headband', 'Naruto'],
+          ['straw-hat', 'Straw Hat', 'One Piece'],
+          ['potara', 'Potara Earring', 'Dragon Ball'],
+          ['fox-devil', 'Fox Devil', 'Chainsaw Man'],
+          ['teleport-crystal', 'Teleport Crystal', 'Sword Art Online'],
+          ['puck-crystal', 'Puck Crystal', 'Re:Zero']
+        ]
+      };
+      var manifestById = {}, itemCache = {};
+      var p1 = primaryPlayer || player || { name: profileName() || 'You', avatar: profileAvatar() || '' };
+      var isRoom = !!(window.GameRooms && window.GameRooms.currentRoom && window.GameRooms.currentRoom() && roomSeries);
+      var mode = isRoom ? 'room' : (match && match.key === 'relic' ? 'local' : 'bot');
+      var mySide = isRoom ? (roomSeries.side === 'host' ? 0 : 1) : 0;
+      var viewer = mySide;
+      var players;
+      if (mode === 'room') {
+        players = [
+          Object.assign({ name: 'Host', avatar: '' }, roomSeries.host || {}),
+          Object.assign({ name: 'Guest', avatar: '' }, roomSeries.guest || {})
+        ];
+      } else if (mode === 'local') {
+        var pOther = (match.players || []).filter(function (p) {
+          return p !== primaryPlayer && String(p.id) !== String(primaryPlayer && primaryPlayer.id);
+        })[0] || (match.players || [])[1] || { name: 'Player 2', avatar: '' };
+        p1 = Object.assign({}, p1);
+        players = [p1, pOther];
+      } else {
+        players = [Object.assign({}, p1), { name: 'Bot', avatar: '', bot: true }];
       }
-      function fleetMarkup() {
-        return pool.map(function (r, i) {
-          return '<div class="ag-rl-fleet-item">' + relicImg(i) + '<span>' + esc(r.title) + '</span></div>';
+      players.forEach(function (p, i) {
+        if (!p.bot) {
+          players[i] = Object.assign({}, p, { avatar: p.avatar || profileAvatar() || '', me: i === mySide });
+        }
+      });
+
+      var fleets = [null, null];
+      var shots = [{}, {}];
+      var phase = 'load', turn = 0, selected = -1, busy = false, finished = false;
+      var infoText = '', passFor = '', bannerWin = -1, resultSent = false;
+      var roomOppReady = false, moveSeq = 0, drag = null;
+
+      function reducedMotion() {
+        try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+      }
+      function playerAt(side) { return players[side] || { name: 'Player', avatar: '' }; }
+      function coord(cell) { return 'ABCDEFGHIJ'.charAt(cell % N) + (Math.floor(cell / N) + 1); }
+
+      /* ---------- fleet & shots ---------- */
+      function resolveItem(entry) {
+        var id = entry[0];
+        if (!itemCache[id]) {
+          var meta = manifestById[id] || {};
+          itemCache[id] = {
+            id: id, name: meta.name || entry[1], anime: meta.anime || entry[2] || 'Anime',
+            img: new URL('../Assets/items/' + id + '.webp', SITE_BASE).href,
+            remote: meta.source || ''
+          };
+        }
+        return Object.assign({}, itemCache[id]);
+      }
+      function makeFleet() {
+        var fleet = [], used = {};
+        [5, 4, 3, 3, 2].forEach(function (len) {
+          var pool = shuffle(POOLS[len].slice()), entry = null;
+          for (var i = 0; i < pool.length; i++) {
+            if (len === 3 && used[pool[i][0]] && pool.length > 1) continue;
+            entry = pool[i]; break;
+          }
+          entry = entry || pool[0];
+          used[entry[0]] = 1;
+          var item = resolveItem(entry);
+          fleet.push({
+            id: item.id, name: item.name, anime: item.anime, img: item.img, remote: item.remote,
+            len: len, r: null, c: null, horiz: true, cells: [], hits: 0, sunk: false
+          });
+        });
+        return fleet;
+      }
+      function shipCells(r, c, len, horiz) {
+        var out = [];
+        for (var k = 0; k < len; k++) out.push(horiz ? r * N + c + k : (r + k) * N + c);
+        return out;
+      }
+      function shipAt(fleet, cell) {
+        if (!fleet) return null;
+        for (var i = 0; i < fleet.length; i++) if (fleet[i].cells && fleet[i].cells.indexOf(cell) !== -1) return fleet[i];
+        return null;
+      }
+      function canPlace(fleet, ship, r, c, horiz) {
+        if (r < 0 || c < 0) return false;
+        if (r + (horiz ? 1 : ship.len) > N || c + (horiz ? ship.len : 1) > N) return false;
+        var taken = {};
+        (fleet || []).forEach(function (s) {
+          if (s !== ship && s.r != null && s.cells) s.cells.forEach(function (i) { taken[i] = 1; });
+        });
+        var cells = shipCells(r, c, ship.len, horiz);
+        for (var i = 0; i < cells.length; i++) if (taken[cells[i]]) return false;
+        return true;
+      }
+      function setShipCells(ship, r, c, horiz) {
+        ship.r = r; ship.c = c; ship.horiz = !!horiz;
+        ship.cells = shipCells(r, c, ship.len, ship.horiz);
+      }
+      function randomPlaceFleet(fleet) {
+        (fleet || []).forEach(function (ship) {
+          if (ship.r != null) return;
+          var ok = false, tries = 0;
+          while (!ok && tries++ < 900) {
+            var h = Math.random() < 0.5;
+            var r = Math.floor(Math.random() * N), c = Math.floor(Math.random() * N);
+            if (canPlace(fleet, ship, r, c, h)) { setShipCells(ship, r, c, h); ok = true; }
+          }
+        });
+      }
+      function sunkCount(side) { return (fleets[side] || []).filter(function (s) { return s.sunk; }).length; }
+      function fleetDestroyed(fleet) { return !!fleet && fleet.length > 0 && fleet.every(function (s) { return s.sunk; }); }
+      function applyShot(side, cell) {
+        if (shots[side][cell]) return null;
+        var fleet = fleets[side] || [], ship = shipAt(fleet, cell), res;
+        if (ship) {
+          ship.hits++;
+          if (ship.hits >= ship.len) ship.sunk = true;
+          res = { hit: true, sunk: ship.sunk, shipIdx: fleet.indexOf(ship) };
+        } else res = { hit: false };
+        shots[side][cell] = res;
+        return res;
+      }
+
+      /* ---------- images (real files, remote retry, letter fallback) ---------- */
+      function relicArt(item, cls, dead, silhouette) {
+        var initial = String((item && item.name) || '?').charAt(0).toUpperCase();
+        return '<span class="ag-sb-art ' + (cls || '') + (dead ? ' is-dead' : '') + (silhouette ? ' is-silhouette' : '') + '">' +
+          '<img data-sb-img src="' + esc((item && item.img) || '') + '" data-remote="' + esc((item && item.remote) || '') + '" alt="" loading="lazy" decoding="async">' +
+          '<b class="ag-sb-art-fb" aria-hidden="true">' + esc(initial) + '</b></span>';
+      }
+      function wireRelicImages(root) {
+        Array.prototype.forEach.call(root.querySelectorAll('img[data-sb-img]:not([data-sb-wired])'), function (img) {
+          img.setAttribute('data-sb-wired', '1');
+          img.addEventListener('error', function () {
+            var remote = img.getAttribute('data-remote');
+            if (remote && img.getAttribute('data-sb-tried') !== '1') {
+              img.setAttribute('data-sb-tried', '1');
+              img.src = remote;
+              return;
+            }
+            if (img.parentNode && img.parentNode.classList) img.parentNode.classList.add('is-broken');
+          });
+        });
+      }
+
+      /* ---------- markup ---------- */
+      function statusText() {
+        if (phase === 'load') return 'Opening the relic vault…';
+        if (phase === 'place') {
+          if (mode === 'local' && viewer === 1) return playerAt(1).name + ' — place your relics';
+          return 'Deploy: pick a relic, tap it to rotate, then tap or drag it onto your grid.';
+        }
+        if (phase === 'botplace') return 'Bot is placing relics...';
+        if (phase === 'wait') return 'Waiting for ' + playerAt(1 - viewer).name + '…';
+        if (phase === 'pass') {
+          if (passFor === 'place') return 'Pass the device to ' + playerAt(viewer).name + ' to place relics.';
+          return 'Pass the device to ' + playerAt(viewer).name + " — " + playerAt(viewer).name + "'s turn.";
+        }
+        if (phase === 'battle') {
+          if (turn === viewer) return 'YOUR TURN — tap the enemy grid to fire!';
+          return mode === 'bot' ? 'BOT is aiming…' : 'Waiting for ' + playerAt(turn).name + '…';
+        }
+        if (phase === 'over') return bannerWin < 0 ? 'Draw' : playerAt(bannerWin).name + ' wins!';
+        return '';
+      }
+      function defaultInfo() {
+        return phase === 'place' ? 'Tap a relic twice or use ROTATE to change its direction.' : 'Tap a hit or miss cell to inspect it.';
+      }
+      function boardHtml(isOwn, side) {
+        var fleet = fleets[side] || [];
+        var onSide = shots[side] || {};
+        var cells = [];
+        for (var i = 0; i < N * N; i++) {
+          var cls = 'ag-sb-cell', inner = '', shot = onSide[i], ship = null;
+          if (isOwn && fleet.length) {
+            ship = shipAt(fleet, i);
+            if (ship) {
+              cls += ' has-relic' + (ship.hits > 0 ? ' is-damaged' : '') + (ship.sunk ? ' is-sunk' : '');
+              inner = relicArt(ship, 'ag-sb-tile-art', ship.sunk, false);
+            }
+          }
+          if (shot) {
+            if (shot.hit) {
+              cls += ' is-hit' + (shot.sunk ? ' is-destroyed' : '');
+              if (!isOwn) {
+                var es = fleet[shot.shipIdx];
+                if (es) inner = relicArt(es, 'ag-sb-tile-art', shot.sunk, false);
+              }
+              inner += '<span class="ag-sb-mark ag-sb-mark--hit" aria-hidden="true">✦</span>';
+              if (shot.sunk) inner += '<span class="ag-sb-skull" aria-hidden="true">☠</span>';
+            } else {
+              cls += ' is-miss';
+              inner = '<span class="ag-sb-mark ag-sb-mark--miss" aria-hidden="true">✕</span>';
+            }
+          } else if (!isOwn && phase === 'battle' && turn === viewer && !busy) {
+            cls += ' can-fire';
+          }
+          cells.push('<button type="button" class="' + cls + '" data-sb-cell="' + i + '" ' + (isOwn ? 'data-own="' + i + '"' : 'data-enemy="' + i + '"') +
+            ' aria-label="' + (isOwn ? 'Your' : 'Enemy') + ' cell ' + coord(i) + '">' + inner + '</button>');
+        }
+        var ownSidePlayer = playerAt(side);
+        var label = mode === 'bot' ? (isOwn ? 'YOU' : 'BOT') : (ownSidePlayer.name || 'Player');
+        var head = '<span class="ag-sb-side-ava">' + agAvaChip(ownSidePlayer, 'ag-sb-ava') + '</span>' +
+          '<b>' + esc(label) + '</b><small>' + (isOwn ? 'YOUR GRID' : 'ENEMY GRID') + '</small>';
+        var veil = '';
+        if (!isOwn) {
+          if (mode === 'bot' && (phase === 'place' || phase === 'botplace')) veil = '<div class="ag-sb-board-veil">🤖 Bot is placing relics…</div>';
+          else if (mode !== 'bot' && phase === 'place') veil = '<div class="ag-sb-board-veil">Enemy relics are hidden</div>';
+        }
+        return '<div class="ag-sb-side">' +
+          '<div class="ag-sb-side-head">' + head + '</div>' +
+          '<div class="ag-sb-board' + (isOwn ? '' : ' ag-sb-board--enemy') + '" id="' + (isOwn ? 'agSbOwn' : 'agSbEnemy') + '">' + cells.join('') + veil + '</div>' +
+        '</div>';
+      }
+      function chipsHtml(side, hideNames) {
+        var fleet = fleets[side] || [];
+        if (!fleet.length) return '<span class="ag-sb-chip is-empty">—</span>';
+        return fleet.map(function (s) {
+          var dead = s.sunk, hidden = hideNames && !dead;
+          var progress = dead ? '☠' : (hideNames ? (s.hits > 0 ? '×' + s.hits : '') : s.hits + '/' + s.len);
+          return '<span class="ag-sb-chip' + (dead ? ' is-dead' : '') + (s.hits > 0 && !dead ? ' is-dmg' : '') + (hidden ? ' is-hidden' : '') + '">' +
+            relicArt(s, 'ag-sb-chip-art', dead, hidden) +
+            '<b>' + esc(hidden ? '???' : s.name) + '</b><i>' + progress + '</i></span>';
         }).join('');
       }
-      function gridMarkup(which) {
-        var cells = [];
-        for (var i = 0; i < 25; i++) {
-          var isMine = which === 'mine';
-          var hit = isMine ? rivalShots.indexOf(i) !== -1 : !!myShots[i];
-          var placed = isMine ? mine.indexOf(i) !== -1 : false;
-          var adj = !isMine && myShots[i] === 'adj';
-          var cls = 'ag-rl-cell' + (hit ? ' is-hit' : '') + (adj ? ' is-adj' : '') + (placed ? ' is-ship' : '');
-          var label = hit ? '✦' : adj ? '•' : placed ? '◆' : '';
-          var data = !isMine && step === 3 && !hit ? ' data-fire="' + i + '"' : '';
-          cells.push('<button type="button" class="' + cls + '"' + data + '>' + label + '</button>');
-        }
-        return '<div class="ag-rl-grid-wrap"><b>' + (isMine ? 'Your grid' : 'Rival grid') + '</b>' +
-          '<div class="ag-rl-grid">' + cells.join('') + '</div></div>';
+      function barsHtml() {
+        var enemySide = 1 - viewer;
+        var yk = sunkCount(enemySide), rk = sunkCount(viewer);
+        return '<div class="ag-sb-bars">' +
+          '<div class="ag-sb-bar"><span class="ag-sb-bar-k">YOUR RELICS<br>' + Math.max(0, 5 - rk) + ' LEFT</span><div class="ag-sb-chips">' + chipsHtml(viewer, false) + '</div></div>' +
+          '<div class="ag-sb-bar"><span class="ag-sb-bar-k">ENEMY RELICS<br>' + Math.max(0, 5 - yk) + ' LEFT</span><div class="ag-sb-chips">' + chipsHtml(enemySide, true) + '</div></div>' +
+        '</div>';
+      }
+      function trayHtml() {
+        var fleet = fleets[viewer] || [];
+        return '<div class="ag-sb-tray" role="group" aria-label="Relic tray">' + fleet.map(function (s, i) {
+          var placed = s.r != null, sel = selected === i;
+          return '<button type="button" class="ag-sb-tray-item' + (sel ? ' is-selected' : '') + (placed ? ' is-placed' : '') + '" data-tray="' + i + '" aria-pressed="' + (sel ? 'true' : 'false') + '" aria-label="' + esc(s.name + ', ' + s.len + ' cells') + '">' +
+            relicArt(s, 'ag-sb-tray-art', false, !sel && !placed) +
+            '<b>' + esc(s.name) + '</b><small>1×' + s.len + (placed ? ' ✓' : '') + '</small></button>';
+        }).join('') + '</div>';
+      }
+      function controlsHtml() {
+        var allPlaced = !!fleets[viewer] && fleets[viewer].every(function (s) { return s.r != null; });
+        return '<div class="ag-sb-controls">' +
+          '<button type="button" class="ag-sb-ctl" data-sb-act="rotate">⟳ ROTATE</button>' +
+          '<button type="button" class="ag-sb-ctl" data-sb-act="random">🎲 RANDOM</button>' +
+          '<button type="button" class="ag-sb-ctl is-save" data-sb-act="save"' + (allPlaced ? '' : ' disabled aria-disabled="true"') + '>✅ SAVE</button>' +
+        '</div>';
+      }
+      function bannerHtml() {
+        var youWin = bannerWin === viewer;
+        var title = bannerWin < 0 ? 'DRAW' : (mode === 'bot' ? (bannerWin === 0 ? 'VICTORY!' : 'DEFEAT')
+          : (youWin ? 'VICTORY!' : playerAt(bannerWin).name.toUpperCase() + ' WINS!'));
+        var sub = bannerWin < 0 ? 'No relics left standing.'
+          : (youWin ? 'You sank all 5 enemy relics.' : playerAt(bannerWin).name + ' sank all 5 relics first.');
+        return '<div class="ag-sb-banner" role="status">' +
+          '<div class="ag-sb-banner-avas">' +
+            '<span class="ag-sb-banner-side' + (bannerWin === 0 ? ' is-win' : '') + '">' + agAvaChip(playerAt(0), 'ag-sb-ava') + '<b>' + esc(playerAt(0).name) + '</b></span>' +
+            '<em>VS</em>' +
+            '<span class="ag-sb-banner-side' + (bannerWin === 1 ? ' is-win' : '') + '">' + agAvaChip(playerAt(1), 'ag-sb-ava') + '<b>' + esc(playerAt(1).name) + '</b></span>' +
+          '</div>' +
+          '<div class="ag-sb-banner-title">' + esc(title) + '</div>' +
+          '<div class="ag-sb-banner-sub">' + esc(sub) + ' · Score ' + sunkCount(1) + ' – ' + sunkCount(0) + '</div>' +
+          '<div class="ag-sb-banner-actions">' +
+            '<button type="button" class="ag-sb-ctl is-save" data-sb-act="replay">🔁 REPLAY</button>' +
+            '<button type="button" class="ag-sb-ctl" data-sb-act="banner-exit">✕ EXIT</button>' +
+          '</div>' +
+        '</div>';
       }
       function render() {
-        roundHead(api, 'Anime Relic Hunt');
-        var body = '', note = '', actions = '';
-        if (step === 0) {
-          note = 'STEP 1 / 5 — Your five anime relics are ready.';
-          body = '<div class="ag-rl-fleet">' + fleetMarkup() + '</div>';
-          actions = '<button class="ag-btn ag-btn--go" id="agRlNext">Place them ▸</button>';
-        } else if (step === 1) {
-          note = 'STEP 2 / 5 — Tap cells to place ' + Math.min(5, placing + 1) + ' of 5 relics. Random places them for you.';
-          body = gridMarkup('mine');
-          actions = '<button class="ag-btn" id="agRlRandom">🎲 Random</button>' +
-            '<button class="ag-btn ag-btn--go" id="agRlSave"' + (mine.length < 5 ? ' disabled' : '') + '>Save & continue ▸</button>';
-        } else if (step === 2) {
-          note = 'STEP 3 / 5 — The rival has hidden its five relics. Get ready to hunt.';
-          body = '<div class="ag-rl-fleet">' + fleetMarkup() + '</div>';
-          actions = '<button class="ag-btn ag-btn--go" id="agRlNext">Start turns ▸</button>';
-        } else if (step === 3) {
-          note = 'STEP 4 / 5 — ' + (turn === 'me' ? 'Your turn — tap the rival grid.' : 'Rival is aiming…') +
-            ' Hits give another turn. Found ' + found + '/5.';
-          body = '<div class="ag-rl-grids">' + gridMarkup('theirs') + gridMarkup('mine') + '</div>';
-          actions = '';
-        } else {
-          note = found === 5 ? 'STEP 5 / 5 — Victory! You found every relic.'
-            : 'STEP 5 / 5 — The rival found all five first.';
-          body = '<div class="ag-rl-result">' + (found === 5 ? '🏆 RELIC HUNT WON' : '💀 RELIC HUNT LOST') + '</div>';
-          actions = '';
-        }
-        api.stage.innerHTML = '<div class="ag-playground ag-relichunt">' +
-          '<div class="ag-mini-status">' + esc(note) + '</div>' + body +
-          (actions ? '<div class="ag-rl-actions">' + actions + '</div>' : '') + '</div>';
-        function hydrate() {
-          var next = api.stage.querySelector('#agRlNext');
-          if (next) next.onclick = function () {
-            if (step === 0) { step = 1; render(); }
-            else if (step === 2) { step = 3; render(); }
-          };
-          var random = api.stage.querySelector('#agRlRandom');
-          if (random) random.onclick = function () {
-            mine = shuffle(Array.from({ length: 25 }, function (_, i) { return i; })).slice(0, 5);
-            placing = 5; render();
-          };
-          var save = api.stage.querySelector('#agRlSave');
-          if (save) save.onclick = function () {
-            theirs = shuffle(Array.from({ length: 25 }, function (_, i) { return i; })).slice(0, 5);
-            step = 2; render();
-          };
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-fire]'), function (cell) {
-            cell.onclick = function () { fire(Number(cell.getAttribute('data-fire'))); };
-          });
-        }
-        function fire(i) {
-          if (turn !== 'me' || step !== 3 || myShots[i]) return;
-          var hit = theirs.indexOf(i) !== -1;
-          myShots[i] = hit ? 'hit' : 'miss';
-          if (hit) {
-            found++;
-            /* adjacent cells reveal a hint nebula */
-            [i - 5, i + 5, i - 1, i + 1].forEach(function (n) {
-              if (n >= 0 && n < 25 && !myShots[n]) myShots[n] = 'adj';
-            });
-          }
-          if (found === 5) { step = 4; render(); return; }
-          if (!hit) {
-            turn = 'rival'; render();
-            scheduleMiniTimeout(rivalFire, 700);
-          } else render();
-        }
-        function rivalFire() {
-          var open = [];
-          for (var i = 0; i < 25; i++) if (rivalShots.indexOf(i) === -1) open.push(i);
-          if (!open.length) { step = 4; render(); return; }
-          var pickCell = pick(open), hit = mine.indexOf(pickCell) !== -1;
-          rivalShots.push(pickCell);
-          if (hit) rivalFound++;
-          if (rivalFound === 5) { step = 4; render(); return; }
-          turn = 'me'; render();
-        }
-        Array.prototype.forEach.call(api.stage.querySelectorAll('[data-place]'), function (cell) {
-          cell.onclick = function () {
-            var i = Number(cell.getAttribute('data-place'));
-            if (mine.indexOf(i) !== -1 || mine.length >= 5) return;
-            mine.push(i); placing++; render();
-          };
-        });
-        hydrate();
-        if (step === 1 && mine.length < 5) {
-          Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-rl-grid .ag-rl-cell'), function (cell, i) {
-            cell.setAttribute('data-place', String(i));
-          });
-          hydrate();
-        }
-        if (step === 4) api.finish(found, 5);
+        if (!api.stage) return;
+        var enemySide = 1 - viewer;
+        var html = '<div class="ag-sb ag-sb--' + phase + '" id="agSbRoot">' +
+          '<div class="ag-sb-top">' +
+            '<button type="button" class="ag-sb-exit" data-sb-act="exit">✕ EXIT</button>' +
+            '<div class="ag-sb-score">' +
+              '<span class="ag-sb-score-side is-you">' + agAvaChip(playerAt(viewer), 'ag-sb-ava') + '<b>' + esc(playerAt(viewer).name) + '</b><i>' + sunkCount(enemySide) + '</i></span>' +
+              '<em>–</em>' +
+              '<span class="ag-sb-score-side is-rival"><i>' + sunkCount(viewer) + '</i><b>' + esc(playerAt(enemySide).name) + '</b>' + agAvaChip(playerAt(enemySide), 'ag-sb-ava') + '</span>' +
+            '</div>' +
+            '<button type="button" class="ag-sb-help" data-sb-act="help">? RULES</button>' +
+          '</div>' +
+          '<div class="ag-sb-status" id="agSbStatus" aria-live="polite">' + esc(statusText()) + '</div>' +
+          '<div class="ag-sb-grids">' + boardHtml(true, viewer) + boardHtml(false, enemySide) + '</div>' +
+          barsHtml() +
+          (phase === 'place' ? trayHtml() + controlsHtml() : '') +
+          (phase === 'pass' ? '<div class="ag-sb-pass"><button type="button" class="ag-btn ag-btn--go" data-sb-act="pass">' + (passFor === 'place' ? 'START PLACEMENT' : 'CONTINUE') + ' ▸</button></div>' : '') +
+          (phase === 'over' ? bannerHtml() : '') +
+          '<div class="ag-sb-info" id="agSbInfo">' + esc(infoText || defaultInfo()) + '</div>' +
+        '</div>';
+        api.stage.innerHTML = html;
+        wireRelicImages(api.stage);
       }
+
+      /* ---------- placement interactions ---------- */
+      function ownBoardCellAt(x, y) {
+        var elem = document.elementFromPoint(x, y);
+        if (!elem || !elem.closest) return null;
+        var cell = elem.closest('[data-own]');
+        if (!cell || !api.stage.contains(cell)) return null;
+        return cell;
+      }
+      function placePos(ship, idx) {
+        var r = Math.floor(idx / N), c = idx % N, h = ship.horiz;
+        r = Math.max(0, Math.min(r, N - (h ? 1 : ship.len)));
+        c = Math.max(0, Math.min(c, N - (h ? ship.len : 1)));
+        return { r: r, c: c, h: h, valid: canPlace(fleets[viewer], ship, r, c, h), cells: shipCells(r, c, ship.len, h) };
+      }
+      function clearPreview() {
+        Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-sb-cell.is-preview,.ag-sb-cell.is-preview-bad'), function (c) {
+          c.classList.remove('is-preview'); c.classList.remove('is-preview-bad');
+        });
+      }
+      function paintPreview(preview) {
+        clearPreview();
+        if (!preview || !preview.cells) return;
+        preview.cells.forEach(function (i) {
+          var cell = api.stage.querySelector('[data-own="' + i + '"]');
+          if (cell) cell.classList.add(preview.valid ? 'is-preview' : 'is-preview-bad');
+        });
+      }
+      function rotateShip(ship) {
+        var nh = !ship.horiz;
+        if (ship.r != null) {
+          var r = Math.max(0, Math.min(ship.r, N - (nh ? 1 : ship.len)));
+          var c = Math.max(0, Math.min(ship.c, N - (nh ? ship.len : 1)));
+          if (canPlace(fleets[viewer], ship, r, c, nh)) {
+            setShipCells(ship, r, c, nh);
+            infoText = ship.name + ' rotated.';
+          } else infoText = 'No room to rotate ' + ship.name + ' here.';
+        } else {
+          ship.horiz = nh;
+          infoText = ship.name + ' will lie ' + (nh ? 'sideways' : 'up-down') + '.';
+        }
+      }
+      function onDown(e) {
+        if (phase !== 'place' || !(window.PointerEvent)) return;
+        if (e.button != null && e.button !== 0) return;
+        var elem = e.target && e.target.closest ? e.target.closest('[data-tray],[data-own]') : null;
+        if (!elem || !api.stage.contains(elem)) return;
+        var fleet = fleets[viewer] || [];
+        var shipIdx = -1, from = '', tapCell = null, ship = null;
+        if (elem.hasAttribute('data-tray')) {
+          shipIdx = Number(elem.getAttribute('data-tray'));
+          ship = fleet[shipIdx];
+          from = 'tray';
+          if (!ship) return;
+        } else {
+          tapCell = Number(elem.getAttribute('data-own'));
+          ship = shipAt(fleet, tapCell);
+          if (ship) {
+            shipIdx = fleet.indexOf(ship);
+            from = 'grid';
+          } else {
+            if (selected < 0) return;
+            ship = fleet[selected];
+            if (!ship) return;
+            shipIdx = selected;
+            from = 'tapcell';
+          }
+        }
+        drag = { shipIdx: shipIdx, from: from, tapCell: tapCell, moved: false, x0: e.clientX, y0: e.clientY, pid: e.pointerId, preview: null };
+        try { elem.setPointerCapture(e.pointerId); } catch (err) {}
+        if (e.cancelable) e.preventDefault();
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onUp);
+      }
+      function onMove(e) {
+        if (!drag || e.pointerId !== drag.pid) return;
+        var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+        if (!drag.moved) {
+          if (dx * dx + dy * dy < 36) return;
+          drag.moved = true;
+        }
+        var cell = ownBoardCellAt(e.clientX, e.clientY);
+        var ship = fleets[viewer] && fleets[viewer][drag.shipIdx];
+        var preview = (cell && ship) ? placePos(ship, Number(cell.getAttribute('data-own'))) : null;
+        drag.preview = preview;
+        paintPreview(preview);
+      }
+      function onUp(e) {
+        if (!drag || (e && e.pointerId != null && e.pointerId !== drag.pid)) return;
+        var d = drag;
+        drag = null;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+        paintPreview(null);
+        var ship = fleets[viewer] && fleets[viewer][d.shipIdx];
+        if (!ship) return;
+        if (!d.moved) {
+          if (d.from === 'grid' || d.from === 'tray') {
+            if (selected === d.shipIdx) rotateShip(ship);
+            else selected = d.shipIdx;
+            render();
+            return;
+          }
+          if (d.from === 'tapcell') {
+            var pos = d.tapCell != null ? placePos(ship, d.tapCell) : null;
+            if (pos && pos.valid) {
+              setShipCells(ship, pos.r, pos.c, pos.h);
+              selected = d.shipIdx;
+              infoText = ship.name + ' placed.';
+            } else infoText = 'No room for ' + ship.name + ' there.';
+            render();
+            return;
+          }
+          return;
+        }
+        if (d.preview && d.preview.valid) {
+          setShipCells(ship, d.preview.r, d.preview.c, d.preview.h);
+          selected = d.shipIdx;
+          infoText = ship.name + ' placed.';
+        } else if (d.preview) {
+          infoText = 'No room for ' + ship.name + ' there.';
+        }
+        render();
+      }
+
+      /* ---------- rules modal ---------- */
+      function openRulesModal() {
+        var old = document.getElementById('agSbRules');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        var rules = [
+          '<b>DEPLOY</b> — Pick a relic in the tray. Tap it again (or tap ROTATE) to change its direction. Tap or drag it onto your grid. RANDOM places all relics; SAVE locks your fleet. Relics never touch each other.',
+          '<b>FLEET</b> — 5 relics: 1×5, 1×4, 1×3, 1×3 and 1×2 cells (17 cells). The bot places its fleet behind the "Bot is placing relics..." veil.',
+          '<b>TARGET</b> — On your turn, tap a crosshair cell on the enemy grid. Each cell can be fired at once.',
+          '<b>HIT / MISS</b> — ✕ marks a miss. A spark marks a hit. When every cell of a relic is hit, it is destroyed and shows ☠ on the enemy bar. Tap any fired cell to inspect it.',
+          '<b>TURNS</b> — A hit lets you fire again. A miss passes the turn. You and the bot/rival alternate until one fleet is gone.',
+          '<b>SCORING</b> — You score one point for each enemy relic you destroy (5 = victory). Sink all 5 enemy relics first to win.'
+        ];
+        var m = el('div', 'ag-sb-modal');
+        m.id = 'agSbRules';
+        m.innerHTML = '<div class="ag-sb-modal-box" role="dialog" aria-modal="true" aria-labelledby="agSbRulesTitle">' +
+          '<button type="button" class="ag-sb-modal-x" id="agSbRulesX" aria-label="Close rules">✕</button>' +
+          '<div class="ag-sb-modal-title" id="agSbRulesTitle">HOW TO PLAY</div>' +
+          '<ol class="ag-sb-modal-list">' + rules.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ol>' +
+          '<button type="button" class="ag-btn ag-btn--go ag-sb-modal-ok" id="agSbRulesOk">GOT IT</button>' +
+        '</div>';
+        document.body.appendChild(m);
+        function close() {
+          document.removeEventListener('keydown', onKey);
+          if (m.parentNode) m.parentNode.removeChild(m);
+        }
+        function onKey(ev) { if (ev.key === 'Escape') close(); }
+        m.addEventListener('click', function (ev) { if (ev.target === m) close(); });
+        document.addEventListener('keydown', onKey);
+        var x = m.querySelector('#agSbRulesX'); if (x) x.onclick = close;
+        var ok = m.querySelector('#agSbRulesOk'); if (ok) ok.onclick = close;
+      }
+
+      /* ---------- flow ---------- */
+      function exitGame() {
+        clearMiniGameTimers();
+        var x = document.getElementById('agGameClose');
+        if (x) x.click();
+      }
+      function sendRoom(payload) {
+        if (mode !== 'room' || !window.GameRooms || typeof window.GameRooms.sendGameAction !== 'function') return;
+        payload.gameKey = 'relic';
+        payload.sequence = moveSeq++;
+        window.GameRooms.sendGameAction(payload);
+      }
+      function finishToResult(then) {
+        if (resultSent) { if (typeof then === 'function') then(); return; }
+        resultSent = true;
+        clearMiniGameTimers();
+        if (api.wrap) api.wrap.classList.remove('ag-sb-mode');
+        api.stage.onclick = null;
+        api.stage.onpointerdown = null;
+        api.finish(api.score || 0, 5);
+        if (typeof then === 'function') setTimeout(then, 60);
+      }
+      function trySave() {
+        var fleet = fleets[viewer] || [];
+        if (!fleet.length || fleet.some(function (s) { return s.r == null; })) {
+          infoText = 'Place all 5 relics first.';
+          render();
+          return;
+        }
+        if (mode === 'bot') {
+          phase = 'botplace';
+          infoText = 'Bot is placing relics...';
+          selected = -1;
+          render();
+          scheduleMiniTimeout(function () {
+            if (phase !== 'botplace' || finished) return;
+            fleets[1] = makeFleet();
+            randomPlaceFleet(fleets[1]);
+            startBattle();
+          }, 950);
+          return;
+        }
+        if (mode === 'local') {
+          if (viewer === 0) {
+            viewer = 1; phase = 'pass'; passFor = 'place'; selected = 0; infoText = '';
+            render();
+          } else startBattle();
+          return;
+        }
+        phase = 'wait';
+        sendRoom({ type: 'sb-ready', fleet: fleet.map(function (s) {
+          return { cells: s.cells.slice(), len: s.len, id: s.id, name: s.name, anime: s.anime };
+        }) });
+        infoText = 'Waiting for ' + playerAt(1 - viewer).name + ' to place relics...';
+        render();
+        if (roomOppReady) startBattle();
+      }
+      function startBattle() {
+        if (finished || phase === 'over') return;
+        phase = 'battle';
+        turn = 0; busy = false; selected = -1;
+        viewer = mode === 'room' ? mySide : 0;
+        infoText = turn === viewer ? 'Your turn — tap the enemy grid to fire.' : 'Waiting for ' + playerAt(turn).name + '…';
+        render();
+        maybeBot();
+      }
+      function fireAnimation(sideName, cell, done) {
+        var board = api.stage.querySelector(sideName === 'enemy' ? '#agSbEnemy' : '#agSbOwn');
+        var target = board && board.querySelector('[data-sb-cell="' + cell + '"]');
+        if (!board || !target || reducedMotion()) { done(); return; }
+        var shot = el('span', 'ag-sb-shot');
+        var tx = target.offsetLeft + target.offsetWidth / 2;
+        var ty = target.offsetTop + target.offsetHeight / 2;
+        var fromY = sideName === 'enemy' ? board.clientHeight + 18 : -18;
+        shot.style.left = tx + 'px';
+        shot.style.top = ty + 'px';
+        shot.style.transform = 'translate(-50%,-50%) translate(0,' + (fromY - ty) + 'px)';
+        board.appendChild(shot);
+        void shot.offsetWidth;
+        shot.style.transition = 'transform .26s cubic-bezier(.2,.8,.3,1), opacity .1s .22s';
+        shot.style.transform = 'translate(-50%,-50%)';
+        shot.style.opacity = '0';
+        scheduleMiniTimeout(function () {
+          if (shot.parentNode) shot.parentNode.removeChild(shot);
+          done();
+        }, 290);
+      }
+      function playerFire(cell) {
+        if (phase !== 'battle' || busy || finished || turn !== viewer) return;
+        var enemySide = 1 - viewer;
+        if (shots[enemySide][cell]) return;
+        busy = true;
+        render();
+        fireAnimation('enemy', cell, function () {
+          busy = false;
+          if (phase !== 'battle' || finished) return;
+          var res = applyShot(enemySide, cell);
+          if (!res) { render(); return; }
+          if (mode === 'room') sendRoom({ type: 'sb-shot', cell: cell });
+          afterShot(viewer, cell, res, enemySide);
+        });
+      }
+      function botPick() {
+        var mine = shots[0], adj = [], cand = [];
+        Object.keys(mine).forEach(function (k) {
+          var s = mine[k];
+          if (!s.hit || s.sunk) return;
+          var idx = Number(k), r = Math.floor(idx / N), c = idx % N;
+          [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].forEach(function (rc) {
+            if (rc[0] < 0 || rc[0] >= N || rc[1] < 0 || rc[1] >= N) return;
+            var ci = rc[0] * N + rc[1];
+            if (!mine[ci]) adj.push(ci);
+          });
+        });
+        if (adj.length) return adj[Math.floor(Math.random() * adj.length)];
+        for (var i = 0; i < N * N; i++) {
+          if (mine[i]) continue;
+          if ((Math.floor(i / N) + i % N) % 2 === 0) cand.push(i);
+        }
+        if (!cand.length) for (var j = 0; j < N * N; j++) if (!mine[j]) cand.push(j);
+        return cand.length ? cand[Math.floor(Math.random() * cand.length)] : -1;
+      }
+      function maybeBot() {
+        if (mode !== 'bot' || phase !== 'battle' || finished || busy || turn !== 1) return;
+        scheduleMiniTimeout(function () {
+          if (mode !== 'bot' || phase !== 'battle' || finished || busy || turn !== 1) return;
+          var cell = botPick();
+          if (cell < 0) { render(); return; }
+          busy = true;
+          render();
+          fireAnimation('own', cell, function () {
+            busy = false;
+            if (phase !== 'battle' || finished) return;
+            var res = applyShot(0, cell);
+            if (!res) { render(); return; }
+            afterShot(1, cell, res, 0);
+          });
+        }, AgBot.delay(650, 1150));
+      }
+      function afterShot(shooter, cell, res, targetSide) {
+        if (res.hit) {
+          var ship = (fleets[targetSide] || [])[res.shipIdx];
+          infoText = (res.sunk ? '☠️ Destroyed: ' : '💥 Hit: ') + (ship ? ship.name + ' · ' + ship.anime : 'relic') +
+            ' at ' + coord(cell) + (targetSide === viewer ? ' (your fleet)' : '');
+        } else infoText = '✕ Miss at ' + coord(cell) + '.';
+        if (fleetDestroyed(fleets[targetSide])) { endGame(shooter); return; }
+        if (res.hit) {
+          render();
+          if (mode === 'bot' && shooter === 1) maybeBot();
+          return;
+        }
+        turn = 1 - turn;
+        if (mode === 'local') {
+          viewer = turn; phase = 'pass'; passFor = 'battle';
+          render();
+          return;
+        }
+        render();
+        if (mode === 'bot' && turn === 1) maybeBot();
+      }
+      function endGame(winnerSide) {
+        if (finished) return;
+        finished = true; phase = 'over'; busy = false; bannerWin = winnerSide;
+        var localSide = mode === 'room' ? mySide : 0;
+        var myKills = sunkCount(1 - localSide);
+        var won = winnerSide === localSide;
+        api.score = won ? 5 : myKills;
+        recordHistory(api, {
+          question: 'Anime Relic Sea Battle (' + (mode === 'bot' ? 'vs Bot' : mode === 'room' ? 'Online' : 'Friend') + ')',
+          yourAnswer: (won ? 'Victory' : 'Defeat') + ' · ' + playerAt(winnerSide).name + ' sank ' + sunkCount(1 - winnerSide) + ' relics · ' + myKills + ' – ' + sunkCount(localSide),
+          correctAnswer: 'Destroy all 5 enemy relics first',
+          correct: won, skipped: false
+        });
+        if (mode === 'local') { match = null; player = primaryPlayer || player; }
+        roomGameAction = null;
+        render();
+        scheduleMiniTimeout(function () { finishToResult(); }, 2200);
+      }
+      function inspectShot(side, cell) {
+        if (cell == null || isNaN(cell)) return;
+        var shot = shots[side] && shots[side][cell];
+        if (!shot) return;
+        if (!shot.hit) infoText = (side === viewer ? 'Your' : 'Enemy') + ' shot missed at ' + coord(cell) + '.';
+        else {
+          var ship = (fleets[side] || [])[shot.shipIdx];
+          if (ship) infoText = (shot.sunk ? '☠️ Destroyed: ' : '💥 Hit: ') + ship.name + ' (' + ship.anime + ') · ' + ship.hits + '/' + ship.len + ' cells' + (side === viewer ? ' · your relic' : '');
+        }
+        render();
+      }
+
+      /* ---------- remote (online) hooks ---------- */
+      function applyRemoteReady(fleetData) {
+        if (mode !== 'room' || !Array.isArray(fleetData)) return;
+        var opp = 1 - viewer;
+        fleets[opp] = fleetData.map(function (raw) {
+          var id = String(raw.id || '');
+          var meta = manifestById[id] || {};
+          var entry = null;
+          Object.keys(POOLS).forEach(function (len) {
+            POOLS[len].forEach(function (e) { if (e[0] === id) entry = e; });
+          });
+          var item = resolveItem(entry || [id || 'relic', raw.name || 'Relic', raw.anime || 'Anime']);
+          var ship = {
+            id: item.id, name: meta.name || raw.name || item.name, anime: meta.anime || raw.anime || item.anime,
+            img: item.img, remote: item.remote, len: Number(raw.len) || (raw.cells && raw.cells.length) || 2,
+            r: null, c: null, horiz: true, cells: Array.isArray(raw.cells) ? raw.cells.slice() : [], hits: 0, sunk: false
+          };
+          return ship;
+        });
+        roomOppReady = true;
+        if (phase === 'wait') startBattle();
+      }
+      function applyRemoteShot(cell) {
+        if (mode !== 'room' || phase !== 'battle' || finished) return;
+        if (cell == null || isNaN(cell) || shots[viewer][cell]) return;
+        var res = applyShot(viewer, cell);
+        if (!res) return;
+        afterShot(1 - viewer, cell, res, viewer);
+      }
+      function onStageClick(e) {
+        var t = e.target && e.target.closest ? e.target.closest('[data-sb-act],[data-enemy],[data-own]') : null;
+        if (!t || !api.stage.contains(t)) return;
+        var act = t.getAttribute('data-sb-act');
+        if (act === 'help') { openRulesModal(); return; }
+        if (phase === 'over') {
+          if (act === 'replay') finishToResult(function () { var b = document.getElementById('agAgain'); if (b) b.click(); });
+          else if (act === 'banner-exit') finishToResult(function () { var b = document.getElementById('agBackHub'); if (b) b.click(); });
+          else if (act === 'exit') exitGame();
+          return;
+        }
+        if (act === 'exit') { exitGame(); return; }
+        if (phase === 'place') {
+          if (act === 'rotate') {
+            var sel = selected >= 0 && fleets[viewer] ? fleets[viewer][selected] : null;
+            if (!sel && fleets[viewer] && fleets[viewer].length) { sel = fleets[viewer][0]; selected = 0; }
+            if (sel) { rotateShip(sel); render(); }
+            return;
+          }
+          if (act === 'random') {
+            randomPlaceFleet(fleets[viewer]); selected = -1;
+            infoText = 'Relics auto-placed. Tap SAVE to lock your fleet.';
+            render();
+            return;
+          }
+          if (act === 'save') { trySave(); return; }
+          return;
+        }
+        if (phase === 'pass' && act === 'pass') {
+          phase = passFor === 'place' ? 'place' : 'battle';
+          if (phase === 'place') { selected = 0; infoText = ''; }
+          render();
+          if (phase === 'battle') maybeBot();
+          return;
+        }
+        if (phase === 'battle') {
+          if (t.hasAttribute('data-enemy')) {
+            var cell = Number(t.getAttribute('data-enemy'));
+            if (turn === viewer && !busy && !shots[1 - viewer][cell]) playerFire(cell);
+            else inspectShot(1 - viewer, cell);
+            return;
+          }
+          if (t.hasAttribute('data-own')) inspectShot(viewer, Number(t.getAttribute('data-own')));
+        }
+      }
+      function onStartPlacement() {
+        if (!api.stage || !api.stage.isConnected) return;
+        if (mode === 'room') {
+          fleets[mySide] = makeFleet();
+          viewer = mySide;
+        } else {
+          fleets[0] = makeFleet();
+          fleets[1] = makeFleet();
+          viewer = 0;
+        }
+        phase = 'place'; selected = 0; infoText = ''; turn = 0;
+        render();
+      }
+
+      api.round = 1; api.rounds = 1; api.score = 0;
+      if (api.wrap) api.wrap.classList.add('ag-sb-mode');
+      roundHead(api, '');
+      api.stage.onclick = onStageClick;
+      api.stage.onpointerdown = onDown;
+      if (mode === 'room') {
+        roomGameAction = function (event) {
+          if (!event || event.gameKey !== 'relic') return;
+          if (event.type === 'sb-ready') applyRemoteReady(event.fleet);
+          else if (event.type === 'sb-shot') applyRemoteShot(Number(event.cell));
+        };
+      } else roomGameAction = null;
       render();
+      var relicManifestUrl;
+      try { relicManifestUrl = new URL('../Assets/items/manifest.json', SITE_BASE).href; }
+      catch (e) { relicManifestUrl = '../Assets/items/manifest.json'; }
+      fetch(relicManifestUrl, { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (data) {
+          ((data && data.items) || []).forEach(function (it) { if (it && it.id) manifestById[it.id] = it; });
+        })
+        .catch(function () {})
+        .then(function () { onStartPlacement(); });
     }
     function startLaneDuel() {
       api.round = 0; api.rounds = 5; api.score = 0;
