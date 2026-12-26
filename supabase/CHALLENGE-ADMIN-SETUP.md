@@ -31,10 +31,13 @@ It creates `public.game_challenges` (RLS on, no public policy).
 
 Dashboard → **Edge Functions → Deploy a new function → name: `challenge-admin`**
 and paste `supabase/functions/challenge-admin/index.ts`.
+**Turn OFF "Enforce JWT verification"** (JWT verification off). Telegram calls the
+function without a Supabase login token, so it fails with 401 if this is on. The
+function checks the Telegram secret header itself.
 
-Or with the CLI:
+Or with the CLI (`--no-verify-jwt` is required):
 ```bash
-npx supabase functions deploy challenge-admin --project-ref ldzlefdklcgvqcbqibtt
+npx supabase functions deploy challenge-admin --no-verify-jwt --project-ref ldzlefdklcgvqcbqibtt
 ```
 
 ## 3. Secrets
@@ -75,7 +78,9 @@ curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getWebhookInfo"
 ```
 
 The function rejects any webhook call whose `X-Telegram-Bot-Api-Secret-Token`
-header does not match `TELEGRAM_WEBHOOK_SECRET`.
+header does not match `TELEGRAM_WEBHOOK_SECRET`. If you change
+`TELEGRAM_WEBHOOK_SECRET` in Supabase later, run `setWebhook` again with the new
+value, or the buttons stop working.
 
 ## 5. Turnstile
 
