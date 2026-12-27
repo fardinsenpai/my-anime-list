@@ -10635,3 +10635,216 @@ body.notif-drawer-open { overflow: hidden; }
 
 body.notif-drawer-open #chatBubble,
 body.notif-drawer-open .chat-bubble { z-index: 10015 !important; }
+
+/* =========================================================
+   Items 10 / 12 / 14 / 16 — Add Email, bot-check slots,
+   game-themed footer
+   ========================================================= */
+
+/* --- Add Email option (mobile-login accounts) --- */
+.account-pop-change[hidden],
+.account-email-editor[hidden] { display: none !important; }
+.account-addemail {
+  border-color: rgba(0, 242, 254, .35) !important;
+  background: linear-gradient(120deg, rgba(0, 242, 254, .08), rgba(240, 147, 251, .07)) !important;
+}
+.account-addemail:hover { background: linear-gradient(120deg, rgba(0, 242, 254, .16), rgba(240, 147, 251, .12)) !important; }
+.account-email-editor {
+  border-color: rgba(0, 242, 254, .3) !important;
+  background: rgba(3, 8, 20, .72) !important;
+}
+.account-email-editor label { color: #8fe9ff !important; }
+.account-email-editor .account-pop-edit-row input:focus {
+  border-color: #00f2fe !important;
+  box-shadow: 0 0 0 2px rgba(0, 242, 254, .22) !important;
+}
+.account-email-editor .account-pop-edit-row button {
+  border-color: rgba(0, 242, 254, .45) !important;
+  background: rgba(0, 242, 254, .16) !important;
+  color: #9ff6ff !important;
+}
+.account-email-editor .account-pop-edit-row button:hover { background: rgba(0, 242, 254, .28) !important; }
+.account-pop-msg.is-ok { color: #39f59a; }
+.account-pop-msg.is-error { color: #ff5d7a; }
+
+/* --- Cloudflare bot-check slot (Hot Takes + Suggestions) --- */
+.bot-check-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.bot-check-slot:empty { display: none; }
+.bot-check-slot iframe { max-width: 100%; }
+.bot-check-offline {
+  display: block;
+  padding: 7px 10px;
+  border: 1px dashed rgba(126, 240, 255, .28);
+  border-radius: 9px;
+  color: rgba(210, 235, 255, .68);
+  font: 600 11px/1.35 'Rajdhani', sans-serif;
+  letter-spacing: .4px;
+  text-align: center;
+}
+.sug-status {
+  min-height: 16px;
+  font: 700 12px/1.35 'Rajdhani', sans-serif;
+  letter-spacing: .5px;
+  text-align: center;
+  color: #b7f7ff;
+}
+.sug-status:empty { display: none; }
+.sug-status.is-ok { color: #39f59a; }
+.sug-status.is-bad { color: #ff7a8f; }
+
+/* --- Item 16: clean game-themed footer --- */
+.anime-footer {
+  margin: 22px auto 0 !important;
+  padding: 0 12px 8px !important;
+  max-width: 100%;
+  background: transparent !important;
+  border-top: none !important;
+  overflow: visible !important;
+  text-align: center;
+  box-sizing: border-box;
+}
+.af-card {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 16px 18px;
+  border: 1px solid rgba(0, 242, 254, .22);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(22, 28, 68, .85), rgba(5, 7, 18, .97) 62%, rgba(0, 0, 0, .99));
+  box-shadow: 0 20px 54px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .06);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.af-card::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, transparent, #00f2fe, #f093fb, #ffd166, transparent);
+  pointer-events: none;
+}
+.af-glow {
+  position: absolute;
+  left: 50%;
+  top: -60px;
+  width: 320px;
+  height: 200px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(0, 242, 254, .16), rgba(240, 147, 251, .1) 45%, transparent 70%);
+  filter: blur(22px);
+  pointer-events: none;
+}
+.af-topline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.af-card .af-chip,
+.anime-footer .af-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid rgba(126, 240, 255, .28);
+  border-radius: 999px;
+  background: rgba(0, 242, 254, .06);
+  color: #c8f4ff;
+  font: 700 10.5px/1.2 'Rajdhani', sans-serif;
+  letter-spacing: .9px;
+  text-transform: uppercase;
+  animation: none;
+}
+.af-card .af-chip--live { border-color: rgba(240, 147, 251, .35); background: rgba(240, 147, 251, .08); color: #f7c9ff; }
+.anime-footer .af-title {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 6px;
+  font-family: 'Orbitron', 'Rajdhani', sans-serif;
+  font-size: clamp(1.05rem, 3.4vw, 1.55rem);
+  font-weight: 800;
+  letter-spacing: .6px;
+  background: linear-gradient(100deg, #7ef0ff, #f093fb, #ffd166, #7ef0ff);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: footerShimmer 5s ease-in-out infinite;
+  text-shadow: none;
+}
+.anime-footer .af-sub {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 12px;
+  color: rgba(214, 232, 255, .78);
+  font: 500 12.5px/1.5 'Poppins', sans-serif;
+  letter-spacing: .2px;
+}
+.af-card .footer-line {
+  width: 110px;
+  height: 2px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #00f2fe, #f093fb, transparent);
+  box-shadow: 0 0 10px rgba(0, 242, 254, .45);
+  transition: transform .4s ease;
+}
+.af-card:hover .footer-line { transform: scaleX(1.14); }
+.af-links {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.af-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 1px solid rgba(126, 240, 255, .26);
+  border-radius: 999px;
+  background: rgba(0, 242, 254, .05);
+  color: #d9f7ff !important;
+  font: 700 11px/1.2 'Rajdhani', sans-serif;
+  letter-spacing: .7px;
+  text-transform: uppercase;
+  text-decoration: none !important;
+  transition: border-color .2s, background .2s, color .2s, transform .2s;
+}
+.af-link:hover,
+.af-link:focus-visible {
+  border-color: rgba(255, 143, 190, .6);
+  background: rgba(255, 45, 120, .1);
+  color: #fff !important;
+  transform: translateY(-1px);
+  outline: none;
+}
+.af-link--credit { border-color: rgba(255, 209, 102, .38); background: rgba(255, 209, 102, .06); color: #ffe9b0 !important; }
+@media (max-width: 480px) {
+  .af-card { padding: 16px 12px 15px; border-radius: 16px; }
+  .af-link { padding: 6px 10px; font-size: 10px; letter-spacing: .5px; }
+  .af-card .af-chip { font-size: 9.5px; padding: 4px 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anime-footer .af-title { animation: none !important; }
+}

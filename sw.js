@@ -11,7 +11,7 @@
    - API calls (AI chat, Supabase, AniList) always go live; when offline the
      existing local fallbacks keep the site usable.
    ========================================================================== */
-var VERSION = 'fardin-hub-v167';
+var VERSION = 'fardin-hub-v168';
 var IMG_VERSION = 'fardin-img-v1';
 var CORE = [
   './',
@@ -193,7 +193,7 @@ self.addEventListener('fetch', function (e) {
      immediately, even on a slow/dead connection; a fresh copy refreshes the
      cache in the background whenever the network answers within 4s. */
   if (req.mode === 'navigate') {
-    var navNet = fetchWithTimeout(req, { cache: 'no-cache' }, 4000).then(function (res) {
+    var navNet = fetchWithTimeout(req, { cache: 'no-cache' }, 3000).then(function (res) {
       if (res && res.ok) {
         try {
           var copy = res.clone();

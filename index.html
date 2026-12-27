@@ -28,6 +28,8 @@
   </script>
   <link rel="icon" type="image/png" href="Assets/logo-2.png">
   <link rel="manifest" href="Data/manifest.json">
+  <meta name="theme-color" content="#080810"/>
+  <link rel="apple-touch-icon" href="Assets/logo-192.png"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content, maximum-scale=1, user-scalable=no"/>
   <title>Fardin's Anime Hub</title>
   <script type="importmap">
@@ -38,24 +40,25 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="CSS/style.css?v=202612270001">
+  <link rel="stylesheet" href="CSS/style.css?v=202612270002">
   <link rel="stylesheet" href="CSS/theme-light.css?v=202612150009">
-  <link rel="stylesheet" href="CSS/features.css?v=202612150009">
+  <link rel="stylesheet" href="CSS/features.css?v=202612270001">
   <link rel="stylesheet" href="CSS/chat-styles.css?v=202612150009">
 <link rel="stylesheet" href="CSS/login-otp.css?v=202612150009">
   <link rel="stylesheet" href="CSS/duel-system.css?v=202612150009">
   <link rel="stylesheet" href="CSS/tournament.css?v=202612260001">
 <link rel="stylesheet" href="CSS/search-suggest.css?v=202612150009">
-<link rel="stylesheet" href="CSS/anime-games.css?v=202612270012">
+<link rel="stylesheet" href="CSS/anime-games.css?v=202612270013">
   <link rel="stylesheet" href="CSS/voice/voice.css?v=202612240003">
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Exo+2:wght@400;600;700&family=Yuji+Syuku&family=Bangers&family=Poppins:wght@400;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Exo+2:wght@400;600;700&family=Yuji+Syuku&family=Bangers&family=Poppins:wght@400;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Exo+2:wght@400;600;700&family=Yuji+Syuku&family=Bangers&family=Poppins:wght@400;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet"></noscript>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5K9SC6DG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 
@@ -119,6 +122,20 @@
             <span class="account-pop-change-txt"><b>Change Avatar</b><small>Upload · AniList · Waifu List · Sign-in photo</small></span>
             <span class="account-pop-change-arrow" aria-hidden="true">›</span>
           </button>
+          <button class="account-pop-change account-addemail" id="accountAddEmailBtn" type="button" hidden>
+            <span class="account-pop-change-ic" aria-hidden="true">✉️</span>
+            <span class="account-pop-change-txt"><b>Add Email</b><small>Link an email to your mobile account</small></span>
+            <span class="account-pop-change-arrow" aria-hidden="true">›</span>
+          </button>
+          <div class="account-pop-name-editor account-email-editor" id="accountEmailEditor" hidden>
+            <label for="accountEmailInput">Email address</label>
+            <div class="account-pop-edit-row">
+              <input id="accountEmailInput" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="you@mail.com">
+              <button id="accountEmailSaveBtn" type="button">Save</button>
+              <button id="accountEmailCancelBtn" type="button">Cancel</button>
+            </div>
+            <div class="account-pop-msg" id="accountEmailMsg" aria-live="polite"></div>
+          </div>
         </div>
         <div class="account-pop-note" id="accountPopNote" aria-live="polite" hidden></div>
         <button class="account-pop-btn" id="accountPopBtn" type="button"><svg class="account-pop-ic" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3.4v8.2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M6.9 6.6a7.6 7.6 0 1 0 10.2 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg><span>Sign out</span></button>
@@ -463,6 +480,7 @@
   <div class="hot-takes-form">
     <input type="text" id="htUserName" class="ht-input" placeholder="Your name" maxlength="20">
     <textarea id="htComment" class="ht-textarea" placeholder="What's your take on this anime?" maxlength="500"></textarea>
+    <div id="htTurnstile" class="bot-check-slot" aria-label="Cloudflare bot check"></div>
     <button id="htSubmitBtn" class="ht-submit">Post 🔥</button>
   </div>
   <div class="ht-feed" id="htFeed"><p class="ht-empty">No takes yet. Be the first!</p></div>
@@ -1435,33 +1453,20 @@
 </div>
 
   <footer class="anime-footer">
-
-<div class="last-updated">
-🕐 Last Updated: <span id="lastUpdatedDate">30/11/2026</span>
-</div>
-
-  <div class="footer-glow"></div>
-
-  <h2>✧ End of Fardin's Anime Journey ✧</h2>
-
-  <p>
-    Thanks for exploring my anime universe 🌸
-  </p>
-
-  <div class="footer-line"></div>
-
-  <span>
-    <a href="https://github.com/fardinsenpai" target="_blank" rel="noopener noreferrer"
-       style="color:rgba(255,215,234,.95) !important;text-decoration:none;border-bottom:1px solid rgba(255,143,190,.5);transition:border-color .2s,color .2s;"
-       onmouseover="this.style.borderBottomColor='#ff8fbe';this.style.color='#ffd7ea'"
-       onmouseout="this.style.borderBottomColor='rgba(255,143,190,.5)';this.style.color='rgba(255,215,234,.95)'">Made By Fardin Ahmed Tasfin.</a>
-    <span style="opacity:.45;">&nbsp;·&nbsp;</span>
-    <a href="https://github.com/fardinsenpai/my-anime-list" target="_blank" rel="noopener noreferrer"
-       style="color:rgba(255,215,234,.75) !important;text-decoration:none;border-bottom:1px solid rgba(255,143,190,.28);transition:border-color .2s,color .2s;"
-       onmouseover="this.style.borderBottomColor='#ff8fbe';this.style.color='#ffd7ea'"
-       onmouseout="this.style.borderBottomColor='rgba(255,143,190,.28)';this.style.color='rgba(255,215,234,.75)'">my-anime-list</a>
-  </span>
-
+    <div class="af-card">
+      <div class="af-glow" aria-hidden="true"></div>
+      <div class="af-topline">
+        <span class="last-updated af-chip">🕐 Last Updated: <span id="lastUpdatedDate">30/11/2026</span></span>
+        <span class="af-chip af-chip--live">⚡ Fardin Anime Hub</span>
+      </div>
+      <h2 class="af-title">✧ End of Fardin's Anime Journey ✧</h2>
+      <p class="af-sub">Thanks for exploring my anime universe 🌸</p>
+      <div class="footer-line"></div>
+      <div class="af-links">
+        <a class="af-link af-link--credit" href="https://github.com/fardinsenpai" target="_blank" rel="noopener noreferrer">Made By Fardin Ahmed Tasfin.</a>
+        <a class="af-link" href="https://github.com/fardinsenpai/my-anime-list" target="_blank" rel="noopener noreferrer">my-anime-list</a>
+      </div>
+    </div>
 </footer>
 
  <div class="suggestion-panel" id="suggestionPanel">
@@ -1495,6 +1500,9 @@
       name="reason"
       placeholder="🤔 Why should I watch it? (Optional)"
     ></textarea>
+
+    <div id="sugTurnstile" class="bot-check-slot" aria-label="Cloudflare bot check"></div>
+    <div id="sugStatus" class="sug-status" role="status" aria-live="polite"></div>
 
     <button type="submit" class="send-btn">
       📨 Send Suggestion
@@ -1953,7 +1961,7 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="JS/rooms-system.js?v=202612150009"></script>
+<script src="JS/rooms-system.js?v=202612270001"></script>
   <script src="JS/anime-fetch.js?v=202612150009"></script>
 <script src="JS/site-knowledge.js?v=202612150009"></script>
 <script src="JS/anime-data.js?v=202612150009"></script>
@@ -2373,7 +2381,7 @@
   <script src="JS/tierlist.js?v=202612150009"></script>
   <script src="JS/shortcuts.js"></script>
   <script src="JS/perf-guard.js"></script>
-  <script src="JS/stickmen.js?v=202612150009"></script>
+  <script src="JS/stickmen.js?v=202612270001"></script>
   <script src="JS/notification-center.js?v=202612270002"></script>
 
   <!-- Notification drawer + duel toast placeholder (game theme) -->

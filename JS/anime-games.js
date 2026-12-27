@@ -1280,7 +1280,7 @@
     });
   }
   function allScores() {
-    return sb(SCORES + '?select=*&order=score.desc&limit=200', { method: 'GET' })
+    return sb(SCORES + '?select=*&order=score.desc&limit=1000', { method: 'GET' })
       .then(function (res) { return res.ok ? res.json() : []; }).catch(function () { return []; });
   }
   function overallBoard() {
