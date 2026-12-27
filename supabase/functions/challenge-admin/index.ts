@@ -49,6 +49,110 @@ const esc = (s: unknown) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string)
   );
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// ---------------------------------------------------------------- names / text
+// Admin display name used in notification texts. Change ADMIN_DISPLAY_NAME in
+// the Edge Function secrets to edit all of them in one place.
+const adminName = () => env("ADMIN_DISPLAY_NAME") || "Fardin";
+// Text templates - edit here if the wording must change later.
+const welcomeTitle = (name: string) => `Welcome! ${name}`;
+const welcomeBody = (name: string) =>
+  `Welcome to Fardin Anime Hub, ${name}! Enjoy the website. Do not forget to check all sidebar Option & Anime Web games!`;
+const welcomeBackBody = (name: string) =>
+  `Welcome Back, ${name}! Happy to see you came back again. Many changes done with the website. Do not forget to check them all.`;
+const newCardText = (n: number | string, name: string) =>
+  `New Anime #${n} Added on list. ${name} Let's Check it.`;
+// Clean, editable challenge answer texts.
+const challengeDecisionText = (accepted: boolean, gameName: string) =>
+  accepted
+    ? `${adminName()}/Admin accepted your ${gameName} challenge.`
+    : `${adminName()}/Admin declined your ${gameName} challenge.`;
+const reactionText = (like: boolean) =>
+  `Admin/${adminName()} read your reply and sent a ${like ? "like" : "dislike"}.`;
+
+function userNameFrom(u: any): string {
+  const m = (u && u.user_metadata) || {};
+  const fn = String(m.first_name || "").trim();
+  const ln = String(m.last_name || "").trim();
+  const full = String(m.full_name || m.user_name || m.name || ((fn || ln) ? `${fn} ${ln}`.trim() : "")).trim();
+  if (full) return full.slice(0, 80);
+  const mail = String((u && u.email) || "").trim();
+  return (mail ? mail.split("@")[0] : "Player").slice(0, 80);
+}
+
+async function sbSafe(path: string, opts: RequestInit = {}): Promise<any> {
+  try { return await sb(path, opts); } catch (e) { console.error("sbSafe", path, e); return null; }
+}
+
+// Verify a signed-in user from the Authorization: Bearer <access_token> header.
+async function verifyJwt(req: Request): Promise<any | null> {
+  const h = req.headers.get("authorization") || "";
+  const token = h.replace(/^Bearer\s+/i, "").trim();
+  if (!token) return null;
+  const url = env("SUPABASE_URL");
+  const anon = env("SUPABASE_ANON_KEY") || env("SUPABASE_PUBLISHABLE_KEY");
+  if (!url || !anon) return null;
+  try {
+    const r = await fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: anon, Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) return null;
+    const u = await r.json();
+    return u && u.id ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+// All real (non-anonymous) accounts - used for broadcasts and new-card alerts.
+async function listAuthUsers(): Promise<any[]> {
+  const { url, key } = service();
+  if (!url || !key) return [];
+  const out: any[] = [];
+  for (let page = 1; page <= 50; page++) {
+    try {
+      const r = await fetch(`${url}/auth/v1/admin/users?page=${page}&per_page=1000`, {
+        headers: { apikey: key, Authorization: `Bearer ${key}` },
+      });
+      if (!r.ok) break;
+      const j = await r.json();
+      const users = (j && j.users) || [];
+      out.push(...users);
+      if (users.length < 1000) break;
+    } catch (e) {
+      console.error("listAuthUsers failed:", e);
+      break;
+    }
+  }
+  return out.filter((u) => u && u.id && !u.is_anonymous && u.email);
+}
+
+async function findAuthUserByEmail(email: string): Promise<any | null> {
+  const want = String(email || "").trim().toLowerCase();
+  if (!want) return null;
+  const users = await listAuthUsers();
+  return users.find((u) => String(u.email || "").toLowerCase() === want) || null;
+}
+
+function adminPinOk(body: any): boolean {
+  const expected = env("ADMIN_PANEL_PIN") || "114477";
+  return String((body && body.pin) || "") === expected;
+}
+
+async function insertNotifications(rows: any[]): Promise<number> {
+  let done = 0;
+  for (let i = 0; i < rows.length; i += 150) {
+    const chunk = rows.slice(i, i + 150);
+    const res = await sbSafe("user_notifications", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(chunk),
+    });
+    if (res !== null) done += chunk.length;
+  }
+  return done;
+}
 
 // ---------------------------------------------------------------- turnstile
 async function turnstileOk(token: string, ip: string): Promise<boolean> {
@@ -193,12 +297,14 @@ async function handleSend(body: any, ip: string) {
 
   let row: any = null;
   try {
+    const claimedUid = UUID_RE.test(String(body.userAuthId || "")) ? String(body.userAuthId) : null;
     const rows = await sb("game_challenges", {
       method: "POST",
       headers: { Prefer: "return=representation" },
       body: JSON.stringify({
         user_name: userName,
         user_email: email,
+        user_auth_id: claimedUid,
         game_key: gameKey,
         game_name: gameName,
         note,
@@ -288,10 +394,89 @@ async function handleTelegram(update: any) {
     return json({ ok: true });
   }
 
-  // callback_data: challenge:accept:<id> / challenge:decline:<id>
   const parts = data.split(":");
   const action = parts[1];
   const id = parts[2];
+
+  // ── notification reply reactions: notif:like:<replyId> / notif:dislike:<replyId>
+  if (parts[0] === "notif") {
+    if ((action !== "like" && action !== "dislike") || !UUID_RE.test(id || "")) {
+      await answer("Unknown action.");
+      return json({ ok: true });
+    }
+    let replyRow: any = null;
+    try {
+      const rows = await sb(`notification_replies?id=eq.${id}&limit=1`);
+      replyRow = Array.isArray(rows) ? rows[0] : null;
+    } catch (e) {
+      console.error("reply lookup failed:", e);
+    }
+    if (!replyRow) {
+      await answer("Reply not found.");
+      return json({ ok: true });
+    }
+    if (replyRow.admin_reaction) {
+      await answer(`Already handled (${replyRow.admin_reaction}).`);
+      return json({ ok: true });
+    }
+    const like = action === "like";
+    const nowIso = new Date().toISOString();
+    let claimedReply: any = null;
+    try {
+      const updated = await sb(`notification_replies?id=eq.${id}&admin_reaction=is.null`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          admin_acknowledged: true,
+          admin_reaction: action,
+          admin_replied_at: nowIso,
+        }),
+      });
+      claimedReply = Array.isArray(updated) ? updated[0] : updated;
+    } catch (e) {
+      console.error("reply claim failed:", e);
+    }
+    if (!claimedReply) {
+      await answer("This reply is already handled.");
+      return json({ ok: true });
+    }
+    const bodyText = reactionText(like);
+    try {
+      await sb("user_notifications", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          user_auth_id: replyRow.user_auth_id,
+          type: like ? "reply_like" : "reply_dislike",
+          title: like ? "Admin sent a Like" : "Admin sent a Dislike",
+          body: bodyText,
+          data: { reply_id: replyRow.id, notification_id: replyRow.notification_id, reaction: action },
+          is_read: false,
+          allow_reply: false,
+          reaction: action,
+        }),
+      });
+      await sb(`user_notifications?id=eq.${encodeURIComponent(replyRow.notification_id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ reaction: action }),
+      }).catch(() => {});
+    } catch (e) {
+      console.error("reaction notification failed:", e);
+    }
+    if (msgId) {
+      const base = String((msg && msg.text) || "Player reply").replace(/\n\nStatus:.*$/s, "");
+      await tgCall("editMessageText", {
+        chat_id: chatId,
+        message_id: msgId,
+        text: `${base}\n\nStatus: ${like ? "👍 Liked" : "👎 Disliked"} — the player got a notification.`,
+        reply_markup: { inline_keyboard: [] },
+      });
+    }
+    await answer(like ? "Sent a like to the player." : "Sent a dislike to the player.");
+    return json({ ok: true });
+  }
+
+  // callback_data: challenge:accept:<id> / challenge:decline:<id>
   if (parts[0] !== "challenge" || (action !== "accept" && action !== "decline") || !/^\d+$/.test(id || "")) {
     await answer("Unknown action.");
     return json({ ok: true });
@@ -338,6 +523,35 @@ async function handleTelegram(update: any) {
   const userName = row.user_name || "Player";
   const key = String(row.game_key || "").trim();
   const link = siteBase() + (key ? "games/" + encodeURIComponent(key) : "");
+  const accepted = status === "accepted";
+
+  // In-app notification for the challenged account (DB + Realtime).
+  try {
+    let targetUid: string = UUID_RE.test(String(row.user_auth_id || "")) ? String(row.user_auth_id) : "";
+    if (!targetUid && row.user_email) {
+      const acc = await findAuthUserByEmail(String(row.user_email));
+      if (acc && acc.id) targetUid = String(acc.id);
+    }
+    if (targetUid) {
+      await sb("user_notifications", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          user_auth_id: targetUid,
+          type: accepted ? "challenge_accept" : "challenge_decline",
+          title: accepted ? "Challenge Accepted" : "Challenge Declined",
+          body: challengeDecisionText(accepted, gameName),
+          data: { challenge_id: row.id, game_key: key, game_name: gameName, link, accepted },
+          is_read: false,
+          allow_reply: true,
+        }),
+      });
+    } else {
+      console.warn("challenge decision: no account found for", row.user_email);
+    }
+  } catch (e) {
+    console.error("challenge notification failed:", e);
+  }
 
   let mailOk = false;
   try {
@@ -394,6 +608,216 @@ async function handleTelegram(update: any) {
   return json({ ok: true });
 }
 
+// ------------------------------------------------ 3. welcome / welcome-back
+async function handleSession(req: Request) {
+  const user = await verifyJwt(req);
+  if (!user) return json({ ok: false, message: "Sign in required." }, 401);
+  const uid = String(user.id);
+  const name = userNameFrom(user);
+  try {
+    const welcomes = await sb(
+      `user_notifications?user_auth_id=eq.${uid}&type=eq.welcome&select=id&limit=1`,
+    );
+    if (!Array.isArray(welcomes) || welcomes.length === 0) {
+      await sb("user_notifications", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          user_auth_id: uid,
+          type: "welcome",
+          title: welcomeTitle(name),
+          body: welcomeBody(name),
+          data: { user_name: name },
+          is_read: false,
+          allow_reply: true,
+        }),
+      });
+      return json({ ok: true, type: "welcome" });
+    }
+    // welcome-back: once per sign-in. Supabase updates last_sign_in_at on
+    // every real sign-in, not on a simple page refresh.
+    const lastSignIn = user.last_sign_in_at ? new Date(user.last_sign_in_at).toISOString() : "";
+    if (lastSignIn) {
+      const backs = await sb(
+        `user_notifications?user_auth_id=eq.${uid}&type=eq.welcome_back&created_at=gte.${encodeURIComponent(lastSignIn)}&select=id&limit=1`,
+      );
+      if (Array.isArray(backs) && backs.length > 0) return json({ ok: true, type: "none" });
+    }
+    await sb("user_notifications", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        user_auth_id: uid,
+        type: "welcome_back",
+        title: `Welcome Back, ${name}!`,
+        body: welcomeBackBody(name),
+        data: { user_name: name },
+        is_read: false,
+        allow_reply: true,
+      }),
+    });
+    return json({ ok: true, type: "welcome_back" });
+  } catch (e) {
+    console.error("session welcome failed:", e);
+    return json({ ok: false, message: "Could not save the welcome message." }, 500);
+  }
+}
+
+// ------------------------------------------------- 4. player reply -> Telegram
+async function handleReply(body: any, req: Request) {
+  const user = await verifyJwt(req);
+  if (!user) return json({ ok: false, message: "Sign in required." }, 401);
+  const uid = String(user.id);
+  const notifId = String(body.notification_id || "");
+  const text = String(body.reply_text || "").trim().slice(0, 1000);
+  if (!UUID_RE.test(notifId)) return json({ ok: false, message: "Notification not found." }, 400);
+  if (!text) return json({ ok: false, message: "Write a reply first." }, 400);
+
+  let notif: any = null;
+  try {
+    const rows = await sb(
+      `user_notifications?id=eq.${notifId}&user_auth_id=eq.${uid}&select=*&limit=1`,
+    );
+    notif = Array.isArray(rows) ? rows[0] : null;
+  } catch (e) {
+    console.error("reply notification lookup failed:", e);
+  }
+  if (!notif) return json({ ok: false, message: "Notification not found." }, 404);
+  if (notif.allow_reply === false || notif.type === "reply_like" || notif.type === "reply_dislike") {
+    return json({ ok: false, message: "This notification does not accept replies." }, 403);
+  }
+
+  // light abuse guard: max 15 replies per account per 10 minutes
+  try {
+    const since = new Date(Date.now() - 10 * 60_000).toISOString();
+    const recent = await sb(
+      `notification_replies?user_auth_id=eq.${uid}&replied_at=gte.${since}&select=id`,
+    );
+    if (Array.isArray(recent) && recent.length >= 15) {
+      return json({ ok: false, message: "Too many replies. Try again in a few minutes." }, 429);
+    }
+  } catch (e) {
+    console.error("reply rate check failed:", e);
+  }
+
+  const playerName = userNameFrom(user);
+  const notifTitle = String(notif.title || "your");
+  let replyRow: any = null;
+  try {
+    const rows = await sb("notification_replies", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        notification_id: notifId,
+        user_auth_id: uid,
+        user_name: playerName,
+        notification_title: notifTitle,
+        reply_text: text,
+      }),
+    });
+    replyRow = Array.isArray(rows) ? rows[0] : rows;
+  } catch (e) {
+    console.error("reply insert failed:", e);
+    return json({ ok: false, message: "Could not save your reply." }, 502);
+  }
+  if (!replyRow || !replyRow.id) return json({ ok: false, message: "Could not save your reply." }, 502);
+
+  await sbSafe(`user_notifications?id=eq.${notifId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ replied: true, reply_text: text, replied_at: new Date().toISOString() }),
+  });
+
+  // Telegram message to the admin with inline reaction buttons.
+  let tgOk = false;
+  const tgToken = env("TELEGRAM_BOT_TOKEN");
+  const tgChat = env("TELEGRAM_ADMIN_CHAT_ID");
+  if (tgToken && tgChat) {
+    const sent = await tgCall("sendMessage", {
+      chat_id: tgChat,
+      text: `${playerName} Replayed on your ${notifTitle} Notification. Replayed Text is: ${text}`,
+      reply_markup: {
+        inline_keyboard: [[
+          { text: "Read and Like", callback_data: `notif:like:${replyRow.id}` },
+          { text: "Read and Dislike", callback_data: `notif:dislike:${replyRow.id}` },
+        ]],
+      },
+    });
+    const mid = sent && sent.ok && sent.result ? sent.result.message_id : null;
+    if (mid) {
+      tgOk = true;
+      await sbSafe(`notification_replies?id=eq.${replyRow.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          telegram_message_id: mid,
+          telegram_chat_id: String((sent.result.chat && sent.result.chat.id) || tgChat),
+        }),
+      });
+    } else {
+      console.error("telegram reply send failed:", sent ? JSON.stringify(sent).slice(0, 200) : "no answer");
+    }
+  }
+  return json({ ok: true, reply_id: replyRow.id, telegram: tgOk });
+}
+
+// ------------------------------------------------- 5. admin broadcast (all users)
+async function handleBroadcast(body: any, ip: string) {
+  if (!adminPinOk(body)) return json({ ok: false, message: "Wrong admin PIN." }, 401);
+  if (!(await turnstileOk(String(body.turnstileToken || ""), ip))) {
+    return json({ ok: false, message: "The human check did not pass - please try again." }, 400);
+  }
+  const raw = String(body.text || "").trim().slice(0, 2000);
+  if (!raw) return json({ ok: false, message: "Type a notification first." }, 400);
+  const cardNo = String(body.card_number || "").replace(/\D/g, "").slice(0, 6);
+
+  const users = await listAuthUsers();
+  if (!users.length) return json({ ok: true, count: 0, message: "No signed-in accounts yet." });
+
+  const rows = users.map((u) => {
+    const name = userNameFrom(u);
+    const first = name.split(/\s+/)[0] || name;
+    const text = raw
+      .replace(/<user_name>/gi, name)
+      .replace(/<first_name>/gi, first)
+      .replace(/<card_number>/gi, cardNo || "");
+    return {
+      user_auth_id: u.id,
+      type: "admin",
+      title: "Announcement",
+      body: text,
+      data: { source: "admin", card_number: cardNo || null },
+      is_read: false,
+      allow_reply: true,
+    };
+  });
+  const done = await insertNotifications(rows);
+  return json({ ok: true, count: done });
+}
+
+// ------------------------------------------------- 6. new anime card alert
+async function handleNewCard(body: any) {
+  if (!adminPinOk(body)) return json({ ok: false, message: "Wrong admin PIN." }, 401);
+  const n = String(body.card_number || "").replace(/\D/g, "");
+  if (!n) return json({ ok: false, message: "Card number missing." }, 400);
+  const animeName = String(body.anime_name || "").trim().slice(0, 160);
+  const text = newCardText(n, adminName());
+
+  const users = await listAuthUsers();
+  if (!users.length) return json({ ok: true, count: 0 });
+  const nowIso = new Date().toISOString();
+  const rows = users.map((u) => ({
+    user_auth_id: u.id,
+    type: "new_card",
+    title: `New Anime #${n} Added`,
+    body: text,
+    data: { card_number: Number(n), anime_name: animeName || null },
+    is_read: false,
+    allow_reply: true,
+    created_at: nowIso,
+  }));
+  const done = await insertNotifications(rows);
+  return json({ ok: true, count: done });
+}
+
 // --------------------------------------------------------------------- main
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -434,6 +858,30 @@ Deno.serve(async (req: Request) => {
     } catch (e) {
       console.error("challenge-admin failed:", e);
       return json({ ok: false, fallback: true, message: "Something went wrong. Please try again." }, 502);
+    }
+  }
+  if (body.action === "session") {
+    try { return await handleSession(req); } catch (e) {
+      console.error("session action failed:", e);
+      return json({ ok: false, message: "Something went wrong." }, 502);
+    }
+  }
+  if (body.action === "reply") {
+    try { return await handleReply(body, req); } catch (e) {
+      console.error("reply action failed:", e);
+      return json({ ok: false, message: "Something went wrong." }, 502);
+    }
+  }
+  if (body.action === "broadcast") {
+    try { return await handleBroadcast(body, ip); } catch (e) {
+      console.error("broadcast action failed:", e);
+      return json({ ok: false, message: "Broadcast failed." }, 502);
+    }
+  }
+  if (body.action === "new-card") {
+    try { return await handleNewCard(body); } catch (e) {
+      console.error("new-card action failed:", e);
+      return json({ ok: false, message: "New-card alert failed." }, 502);
     }
   }
   return json({ ok: false, message: "unknown action" }, 400);

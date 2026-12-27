@@ -49,6 +49,31 @@
   var CLICK2 = ['stop poking!', 'again?!', 'ouch!', 'hey!', 'not again!'];
   var GOODBYE = ['Bye!', 'See ya!', 'Later!', 'Ciao!', 'Adios!'];
   var LS_KEY = 'stickmen_cfg_v5';
+  /* --- Item 17: calmer swing + synchronized/funny login entry --- */
+  var REDUCE_MOTION = false;
+  try { REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+  var AUTH_STORAGE_FOUND = false, LOGGED_IN_NAME = '';
+  try {
+    for (var _sk = 0; _sk < localStorage.length; _sk++) {
+      var _keyName = localStorage.key(_sk);
+      if (_keyName && /^sb-.*-auth-token$/.test(_keyName)) {
+        var _rawTok = localStorage.getItem(_keyName);
+        if (_rawTok && _rawTok.length > 20 && _rawTok !== 'null') {
+          AUTH_STORAGE_FOUND = true;
+          try {
+            var _parsed = JSON.parse(_rawTok);
+            var _u = (_parsed && (_parsed.user || (_parsed.currentSession && _parsed.currentSession.user))) || null;
+            if (_u) {
+              var _md = _u.user_metadata || {};
+              LOGGED_IN_NAME = String(_md.first_name || _md.name || _md.full_name || _md.first || '').split(' ')[0] || '';
+            }
+          } catch (e) {}
+          break;
+        }
+      }
+    }
+  } catch (e) {}
+  var swingWelcomePending = AUTH_STORAGE_FOUND;
 
   var canvas = null, ctx = null;
   var stickmen = [];
@@ -1295,9 +1320,11 @@
   var SWING_ACTIONS = ['ts-wild', 'ts-look', 'ts-slip', 'ts-dizzy', 'ts-wave', 'ts-sparkle'];
   var SWING_REACTIONS = ['hey!', 'ouch!', 'hi!', 'lol', 'boing!', 'stop it!', 'wheee!'];
 
-  /* A calm visit: visible 10-12s, then away for 10-14s. No rapid flicker. */
-  var SWING_SHOW_MIN = 10000, SWING_SHOW_VAR = 2000;
-  var SWING_HIDE_MIN = 10000, SWING_HIDE_VAR = 4000;
+  /* A calm visit: visible ~16-20s, then away ~15-20s. Reduced motion and
+     slower messages/actions keep the swing from feeling spammy. */
+  var SWING_SHOW_MIN = 16000, SWING_SHOW_VAR = 4000;
+  var SWING_HIDE_MIN = 15000, SWING_HIDE_VAR = 5000;
+  var SWING_WELCOME_LINES = ['welcome back, senpai!', 'player 1 logged in!', 'ready to play?', "let's go, player!"];
 
   function randomizeSwing() {
     if (!swingEl) return;
@@ -1321,7 +1348,7 @@
     clearTimeout(swingBubbleTimer);
     swingBubbleTimer = null;
     clearTimeout(swingMsgTimer);
-    swingMsgTimer = setTimeout(function () { swingSay(5000); }, 5000);
+    swingMsgTimer = setTimeout(function () { swingSay(12000); }, 12000);
   }
   function swingSay(delay) {
     clearTimeout(swingMsgTimer);
@@ -1335,9 +1362,9 @@
         void b.offsetWidth;
         b.classList.add('ts-pop');
         clearTimeout(swingBubbleTimer);
-        swingBubbleTimer = setTimeout(hideSwingBubble, 2000);
-      } else swingSay(3000);
-    }, delay || 5000);
+        swingBubbleTimer = setTimeout(hideSwingBubble, 2300);
+      } else swingSay(7000);
+    }, delay || 12000);
   }
 
   function swingHide() {
@@ -1357,12 +1384,28 @@
     randomizeSwing();
     var b = swingEl.querySelector('.ts-bubble');
     if (b) b.classList.add('ts-bubble--hidden');
-    swingEl.classList.remove('ts-exit', 'ts-enter');
+    swingEl.classList.remove('ts-exit', 'ts-enter', 'ts-wait', 'ts-fun-entry');
     void swingEl.offsetWidth;
     swingEl.classList.add('ts-enter');
-    setTimeout(function () { if (swingEl) swingEl.classList.remove('ts-enter'); }, 2800);
+    var funny = swingWelcomePending || AUTH_STORAGE_FOUND;
+    if (funny) {
+      swingWelcomePending = false;
+      swingEl.classList.add('ts-fun-entry');
+      setTimeout(function () { if (swingEl) swingEl.classList.remove('ts-fun-entry'); }, 2900);
+      setTimeout(function () {
+        if (!swingEl || !b || swingEl.classList.contains('ts-exit')) return;
+        var line = LOGGED_IN_NAME ? ('welcome back, ' + LOGGED_IN_NAME + '!') : SWING_WELCOME_LINES[Math.floor(Math.random() * SWING_WELCOME_LINES.length)];
+        b.textContent = line;
+        b.classList.remove('ts-bubble--hidden', 'ts-pop');
+        void b.offsetWidth;
+        b.classList.add('ts-pop');
+        clearTimeout(swingBubbleTimer);
+        swingBubbleTimer = setTimeout(hideSwingBubble, 2600);
+      }, 2500);
+    }
+    setTimeout(function () { if (swingEl) swingEl.classList.remove('ts-enter'); }, 2900);
     clearTimeout(swingMsgTimer);
-    swingMsgTimer = setTimeout(function () { swingSay(5000); }, 5000);
+    swingMsgTimer = setTimeout(function () { swingSay(funny ? 11000 : 7000); }, funny ? 11000 : 7000);
     startSwingCycle();
   }
 
@@ -1370,7 +1413,7 @@
     if (document.getElementById('topSwing')) return;
     var el = document.createElement('div');
     el.id = 'topSwing';
-    el.className = 'top-swing ts-enter';
+    el.className = 'top-swing ts-wait';
     var col = SWING_COLORS[Math.floor(Math.random() * SWING_COLORS.length)];
     var outfit = OUTFITS[Math.floor(Math.random() * OUTFITS.length)];
     el.style.setProperty('--ts-color', col);
@@ -1419,22 +1462,19 @@
     syncPlace();
     window.addEventListener('popstate', syncPlace);
     setInterval(syncPlace, 2000);
-    setTimeout(function () { el.classList.remove('ts-enter'); }, 2800);
+    /* the swing waits hidden (ts-wait) and enters together with the
+       grounded stickmen after their 5s startup delay - see boot(). */
 
-    /* message bubbles: first one after 5s, visible 2s, then hidden.
-       Timers are global so they can be paused while the swing is away. */
-    swingSay(5000);
-
-    /* playful random actions */
+    /* playful random actions - slower and paused while hidden/exit/reduced-motion */
     function act() {
-      if (!document.hidden && !el.classList.contains('ts-exit')) {
+      if (!REDUCE_MOTION && !document.hidden && !el.classList.contains('ts-exit') && !el.classList.contains('ts-wait') && el.style.display !== 'none') {
         var a = SWING_ACTIONS[Math.floor(Math.random() * SWING_ACTIONS.length)];
         el.classList.add(a);
-        setTimeout(function () { el.classList.remove(a); }, 1000 + Math.random() * 900);
+        setTimeout(function () { el.classList.remove(a); }, 900 + Math.random() * 600);
       }
-      swingTimer = setTimeout(act, 3200 + Math.random() * 4200);
+      swingTimer = setTimeout(act, 10000 + Math.random() * 8000);
     }
-    swingTimer = setTimeout(act, 2600);
+    swingTimer = setTimeout(act, 12000);
 
     /* a click gets a reaction, just like the other stickmen */
     el.setAttribute('aria-hidden', 'false');
@@ -1449,10 +1489,10 @@
 
     /* the cycle starts together with the grounded stickmen, in boot() */
     setInterval(function () {
-      if (cfg.swingHidden || document.hidden || el.classList.contains('ts-exit')) return;
+      if (REDUCE_MOTION || cfg.swingHidden || document.hidden || el.classList.contains('ts-exit') || el.classList.contains('ts-wait')) return;
       el.classList.add('ts-retract');
-      setTimeout(function () { el.classList.remove('ts-retract'); }, 2400);
-    }, 26000);
+      setTimeout(function () { el.classList.remove('ts-retract'); }, 2200);
+    }, 46000);
   }
 
   function topSwingExit(on) {
@@ -1469,11 +1509,11 @@
       randomizeSwing();
       var b2 = swingEl.querySelector('.ts-bubble');
       if (b2) b2.classList.add('ts-bubble--hidden');
-      swingEl.classList.remove('ts-exit', 'ts-enter');
+      swingEl.classList.remove('ts-exit', 'ts-enter', 'ts-wait', 'ts-fun-entry');
       void swingEl.offsetWidth;
       swingEl.classList.add('ts-enter');
-      setTimeout(function () { if (swingEl) swingEl.classList.remove('ts-enter'); }, 2800);
-      swingMsgTimer = setTimeout(function () { swingSay(5000); }, 5000);
+      setTimeout(function () { if (swingEl) swingEl.classList.remove('ts-enter'); }, 2900);
+      swingMsgTimer = setTimeout(function () { swingSay(9000); }, 9000);
       startSwingCycle();
     }
   }
@@ -1481,13 +1521,25 @@
   function boot() {
     loadCfg();
     mountTopSwing();
-    if (cfg.count > 0) {
-      setTimeout(function () {
-        if (!suppressed) { mountCanvas(); initStickmen(); }
-        started = true;
-        if (!cfg.swingHidden) startSwingCycle();
-      }, 5000);
+    var entryStarted = false;
+    function beginEntries() {
+      if (entryStarted) return;
+      entryStarted = true;
+      /* swing and grounded stickmen enter together after the same 5s delay */
+      if (!cfg.swingHidden && swingEl) swingEnter();
+      if (!suppressed) { mountCanvas(); initStickmen(); }
+      started = true;
     }
+    if (cfg.count > 0 || !cfg.swingHidden) {
+      setTimeout(beginEntries, 5000);
+    }
+    /* an in-place login (no reload) replays a funnier, synchronized entry */
+    document.addEventListener('fardin:auth-changed', function () {
+      AUTH_STORAGE_FOUND = true;
+      swingWelcomePending = true;
+      if (cfg.swingHidden || !swingEl || !entryStarted) return;
+      swingEnter();
+    });
     mountControls();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

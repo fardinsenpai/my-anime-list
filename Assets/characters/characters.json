@@ -1,0 +1,966 @@
+{
+ "version": 1,
+ "count": 160,
+ "characters": [
+  {
+   "name": "Naruto Uzumaki",
+   "anime": "Naruto",
+   "role": "MAIN",
+   "img": "Assets/characters/c17.png"
+  },
+  {
+   "name": "Sasuke Uchiha",
+   "anime": "Naruto",
+   "role": "MAIN",
+   "img": "Assets/characters/c13.png"
+  },
+  {
+   "name": "Kakashi Hatake",
+   "anime": "Naruto",
+   "role": "MAIN",
+   "img": "Assets/characters/c85.png"
+  },
+  {
+   "name": "Sakura Haruno",
+   "anime": "Naruto",
+   "role": "MAIN",
+   "img": "Assets/characters/c145.png"
+  },
+  {
+   "name": "Itachi Uchiha",
+   "anime": "Naruto",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c14.png"
+  },
+  {
+   "name": "Rock Lee",
+   "anime": "Naruto",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c306.png"
+  },
+  {
+   "name": "Guy Might",
+   "anime": "Naruto",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c307.png"
+  },
+  {
+   "name": "Zabuza Momochi",
+   "anime": "Naruto",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c728.jpg"
+  },
+  {
+   "name": "Anko Mitarashi",
+   "anime": "Naruto",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c809.png"
+  },
+  {
+   "name": "Hinata Hyuuga",
+   "anime": "Naruto",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c1555.png"
+  },
+  {
+   "name": "Luffy Monkey",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c40.png"
+  },
+  {
+   "name": "Robin Nico",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c61.png"
+  },
+  {
+   "name": "Zoro Roronoa",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c62.png"
+  },
+  {
+   "name": "Franky",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c64.png"
+  },
+  {
+   "name": "Sanji",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c305.png"
+  },
+  {
+   "name": "Chopper Tony Tony",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c309.jpg"
+  },
+  {
+   "name": "Nami",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c723.png"
+  },
+  {
+   "name": "Usopp",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c724.jpg"
+  },
+  {
+   "name": "Brook",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c5627.png"
+  },
+  {
+   "name": "Jinbe",
+   "anime": "ONE PIECE",
+   "role": "MAIN",
+   "img": "Assets/characters/c18938.png"
+  },
+  {
+   "name": "Megumi Fushiguro",
+   "anime": "JUJUTSU KAISEN",
+   "role": "MAIN",
+   "img": "Assets/characters/c126635.png"
+  },
+  {
+   "name": "Yuuji Itadori",
+   "anime": "JUJUTSU KAISEN",
+   "role": "MAIN",
+   "img": "Assets/characters/c127212.png"
+  },
+  {
+   "name": "Satoru Gojou",
+   "anime": "JUJUTSU KAISEN",
+   "role": "MAIN",
+   "img": "Assets/characters/c127691.png"
+  },
+  {
+   "name": "Nobara Kugisaki",
+   "anime": "JUJUTSU KAISEN",
+   "role": "MAIN",
+   "img": "Assets/characters/c133700.png"
+  },
+  {
+   "name": "Suguru Getou",
+   "anime": "JUJUTSU KAISEN",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c133699.png"
+  },
+  {
+   "name": "Sukuna",
+   "anime": "JUJUTSU KAISEN",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c133701.png"
+  },
+  {
+   "name": "Mahito",
+   "anime": "JUJUTSU KAISEN",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c133702.png"
+  },
+  {
+   "name": "Kento Nanami",
+   "anime": "JUJUTSU KAISEN",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c133704.png"
+  },
+  {
+   "name": "Maki Zenin",
+   "anime": "JUJUTSU KAISEN",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c134167.png"
+  },
+  {
+   "name": "Mai Zenin",
+   "anime": "JUJUTSU KAISEN",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c134168.jpg"
+  },
+  {
+   "name": "Ibaraki-douji",
+   "anime": "Onigiri",
+   "role": "MAIN",
+   "img": "Assets/characters/c136338.jpg"
+  },
+  {
+   "name": "Shizuka Gozen",
+   "anime": "Onigiri",
+   "role": "MAIN",
+   "img": "Assets/characters/c136340.jpg"
+  },
+  {
+   "name": "Yoshitsune",
+   "anime": "Onigiri",
+   "role": "MAIN",
+   "img": "Assets/characters/c136341.png"
+  },
+  {
+   "name": "Amaterasu",
+   "anime": "Onigiri",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136339.jpg"
+  },
+  {
+   "name": "Kaguya",
+   "anime": "Onigiri",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136342.jpg"
+  },
+  {
+   "name": "Veronica",
+   "anime": "Onigiri",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136542.jpg"
+  },
+  {
+   "name": "Uzume",
+   "anime": "Onigiri",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136543.jpg"
+  },
+  {
+   "name": "Sakura",
+   "anime": "Onigiri",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136546.jpg"
+  },
+  {
+   "name": "Eren Yeager",
+   "anime": "Attack on Titan",
+   "role": "MAIN",
+   "img": "Assets/characters/c40882.jpg"
+  },
+  {
+   "name": "Mikasa Ackerman",
+   "anime": "Attack on Titan",
+   "role": "MAIN",
+   "img": "Assets/characters/c40881.png"
+  },
+  {
+   "name": "Armin Arlert",
+   "anime": "Attack on Titan",
+   "role": "MAIN",
+   "img": "Assets/characters/c46494.png"
+  },
+  {
+   "name": "Levi",
+   "anime": "Attack on Titan",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c45627.png"
+  },
+  {
+   "name": "Sasha Blouse",
+   "anime": "Attack on Titan",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c45887.jpg"
+  },
+  {
+   "name": "Reiner Braun",
+   "anime": "Attack on Titan",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c46484.png"
+  },
+  {
+   "name": "Connie Springer",
+   "anime": "Attack on Titan",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c46486.png"
+  },
+  {
+   "name": "Bertolt Hoover",
+   "anime": "Attack on Titan",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c46488.jpg"
+  },
+  {
+   "name": "Annie Leonhart",
+   "anime": "Attack on Titan",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c46490.jpg"
+  },
+  {
+   "name": "Hannes",
+   "anime": "Attack on Titan",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c46492.jpg"
+  },
+  {
+   "name": "L Lawliet",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c71.png"
+  },
+  {
+   "name": "Ryuk",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c75.jpg"
+  },
+  {
+   "name": "Light Yagami",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c80.png"
+  },
+  {
+   "name": "Mihael Keehl",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c463.png"
+  },
+  {
+   "name": "Nate River",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c464.jpg"
+  },
+  {
+   "name": "Misa Amane",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c835.png"
+  },
+  {
+   "name": "Touta Matsuda",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c1906.png"
+  },
+  {
+   "name": "Souichirou Yagami",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c1927.jpg"
+  },
+  {
+   "name": "Shuuichi Aizawa",
+   "anime": "Death Note",
+   "role": "MAIN",
+   "img": "Assets/characters/c3767.png"
+  },
+  {
+   "name": "Teru Mikami",
+   "anime": "Death Note",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c1904.jpg"
+  },
+  {
+   "name": "Killua Zoldyck",
+   "anime": "Hunter x Hunter",
+   "role": "MAIN",
+   "img": "Assets/characters/c27.jpg"
+  },
+  {
+   "name": "Kurapika",
+   "anime": "Hunter x Hunter",
+   "role": "MAIN",
+   "img": "Assets/characters/c28.png"
+  },
+  {
+   "name": "Leorio Paradinight",
+   "anime": "Hunter x Hunter",
+   "role": "MAIN",
+   "img": "Assets/characters/c29.jpg"
+  },
+  {
+   "name": "Gon Freecss",
+   "anime": "Hunter x Hunter",
+   "role": "MAIN",
+   "img": "Assets/characters/c30.jpg"
+  },
+  {
+   "name": "Ging Freecss",
+   "anime": "Hunter x Hunter",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c26.jpg"
+  },
+  {
+   "name": "Hisoka Morow",
+   "anime": "Hunter x Hunter",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c31.png"
+  },
+  {
+   "name": "Illumi Zoldyck",
+   "anime": "Hunter x Hunter",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c57.png"
+  },
+  {
+   "name": "Chrollo Lucilfer",
+   "anime": "Hunter x Hunter",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c58.jpg"
+  },
+  {
+   "name": "Zeno Zoldyck",
+   "anime": "Hunter x Hunter",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c59.png"
+  },
+  {
+   "name": "Silva Zoldyck",
+   "anime": "Hunter x Hunter",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c60.jpg"
+  },
+  {
+   "name": "Edward Elric",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "MAIN",
+   "img": "Assets/characters/c11.jpg"
+  },
+  {
+   "name": "Alphonse Elric",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "MAIN",
+   "img": "Assets/characters/c12.jpg"
+  },
+  {
+   "name": "Winry Rockbell",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c63.jpg"
+  },
+  {
+   "name": "Pinako Rockbell",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c65.png"
+  },
+  {
+   "name": "Scar",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c66.png"
+  },
+  {
+   "name": "Izumi Curtis",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c67.png"
+  },
+  {
+   "name": "Roy Mustang",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c68.png"
+  },
+  {
+   "name": "Maes Hughes",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c69.png"
+  },
+  {
+   "name": "Riza Hawkeye",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c70.png"
+  },
+  {
+   "name": "Greed",
+   "anime": "Fullmetal Alchemist: Brotherhood",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c351.jpg"
+  },
+  {
+   "name": "Denji",
+   "anime": "Chainsaw Man",
+   "role": "MAIN",
+   "img": "Assets/characters/c130102.png"
+  },
+  {
+   "name": "Power",
+   "anime": "Chainsaw Man",
+   "role": "MAIN",
+   "img": "Assets/characters/c137079.png"
+  },
+  {
+   "name": "Makima",
+   "anime": "Chainsaw Man",
+   "role": "MAIN",
+   "img": "Assets/characters/c137080.png"
+  },
+  {
+   "name": "Aki Hayakawa",
+   "anime": "Chainsaw Man",
+   "role": "MAIN",
+   "img": "Assets/characters/c137081.png"
+  },
+  {
+   "name": "Pochita",
+   "anime": "Chainsaw Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c170266.png"
+  },
+  {
+   "name": "Himeno",
+   "anime": "Chainsaw Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c144596.png"
+  },
+  {
+   "name": "Kishibe",
+   "anime": "Chainsaw Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c144593.png"
+  },
+  {
+   "name": "Kobeni Higashiyama",
+   "anime": "Chainsaw Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c144594.png"
+  },
+  {
+   "name": "Hirokazu Arai ",
+   "anime": "Chainsaw Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c174263.png"
+  },
+  {
+   "name": "Samurai Sword",
+   "anime": "Chainsaw Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c157241.jpg"
+  },
+  {
+   "name": "Jin-U Seong",
+   "anime": "Solo Leveling",
+   "role": "MAIN",
+   "img": "Assets/characters/c129928.png"
+  },
+  {
+   "name": "Ju-Hui Lee",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136074.png"
+  },
+  {
+   "name": "Jin-Ho Yu",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136076.jpg"
+  },
+  {
+   "name": "Hae-In Cha",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c138789.png"
+  },
+  {
+   "name": "Yun-Ho Baek",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136077.png"
+  },
+  {
+   "name": "Jin-Cheol U",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136819.png"
+  },
+  {
+   "name": "Jong-In Choi",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c138794.png"
+  },
+  {
+   "name": "Chi-Yul Song",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c136073.png"
+  },
+  {
+   "name": "Jin-A Seong",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c138791.png"
+  },
+  {
+   "name": "Geon-Hui Go",
+   "anime": "Solo Leveling",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c138792.png"
+  },
+  {
+   "name": "Yoichi Isagi",
+   "anime": "BLUE LOCK",
+   "role": "MAIN",
+   "img": "Assets/characters/c140856.png"
+  },
+  {
+   "name": "Meguru Bachira",
+   "anime": "BLUE LOCK",
+   "role": "MAIN",
+   "img": "Assets/characters/c162213.png"
+  },
+  {
+   "name": "Rensuke Kunigami",
+   "anime": "BLUE LOCK",
+   "role": "MAIN",
+   "img": "Assets/characters/c162214.png"
+  },
+  {
+   "name": "Hyouma Chigiri",
+   "anime": "BLUE LOCK",
+   "role": "MAIN",
+   "img": "Assets/characters/c167444.png"
+  },
+  {
+   "name": "Anri Teieri",
+   "anime": "BLUE LOCK",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c169405.png"
+  },
+  {
+   "name": "Seishirou Nagi",
+   "anime": "BLUE LOCK",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c162969.png"
+  },
+  {
+   "name": "Jinpachi Ego",
+   "anime": "BLUE LOCK",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c140857.png"
+  },
+  {
+   "name": "Shouei Barou",
+   "anime": "BLUE LOCK",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c169401.png"
+  },
+  {
+   "name": "Reo Mikage",
+   "anime": "BLUE LOCK",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c169394.png"
+  },
+  {
+   "name": "Rin Itoshi",
+   "anime": "BLUE LOCK",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c169395.png"
+  },
+  {
+   "name": "Loid Forger",
+   "anime": "SPY x FAMILY",
+   "role": "MAIN",
+   "img": "Assets/characters/c138101.png"
+  },
+  {
+   "name": "Yor Forger",
+   "anime": "SPY x FAMILY",
+   "role": "MAIN",
+   "img": "Assets/characters/c138102.png"
+  },
+  {
+   "name": "Anya Forger",
+   "anime": "SPY x FAMILY",
+   "role": "MAIN",
+   "img": "Assets/characters/c138100.png"
+  },
+  {
+   "name": "Narrator",
+   "anime": "SPY x FAMILY",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c36309.jpg"
+  },
+  {
+   "name": "Becky Blackbell",
+   "anime": "SPY x FAMILY",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c150423.jpg"
+  },
+  {
+   "name": "Damian Desmond",
+   "anime": "SPY x FAMILY",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c150424.png"
+  },
+  {
+   "name": "Yuuri Briar",
+   "anime": "SPY x FAMILY",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c150425.jpg"
+  },
+  {
+   "name": "Sylvia Sherwood",
+   "anime": "SPY x FAMILY",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c157887.png"
+  },
+  {
+   "name": "Franky Franklin",
+   "anime": "SPY x FAMILY",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c157888.png"
+  },
+  {
+   "name": "Henry Henderson",
+   "anime": "SPY x FAMILY",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c180190.jpg"
+  },
+  {
+   "name": "Izuku Midoriya",
+   "anime": "My Hero Academia",
+   "role": "MAIN",
+   "img": "Assets/characters/c89028.png"
+  },
+  {
+   "name": "Katsuki Bakugou",
+   "anime": "My Hero Academia",
+   "role": "MAIN",
+   "img": "Assets/characters/c88892.png"
+  },
+  {
+   "name": "Ochako Uraraka",
+   "anime": "My Hero Academia",
+   "role": "MAIN",
+   "img": "Assets/characters/c89221.png"
+  },
+  {
+   "name": "Toshinori Yagi",
+   "anime": "My Hero Academia",
+   "role": "MAIN",
+   "img": "Assets/characters/c89224.jpg"
+  },
+  {
+   "name": "Shouto Todoroki",
+   "anime": "My Hero Academia",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c89220.png"
+  },
+  {
+   "name": "Tenya Iida",
+   "anime": "My Hero Academia",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c89222.png"
+  },
+  {
+   "name": "Tsuyu Asui",
+   "anime": "My Hero Academia",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c89223.png"
+  },
+  {
+   "name": "Shouta Aizawa",
+   "anime": "My Hero Academia",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c89225.png"
+  },
+  {
+   "name": "Tomura Shigaraki",
+   "anime": "My Hero Academia",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c89226.jpg"
+  },
+  {
+   "name": "Nomu (U.S.J.)",
+   "anime": "My Hero Academia",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c89240.png"
+  },
+  {
+   "name": "Takemichi Hanagaki",
+   "anime": "Tokyo Revengers",
+   "role": "MAIN",
+   "img": "Assets/characters/c145342.png"
+  },
+  {
+   "name": "Manjirou Sano",
+   "anime": "Tokyo Revengers",
+   "role": "MAIN",
+   "img": "Assets/characters/c145341.png"
+  },
+  {
+   "name": "Ken Ryuuguji",
+   "anime": "Tokyo Revengers",
+   "role": "MAIN",
+   "img": "Assets/characters/c145345.png"
+  },
+  {
+   "name": "Hinata Tachibana",
+   "anime": "Tokyo Revengers",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c138453.png"
+  },
+  {
+   "name": "Keisuke Baji",
+   "anime": "Tokyo Revengers",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c145343.jpg"
+  },
+  {
+   "name": "Chifuyu Matsuno",
+   "anime": "Tokyo Revengers",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c145344.png"
+  },
+  {
+   "name": "Takashi Mitsuya",
+   "anime": "Tokyo Revengers",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c167841.jpg"
+  },
+  {
+   "name": "Naoto Tachibana",
+   "anime": "Tokyo Revengers",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c167843.jpg"
+  },
+  {
+   "name": "Kazutora Hanemiya",
+   "anime": "Tokyo Revengers",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c167846.jpg"
+  },
+  {
+   "name": "Nahoya Kawata",
+   "anime": "Tokyo Revengers",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c168679.jpg"
+  },
+  {
+   "name": "Saitama",
+   "anime": "One-Punch Man",
+   "role": "MAIN",
+   "img": "Assets/characters/c73935.jpg"
+  },
+  {
+   "name": "Genos",
+   "anime": "One-Punch Man",
+   "role": "MAIN",
+   "img": "Assets/characters/c73979.jpg"
+  },
+  {
+   "name": "Onsoku no Sonic",
+   "anime": "One-Punch Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c74167.png"
+  },
+  {
+   "name": "Bang ",
+   "anime": "One-Punch Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c81141.png"
+  },
+  {
+   "name": "Tatsumaki",
+   "anime": "One-Punch Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c81929.png"
+  },
+  {
+   "name": "Sneck",
+   "anime": "One-Punch Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c75460.png"
+  },
+  {
+   "name": "Genus Hakase",
+   "anime": "One-Punch Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c8060.jpg"
+  },
+  {
+   "name": "Juu Ou",
+   "anime": "One-Punch Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c8061.jpg"
+  },
+  {
+   "name": "Butagami",
+   "anime": "One-Punch Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c8841.jpg"
+  },
+  {
+   "name": "Zeniru",
+   "anime": "One-Punch Man",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c11830.jpg"
+  },
+  {
+   "name": "Shouyou Hinata",
+   "anime": "HAIKYU!!",
+   "role": "MAIN",
+   "img": "Assets/characters/c64769.png"
+  },
+  {
+   "name": "Tobio Kageyama",
+   "anime": "HAIKYU!!",
+   "role": "MAIN",
+   "img": "Assets/characters/c64771.png"
+  },
+  {
+   "name": "Yuu Nishinoya",
+   "anime": "HAIKYU!!",
+   "role": "MAIN",
+   "img": "Assets/characters/c67327.jpg"
+  },
+  {
+   "name": "Kiyoko Shimizu",
+   "anime": "HAIKYU!!",
+   "role": "MAIN",
+   "img": "Assets/characters/c67689.png"
+  },
+  {
+   "name": "Koushi Sugawara",
+   "anime": "HAIKYU!!",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c67321.png"
+  },
+  {
+   "name": "Daichi Sawamura",
+   "anime": "HAIKYU!!",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c67323.png"
+  },
+  {
+   "name": "Ryuunosuke Tanaka",
+   "anime": "HAIKYU!!",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c67325.jpg"
+  },
+  {
+   "name": "Kei Tsukishima",
+   "anime": "HAIKYU!!",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c67329.png"
+  },
+  {
+   "name": "Chikara Ennoshita",
+   "anime": "HAIKYU!!",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c67331.png"
+  },
+  {
+   "name": "Asahi Azumane",
+   "anime": "HAIKYU!!",
+   "role": "SUPPORTING",
+   "img": "Assets/characters/c67333.png"
+  },
+  {
+   "name": "Kazuto Kirigaya",
+   "anime": "Sword Art Online",
+   "role": "MAIN",
+   "img": "Assets/characters/c36765.png"
+  },
+  {
+   "name": "Asuna Yuuki",
+   "anime": "Sword Art Online",
+   "role": "MAIN",
+   "img": "Assets/characters/c36828.png"
+  }
+ ]
+}

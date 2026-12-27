@@ -1209,3 +1209,56 @@
   .tl2-chip-num { font-size: 8px; }
 }
 
+/* Unranked pool cards use the exact same card scale as the tier cards.
+   Previously the pool was a flex-wrap box where the later `width:100%`
+   chip rule made every unranked card stretch to the full width. */
+.tl2-pool {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 8px;
+  width: 100%;
+  max-height: none !important;
+  overflow: visible !important;
+  padding-right: 0;
+  box-sizing: border-box;
+}
+.tl2-pool .tl2-chip {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex: none;
+  margin: 0;
+  box-sizing: border-box;
+}
+.tl2-pool .tl2-chip > img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+@media (max-width: 760px) {
+  .tl2-pool {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .tl2-pool .tl2-chip { padding: 4px 3px 5px; }
+}
+
+
+/* Item 17: swing waits hidden until it syncs with stickmen, playful login entry */
+.top-swing.ts-wait { pointer-events: none; }
+.top-swing.ts-wait .ts-rig { opacity: 0; transform: translateY(-120%); }
+.top-swing.ts-wait .ts-bubble { opacity: 0; visibility: hidden; }
+.top-swing.ts-fun-entry .ts-rig {
+  animation: tsDrop 2.2s cubic-bezier(.2,.9,.3,1) both, tsFunBounce .55s ease-in-out 2.3s 3;
+}
+@keyframes tsFunBounce {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(10deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-swing.ts-fun-entry .ts-rig { animation: none !important; }
+}

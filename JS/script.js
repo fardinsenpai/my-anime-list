@@ -48,7 +48,7 @@ var GAMES_SCRIPTS = [
   'JS/game-data-facts.js?v=202612150009',
   'JS/game-data-new.js?v=202612250001',
   'JS/uid-system.js?v=202612240005',
-  'JS/anime-games.js?v=202612260004'
+  'JS/anime-games.js?v=202612270013'
 ];
 function loadQuestScripts() {
   if (typeof QUEST_ANIME_LIST !== 'undefined' && typeof QUEST_BANK !== 'undefined') return Promise.resolve();
@@ -792,6 +792,9 @@ window.addEventListener('popstate', function () {
       closeWaifus();
       hideAllSections();
       hotTakesContainer.style.display = 'block';
+      try {
+        if (window.FardinBotCheck) window.FardinBotCheck.mount(document.getElementById('htTurnstile'), 'hot-takes');
+      } catch (e) {}
       const mainTitle = document.querySelector('.header h1');
       if (mainTitle) mainTitle.style.display = '';
       if (mainTitle) {
@@ -878,11 +881,128 @@ window.addEventListener('popstate', function () {
 // SUGGESTION PANEL
 // ===============================
 
+/* ═══ Cloudflare Turnstile bot-check helper (Hot Takes + Suggestions) ═══ */
+var FARDIN_TURNSTILE_KEY = '0x4AAAAAAFdDwRBQYy3Tl_Od';
+var FARDIN_TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+(function () {
+  var handles = {};
+  function loadScript(cb) {
+    if (window.turnstile) { cb(true); return; }
+    var s = document.getElementById('fardinTurnstileScript');
+    if (!s) {
+      s = document.createElement('script');
+      s.id = 'fardinTurnstileScript';
+      s.src = FARDIN_TURNSTILE_SRC;
+      s.async = true; s.defer = true;
+      s.onload = function () { cb(!!window.turnstile); };
+      s.onerror = function () { cb(false); };
+      (document.head || document.documentElement).appendChild(s);
+      return;
+    }
+    var tries = 0;
+    (function wait() {
+      if (window.turnstile) { cb(true); return; }
+      if (tries++ > 60) { cb(false); return; }
+      setTimeout(wait, 150);
+    })();
+  }
+  function mount(el, key) {
+    if (!el) return null;
+    if (handles[key]) return handles[key];
+    var handle = {
+      el: el, token: '', available: false, loading: true, mounted: false, widgetId: null,
+      reset: function () {
+        handle.token = '';
+        if (handle.mounted && window.turnstile && handle.widgetId != null) {
+          try { window.turnstile.reset(handle.widgetId); } catch (e) {}
+        }
+      }
+    };
+    handles[key] = handle;
+    loadScript(function (ok) {
+      handle.loading = false;
+      handle.available = !!ok && !!window.turnstile;
+      if (!handle.available) {
+        el.innerHTML = '<span class="bot-check-offline">Bot check unavailable right now \u2014 you can still submit.</span>';
+        return;
+      }
+      try {
+        handle.widgetId = window.turnstile.render(el, {
+          sitekey: FARDIN_TURNSTILE_KEY,
+          theme: 'dark',
+          callback: function (token) { handle.token = token || ''; },
+          'expired-callback': function () { handle.token = ''; },
+          'error-callback': function () { handle.token = ''; }
+        });
+        handle.mounted = true;
+        el.setAttribute('data-mounted', '1');
+      } catch (e) {
+        handle.available = false;
+        el.innerHTML = '<span class="bot-check-offline">Bot check unavailable right now \u2014 you can still submit.</span>';
+      }
+    });
+    return handle;
+  }
+  window.FardinBotCheck = { mount: mount };
+})();
+
 const suggestionPanel = document.getElementById("suggestionPanel");
 
 function openSuggestion() {
   suggestionPanel.classList.add("open");
+  try {
+    if (window.FardinBotCheck) window.FardinBotCheck.mount(document.getElementById('sugTurnstile'), 'suggestion');
+  } catch (e) {}
 }
+
+/* Suggestion form: Turnstile check + AJAX submit to the same Formspree inbox */
+(function () {
+  var form = document.querySelector('.suggestion-form');
+  if (!form) return;
+  var status = document.getElementById('sugStatus');
+  function ensureBot() {
+    return window.FardinBotCheck ? window.FardinBotCheck.mount(document.getElementById('sugTurnstile'), 'suggestion') : null;
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var bot = ensureBot();
+    if (bot) {
+      if (bot.loading) {
+        if (status) { status.textContent = 'Loading the human check\u2026'; status.className = 'sug-status is-bad'; }
+        return;
+      }
+      if (bot.available && !bot.token) {
+        if (status) { status.textContent = 'Please complete the Cloudflare human check first.'; status.className = 'sug-status is-bad'; }
+        return;
+      }
+    }
+    var nameEl = form.querySelector('[name="username"]');
+    var animeEl = form.querySelector('[name="anime"]');
+    if (!nameEl || !String(nameEl.value || '').trim() || !animeEl || !String(animeEl.value || '').trim()) {
+      if (status) { status.textContent = 'Please fill in your name and the anime name.'; status.className = 'sug-status is-bad'; }
+      return;
+    }
+    if (status) { status.textContent = 'Sending suggestion\u2026'; status.className = 'sug-status'; }
+    var btn = form.querySelector('.send-btn');
+    if (btn) btn.disabled = true;
+    fetch(form.action, {
+      method: 'POST',
+      body: new FormData(form),
+      headers: { Accept: 'application/json' }
+    }).then(function (r) {
+      if (!r.ok) throw new Error('request failed');
+      return r;
+    }).then(function () {
+      if (status) { status.textContent = 'Suggestion sent! Thank you.'; status.className = 'sug-status is-ok'; }
+      form.reset();
+      if (bot) bot.reset();
+    }).catch(function () {
+      if (status) { status.textContent = 'Could not send right now. Please try again.'; status.className = 'sug-status is-bad'; }
+    }).then(function () {
+      if (btn) btn.disabled = false;
+    });
+  });
+})();
 
 function closeSuggestion() {
   suggestionPanel.classList.remove("open");
@@ -6671,6 +6791,11 @@ document.addEventListener('click', function(e) {
         popover: { title: '🔐 Sign in (optional)', description: 'Tap <strong>Sign in</strong> here to log in with Google, or with an email and password. An account is what saves things to the cloud: <strong>your wish list, your game scores and the leaderboards, hot takes and the AI chat history</strong>.<br><br>Browsing, searching, the tour and every game screen work without it — but a score only reaches the board when you are signed in.', side: 'bottom' }
       },
       {
+        element: '#topNotifBtn',
+        guide: 'Komi',
+        popover: { title: '🔔 Notifications', description: 'This bell is your notification center. A red badge shows how many messages are unread. Open it to read welcome messages, new anime card alerts, announcements from Fardin, and answers to your game challenges.<br><br>You can <strong>Reply</strong> under a notification (it goes to Fardin on Telegram), <strong>Delete</strong> it, or wait for the live popup — a quick game-style toast appears in the top corner and closes itself after 3 seconds.', side: 'bottom' }
+      },
+      {
         element: '#nowStrip',
         guide: 'Frieren',
         popover: { title: '\u25B6 Currently Watching & Reading', description: 'This strip shows what Fardin is watching and reading right now, pulled from his own tracker.', side: 'bottom' }
@@ -8269,6 +8394,18 @@ document.addEventListener('click', function(e) {
     })[0];
     if (dupe) { htToast('Already posted', 'You posted that exact take a minute ago.', 'warning'); return; }
 
+    /* Cloudflare Turnstile human check (gracefully skipped only if the
+       widget script is blocked/unavailable, e.g. offline). */
+    var htBotEl = document.getElementById('htTurnstile');
+    var htBot = window.FardinBotCheck ? window.FardinBotCheck.mount(htBotEl, 'hot-takes') : null;
+    if (htBot) {
+      if (htBot.loading) { htToast('One moment', 'Loading the human check\u2026', 'warning'); return; }
+      if (htBot.available && !htBot.token) {
+        htToast('Human check', 'Please complete the Cloudflare bot check first.', 'warning');
+        return;
+      }
+    }
+
     var av = htMyAvatar();
     var entry = {
       userName: name,
@@ -8333,6 +8470,7 @@ document.addEventListener('click', function(e) {
       htToast('Saved on this device', 'Cloud sync failed - your take is kept here and will show when the connection is back.', 'warning');
     }).then(function() {
       if (submitBtn) submitBtn.disabled = false;
+      if (htBot) htBot.reset();
     });
   }
 
@@ -8492,8 +8630,12 @@ document.addEventListener('click', function(e) {
     var size = Math.random() * 40 + 30;
     ripple.style.width = size + 'px';
     ripple.style.height = size + 'px';
-    ripple.style.left = e.pageX - size / 2 + 'px';
-    ripple.style.top = e.pageY - size / 2 + 'px';
+    /* .ripple is position:fixed, so use viewport coordinates (pageX/pageY
+       included the scroll offset and drew the glow far below the tap). */
+    var px = (e.clientX != null ? e.clientX : e.pageX) - size / 2;
+    var py = (e.clientY != null ? e.clientY : e.pageY) - size / 2;
+    ripple.style.left = px + 'px';
+    ripple.style.top = py + 'px';
     document.body.appendChild(ripple);
     setTimeout(function() { ripple.remove(); }, 700);
   });
@@ -11417,6 +11559,7 @@ function authUserFrom(session) {
   return {
     id: u.id || '',
     email: u.email || '',
+    contactEmail: String(m.contact_email || '').trim(),
     phone: phone,
     // names are always shown in CAPITALS, whoever they signed in with
     name: String(full || first || '').toUpperCase(),
@@ -11530,8 +11673,19 @@ function renderAccountUI() {
     if (popMail) {
       var mailTxt = AUTH_USER.phone || AUTH_USER.email || '';
       if (String(mailTxt).indexOf(PHONE_SUFFIX) > -1) mailTxt = String(mailTxt).replace(PHONE_SUFFIX, '');   // show the number, not the internal id
+      if (AUTH_USER.contactEmail && mailTxt.indexOf(AUTH_USER.contactEmail) === -1) {
+        mailTxt += '  \u00b7  ' + AUTH_USER.contactEmail;
+      }
       popMail.textContent = mailTxt;
     }
+    /* Add Email: only mobile-login accounts (internal @phone.fardinanimehub.com
+       address, no real email bound yet) see this option. */
+    var addEmailBtn = document.getElementById('accountAddEmailBtn');
+    var isPhoneLogin = String(AUTH_USER.email || '').indexOf(PHONE_SUFFIX) > -1;
+    var needsEmail = isPhoneLogin && !AUTH_USER.contactEmail;
+    if (addEmailBtn) addEmailBtn.hidden = !needsEmail;
+    var emailEd = document.getElementById('accountEmailEditor');
+    if (emailEd && !needsEmail) emailEd.hidden = true;
     paintAccountAvatar(popAv);
     if (popUid) {
       popUid.hidden = false;
@@ -11570,6 +11724,10 @@ function renderAccountUI() {
     if (txt) txt.textContent = 'Sign in';
     if (popUid) { popUid.hidden = true; popUid.textContent = ''; }
     if (pop) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    var addEmailBtnOff = document.getElementById('accountAddEmailBtn');
+    if (addEmailBtnOff) addEmailBtnOff.hidden = true;
+    var emailEdOff = document.getElementById('accountEmailEditor');
+    if (emailEdOff) emailEdOff.hidden = true;
   }
 }
 
@@ -11964,6 +12122,74 @@ async function saveAccountNameFromEditor() {
       var ed = document.getElementById('accountNameEditor');
       if (ed && !ed.hidden) ed.hidden = true;
     }, 750);
+  } catch (e4) {
+    if (msg) { msg.textContent = 'Could not save: ' + ((e4 && e4.message) || 'Supabase request failed'); msg.className = 'account-pop-msg is-error'; }
+    inp.disabled = false;
+    btn.disabled = false;
+  }
+}
+
+/* ---- Add Email for mobile-login accounts (item 10) ---- */
+function resetAccountEmailEditor() {
+  var ed = document.getElementById('accountEmailEditor');
+  var inp = document.getElementById('accountEmailInput');
+  var msg = document.getElementById('accountEmailMsg');
+  var btn = document.getElementById('accountEmailSaveBtn');
+  if (ed) ed.hidden = true;
+  if (inp) { inp.value = ''; inp.disabled = false; }
+  if (btn) btn.disabled = false;
+  if (msg) { msg.textContent = ''; msg.className = 'account-pop-msg'; }
+}
+function openAccountEmailEditor() {
+  if (!AUTH_USER) return;
+  var ed = document.getElementById('accountEmailEditor');
+  var inp = document.getElementById('accountEmailInput');
+  var msg = document.getElementById('accountEmailMsg');
+  if (!ed || !inp) return;
+  ed.hidden = false;
+  inp.disabled = false;
+  if (msg) { msg.textContent = ''; msg.className = 'account-pop-msg'; }
+  setTimeout(function () { try { inp.focus(); } catch (e) {} }, 30);
+}
+async function saveAccountEmailFromEditor() {
+  if (!AUTH_USER) { setAccountPopNote('Sign in first to add an email.', 'error'); return; }
+  var inp = document.getElementById('accountEmailInput');
+  var btn = document.getElementById('accountEmailSaveBtn');
+  var msg = document.getElementById('accountEmailMsg');
+  if (!inp || !btn) return;
+  var email = String(inp.value || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    if (msg) { msg.textContent = 'Enter a valid email address.'; msg.className = 'account-pop-msg is-error'; }
+    try { inp.focus(); } catch (e) {}
+    return;
+  }
+  btn.disabled = true;
+  inp.disabled = true;
+  if (msg) { msg.textContent = 'Saving to Supabase\u2026'; msg.className = 'account-pop-msg'; }
+  try {
+    var c = authClient();
+    if (!c) throw new Error('Supabase is not available right now.');
+    var sessRes = await c.auth.getSession();
+    var session = sessRes && sessRes.data && sessRes.data.session;
+    if (!session || !session.user) throw new Error('Your session expired \u2014 sign in again.');
+    var meta = Object.assign({}, session.user.user_metadata || {}, {
+      contact_email: email,
+      email: email
+    });
+    /* Bind the real email to the mobile account in Supabase Auth (metadata is
+       always stored even when Supabase asks for email confirmation first). */
+    var upd = await c.auth.updateUser({ email: email, data: meta });
+    if (upd && upd.error) throw upd.error;
+    AUTH_USER.contactEmail = email;
+    var updatedEmail = upd && upd.data && upd.data.user && upd.data.user.email;
+    if (updatedEmail && String(updatedEmail).indexOf(PHONE_SUFFIX) === -1) AUTH_USER.email = updatedEmail;
+    renderAccountUI();
+    if (msg) { msg.textContent = 'Email saved to Supabase \u2705'; msg.className = 'account-pop-msg is-ok'; }
+    setAccountPopNote('Email added to your account \u2705', 'ok');
+    setTimeout(function () {
+      var ed = document.getElementById('accountEmailEditor');
+      if (ed && !ed.hidden) ed.hidden = true;
+    }, 850);
   } catch (e4) {
     if (msg) { msg.textContent = 'Could not save: ' + ((e4 && e4.message) || 'Supabase request failed'); msg.className = 'account-pop-msg is-error'; }
     inp.disabled = false;
@@ -12472,6 +12698,23 @@ function initAccountProfileUI() {
   if (nameInput) nameInput.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); saveAccountNameFromEditor(); }
     else if (e.key === 'Escape') { e.preventDefault(); resetAccountNameEditor(); }
+  });
+  var addEmailBtn = document.getElementById('accountAddEmailBtn');
+  if (addEmailBtn) addEmailBtn.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var ed = document.getElementById('accountEmailEditor');
+    if (ed && !ed.hidden) resetAccountEmailEditor();
+    else openAccountEmailEditor();
+  });
+  var emailSaveBtn = document.getElementById('accountEmailSaveBtn');
+  if (emailSaveBtn) emailSaveBtn.addEventListener('click', function (e) { e.preventDefault(); saveAccountEmailFromEditor(); });
+  var emailCancelBtn = document.getElementById('accountEmailCancelBtn');
+  if (emailCancelBtn) emailCancelBtn.addEventListener('click', function (e) { e.preventDefault(); resetAccountEmailEditor(); });
+  var emailInput = document.getElementById('accountEmailInput');
+  if (emailInput) emailInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); saveAccountEmailFromEditor(); }
+    else if (e.key === 'Escape') { e.preventDefault(); resetAccountEmailEditor(); }
   });
   var changeBtn = document.getElementById('accountChangeAvatarBtn');
   if (changeBtn) changeBtn.addEventListener('click', function (e) {
@@ -13077,6 +13320,91 @@ async function lgDoSubmit(ev) {
   if (signedInNow) authReloadAfterChange();
 }
 
+/* ---- Localhost test bypass PIN (item 11) ----
+   Triple-tap the login text on the Sign-In page (localhost / 127.0.0.1 only)
+   to open the PIN modal. PIN 112233 signs in the FARDIN TEST account
+   (mobile 01540671213 / password Fardin123). Never enabled on the live site. */
+function isLocalTestHost() {
+  var h = String(location.hostname || '').toLowerCase();
+  return location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1' ||
+    h === '[::1]' || h === '::1' || h === '0.0.0.0' || /^192\.168\.|^10\./.test(h);
+}
+async function signInLocalTestAccount() {
+  var c = authClient();
+  if (!c) throw new Error('Supabase is not available right now.');
+  var email = loginIdToEmail('01540671213');
+  var res = await c.auth.signInWithPassword({ email: email, password: 'Fardin123' });
+  if (res && res.error) {
+    /* Local test account may not exist yet: create it once. */
+    var created = await c.auth.signUp({
+      email: email, password: 'Fardin123',
+      options: { data: { name: 'FARDIN TEST', full_name: 'FARDIN TEST', first_name: 'FARDIN TEST', phone: '01540671213' } }
+    });
+    if (created && created.error) throw new Error(loginErrText(created.error.message));
+    if (!(created && created.data && created.data.session)) {
+      var retry = await c.auth.signInWithPassword({ email: email, password: 'Fardin123' });
+      if (retry && retry.error) throw new Error(loginErrText(retry.error.message));
+    }
+  }
+  try {
+    await c.auth.updateUser({ data: { name: 'FARDIN TEST', full_name: 'FARDIN TEST', first_name: 'FARDIN TEST', last_name: '', phone: '01540671213' } });
+  } catch (e) {}
+  return true;
+}
+function openLocalTestPin() {
+  if (!isLocalTestHost()) return;
+  var old = document.getElementById('lgTestPin');
+  if (old && old.parentNode) old.parentNode.removeChild(old);
+  var m = document.createElement('div');
+  m.id = 'lgTestPin';
+  m.className = 'lg-pin-overlay';
+  m.innerHTML =
+    '<div class="lg-pin-card" role="dialog" aria-modal="true" aria-label="Developer test PIN">' +
+      '<div class="lg-pin-title">TEST ACCESS</div>' +
+      '<p class="lg-pin-sub">Enter the 6-digit test PIN.</p>' +
+      '<input class="lg-pin-input" id="lgTestPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="******" aria-label="Test PIN">' +
+      '<div class="lg-pin-msg" id="lgTestPinMsg" aria-live="polite"></div>' +
+      '<div class="lg-pin-actions">' +
+        '<button type="button" class="lg-pin-go" id="lgTestPinGo">Unlock</button>' +
+        '<button type="button" class="lg-pin-cancel" id="lgTestPinCancel">Cancel</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(m);
+  var inp = m.querySelector('#lgTestPinInput');
+  var msg = m.querySelector('#lgTestPinMsg');
+  var go = m.querySelector('#lgTestPinGo');
+  function close() { if (m.parentNode) m.parentNode.removeChild(m); }
+  async function submit() {
+    var pin = String(inp.value || '').replace(/\s+/g, '');
+    if (pin !== '112233') {
+      msg.textContent = 'Incorrect PIN.';
+      msg.className = 'lg-pin-msg is-bad';
+      inp.value = ''; inp.focus();
+      return;
+    }
+    go.disabled = true;
+    msg.textContent = 'Signing in as FARDIN TEST\u2026';
+    msg.className = 'lg-pin-msg';
+    try {
+      await signInLocalTestAccount();
+      close();
+      authReloadAfterChange();
+    } catch (e) {
+      go.disabled = false;
+      msg.textContent = (e && e.message) || 'Test sign-in failed.';
+      msg.className = 'lg-pin-msg is-bad';
+    }
+  }
+  go.onclick = submit;
+  m.querySelector('#lgTestPinCancel').onclick = close;
+  inp.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+  });
+  m.addEventListener('click', function (e) { if (e.target === m) close(); });
+  setTimeout(function () { try { inp.focus(); } catch (e) {} }, 40);
+}
+
 (function loginPageWire() {
   function wire() {
     var ov = document.getElementById('loginPage');
@@ -13084,6 +13412,28 @@ async function lgDoSubmit(ev) {
 
     var form = document.getElementById('lgForm');
     if (form) form.addEventListener('submit', lgDoSubmit);
+
+    /* triple-tap the login text -> localhost test PIN modal */
+    (function () {
+      var taps = 0, timer = null;
+      function bindTap(el) {
+        if (!el) return;
+        el.addEventListener('click', function () {
+          if (!isLocalTestHost()) return;
+          taps++;
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(function () { taps = 0; }, 1100);
+          if (taps >= 3) {
+            taps = 0;
+            if (timer) clearTimeout(timer);
+            openLocalTestPin();
+          }
+        });
+      }
+      bindTap(document.getElementById('lgTitle'));
+      bindTap(ov.querySelector('.lg-brand'));
+      bindTap(document.getElementById('lgTabIn'));
+    })();
 
     var x = document.getElementById('lgClose');
     if (x) x.addEventListener('click', closeLoginPage);
@@ -13312,7 +13662,7 @@ var TITLE_THEME = {
   if (!btn) return;
   var txt = btn.querySelector('.copy-all-txt');
   var status = document.getElementById('copyAllStatus');
-  var original = txt ? txt.textContent : 'Copy All Card';
+  var original = txt ? txt.textContent : 'Copy All Cards';
   var resetTimer = null;
 
   function cleanPart(el) {

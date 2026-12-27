@@ -1287,7 +1287,123 @@ function switchAdminTab(tab) {
   document.querySelectorAll('.admin-g-content').forEach(function(c) { c.classList.toggle('active', c.id === 'tab' + tab.charAt(0).toUpperCase() + tab.slice(1)); });
   if (tab === 'add') { renderPills('ott', ''); renderPills('studio', ''); renderPills('genre', ''); }
   if (tab === 'ai') { updateAiStatus(); refreshAiModels(); renderAvatarPicker(); }
+  if (tab === 'notify') { initNotifyTab(); }
   layoutPatForViewport();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   NOTIFY TAB — broadcast one message to every signed-in account.
+   Needs the Cloudflare Turnstile human check before Send.
+   ══════════════════════════════════════════════════════════════════════ */
+var _notifyTurnToken = '';
+var _notifyTurnWidget = null;
+function loadNotifyTurnstile(cb) {
+  if (window.turnstile) { cb(); return; }
+  var tries = 0;
+  var existing = document.getElementById('notifyTurnstileScript');
+  if (existing) {
+    (function wait() {
+      if (window.turnstile || tries++ > 50) { cb(); return; }
+      setTimeout(wait, 150);
+    })();
+    return;
+  }
+  var s = document.createElement('script');
+  s.id = 'notifyTurnstileScript';
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  s.async = true;
+  s.onload = function () { cb(); };
+  s.onerror = function () { cb(); };
+  document.head.appendChild(s);
+}
+function resetNotifyTurnstile() {
+  _notifyTurnToken = '';
+  var statusEl = document.getElementById('notifyBotCheckStatus');
+  if (window.turnstile && _notifyTurnWidget != null) {
+    try { window.turnstile.reset(_notifyTurnWidget); } catch (e) {}
+    if (statusEl) statusEl.textContent = 'Human check: waiting…';
+  }
+}
+function initNotifyTab() {
+  var btn = document.getElementById('notifyBotCheckBtn');
+  if (!btn) return;
+  var host = document.getElementById('notifyTurnstile');
+  var statusEl = document.getElementById('notifyBotCheckStatus');
+  var sentEl = document.getElementById('notifySentStatus');
+  if (host && !host._tsRendered) {
+    host._tsRendered = true;
+    loadNotifyTurnstile(function () {
+      if (!window.turnstile) {
+        if (statusEl) statusEl.textContent = 'Human check script did not load. Check your connection and press ↻ NEW HUMAN CHECK.';
+        return;
+      }
+      try {
+        var siteKey = (window.fardinNotificationCenter && window.fardinNotificationCenter.TURNSTILE_SITE_KEY) || '0x4AAAAAAFdDwRBQYy3Tl_Od';
+        _notifyTurnWidget = window.turnstile.render(host, {
+          sitekey: siteKey,
+          theme: 'dark',
+          callback: function (tok) {
+            _notifyTurnToken = tok || '';
+            if (statusEl) statusEl.textContent = 'Human check: passed ✓';
+          },
+          'expired-callback': function () {
+            _notifyTurnToken = '';
+            if (statusEl) statusEl.textContent = 'Human check expired. Wait a moment or press ↻ NEW HUMAN CHECK.';
+          },
+          'error-callback': function () {
+            _notifyTurnToken = '';
+            if (statusEl) statusEl.textContent = 'Human check failed. Press ↻ NEW HUMAN CHECK.';
+          }
+        });
+      } catch (e) {
+        if (statusEl) statusEl.textContent = 'Human check could not start. Reload the page.';
+      }
+    });
+  } else if (statusEl && !statusEl.textContent) {
+    statusEl.textContent = 'Human check: waiting…';
+  }
+  var resend = document.getElementById('notifyResendBtn');
+  if (resend && !resend._bound) {
+    resend._bound = true;
+    resend.onclick = function () { resetNotifyTurnstile(); };
+  }
+  if (btn._bound) return;
+  btn._bound = true;
+  btn.onclick = function () {
+    var status = document.getElementById('notifyStatus');
+    var raw = (document.getElementById('notifyText').value || '').trim();
+    if (!raw) { if (status) status.textContent = 'Type a notification first.'; return; }
+    var nc = window.fardinNotificationCenter;
+    if (!nc) { if (status) status.textContent = 'Notification system not loaded. Reload the page.'; return; }
+    var cardInput = (document.getElementById('notifyCardNumber') || {}).value || '';
+    var resolved = nc.resolveBroadcastText(raw, cardInput);
+    if (resolved.missing && resolved.missing.length) {
+      if (status) status.textContent = 'Unknown card number: ' + resolved.missing.join(', ') + '. Check the card list.';
+      return;
+    }
+    if (!_notifyTurnToken) {
+      if (status) status.textContent = 'Please pass the Cloudflare human check first.';
+      if (statusEl) statusEl.textContent = 'Human check: waiting…';
+      return;
+    }
+    btn.disabled = true;
+    if (status) status.textContent = 'Sending broadcast…';
+    nc.broadcastAdminNotification(resolved.text, resolved.cardNumber, _notifyTurnToken, ADMIN_PIN).then(function (r) {
+      btn.disabled = false;
+      if (r && r.ok) {
+        if (status) status.textContent = 'Broadcast sent to ' + (r.count || 0) + ' account(s).';
+        if (sentEl) {
+          sentEl.style.display = '';
+          sentEl.textContent = 'Last broadcast: ' + new Date().toLocaleTimeString() + ' · ' + (r.count || 0) + ' account(s)';
+        }
+        document.getElementById('notifyText').value = '';
+        resetNotifyTurnstile();
+      } else {
+        if (status) status.textContent = (r && r.message) || 'Broadcast failed. Try again.';
+        resetNotifyTurnstile();
+      }
+    });
+  };
 }
 
 /* ── season selects: Season-1 / Season-1,2 / Season-1,2,3 / Custom ── */
@@ -3074,7 +3190,21 @@ async function commitAddAnime() {
     adStep('');
     var ok = ok1 && ok2 && ok3;
     saveCommitResult('add-anime', ok, 'anime #' + nextId + ' - ' + title);
-    if (ok) msgOk('Anime #' + nextId + ' added: ' + title + ' (duel data included)');
+    if (ok) {
+      msgOk('Anime #' + nextId + ' added: ' + title + ' (duel data included)');
+      /* Notify every signed-in account about the new card (DB + Realtime). */
+      try {
+        if (window.fardinNotificationCenter && typeof window.fardinNotificationCenter.notifyNewCard === 'function') {
+          window.fardinNotificationCenter.notifyNewCard(nextId, title, ADMIN_PIN).then(function (r) {
+            var st = document.getElementById('notifySentStatus');
+            if (st && r && r.ok) {
+              st.style.display = '';
+              st.textContent = 'New-card notification #' + nextId + ' sent to ' + (r.count || 0) + ' account(s).';
+            }
+          });
+        }
+      } catch (e) {}
+    }
     else msgFail('Commit failed — ' + (lastCommitError || 'check the commit log'));
   } catch (e) {
     hideLoading();

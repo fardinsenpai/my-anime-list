@@ -20,6 +20,18 @@
   } catch (e) {}
 </script>
 <link rel="stylesheet" href="../CSS/admin.css?v=202611301350">
+<style>
+  /* small duel-style toast for the admin page (same look as the main site) */
+  .notification-toast-container { position: fixed; top: 16px; right: 16px; z-index: 99999; display: flex; justify-content: flex-end; pointer-events: none; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .notification-toast { width: min(300px, calc(100vw - 32px)); box-sizing: border-box; background: #000; color: #fff; border: 1px solid rgba(0,255,65,0.55); border-left: 3px solid #00ff41; padding: 10px 12px 12px; border-radius: 6px; font-size: 11.5px; box-shadow: 0 0 14px rgba(0,255,65,0.25); opacity: 0; transform: translateY(-10px); transition: opacity .2s, transform .2s; }
+  .notification-toast.show { opacity: 1; transform: none; }
+  .notification-toast.closing { opacity: 0; transform: translateY(-8px); }
+  .notification-toast.warn { border-color: rgba(255,51,85,0.6); border-left-color: #ff3355; }
+  .notification-toast .toast-kicker { font-size: 8.5px; letter-spacing: 1.5px; color: #00ff41; margin-bottom: 3px; }
+  .notification-toast .toast-title { font-weight: 700; margin-bottom: 2px; }
+  .notification-toast .toast-message { color: #d8dbe2; }
+  .notification-toast .toast-line { display: none; }
+</style>
 </head>
 <body>
 
@@ -102,6 +114,7 @@
         <button class="admin-g-tab" data-tab="logo"    onclick="switchAdminTab('logo'); renderLogoTab()"><b>🎨</b> LOGO<span>panel identity</span></button>
         <button class="admin-g-tab" data-tab="reply"   onclick="switchAdminTab('reply'); renderReplyTab()"><b>💬</b> REPLY<span>avatar &amp; badge</span></button>
         <button class="admin-g-tab" data-tab="history" onclick="switchAdminTab('history'); renderHistoryTab()"><b>🕓</b> HISTORY<span>last 10 commits</span></button>
+        <button class="admin-g-tab" data-tab="notify" onclick="switchAdminTab('notify')"><b>🔔</b> NOTIFY<span>broadcast to users</span></button>
       </nav>
       </div>
 
@@ -738,6 +751,33 @@
         <div id="adHistoryList" class="ad-history"></div>
       </section>
 
+      <!-- NOTIFY -->
+      <section class="admin-g-content" id="tabNotify">
+        <h2 class="ad-h">// NOTIFY ALL USERS //</h2>
+        <div class="ad-note">
+          Write one message and send it to every signed-in account. It appears in the top-bar bell feed and as a live duel-style popup.<br>
+          Placeholders: <b>&lt;user_name&gt;</b> = each user's name · <b>&lt;first_name&gt;</b> = first word of the name · <b>&lt;card_number&gt;</b> = the Card # below (or the newest card) · <b>&lt;#226&gt;</b> = anime name of card 226 (any card number works).<br>
+          Extra identifiers: <b>&lt;card_number&gt;</b> uses the Card # field when filled; <b>&lt;#N&gt;</b> is resolved from the anime card list before sending.
+        </div>
+        <div class="ad-side-title" style="margin-top:10px;">// MESSAGE //</div>
+        <textarea id="notifyText" class="admin-g-input" rows="3" style="width:100%;padding:8px;font-size:12px;resize:vertical;box-sizing:border-box;" placeholder="Example: New Anime #&lt;card_number&gt; is live! &lt;user_name&gt;, check &lt;#226&gt; now."></textarea>
+        <div class="ad-row" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label for="notifyCardNumber" style="font-size:11px;">Card # for &lt;card_number&gt; (optional)</label>
+          <input id="notifyCardNumber" class="admin-g-input" type="text" inputmode="numeric" maxlength="6" style="width:90px;padding:5px 8px;font-size:11px;" placeholder="e.g. 226">
+        </div>
+        <div id="notifyTurnstile" style="margin-top:12px;min-height:70px;"></div>
+        <div id="notifyBotCheckStatus" class="ad-status dim" style="margin-top:6px;">Human check: waiting…</div>
+        <div class="ad-row wrap" style="margin-top:10px;">
+          <button id="notifyBotCheckBtn" class="admin-g-btn" type="button">▶ CLOUDFLARE BOT CHECK + SEND</button>
+          <button id="notifyResendBtn" class="admin-g-btn tight" type="button">↻ NEW HUMAN CHECK</button>
+        </div>
+        <div id="notifyStatus" class="ad-status dim" style="margin-top:8px;">ready</div>
+        <div id="notifySentStatus" class="ad-status" style="margin-top:6px;display:none;"></div>
+        <div class="ad-note" style="margin-top:14px;">
+          <b>How the loop works:</b> a user taps <b>Reply</b> under a notification → it is saved in Supabase → the Telegram bot <b>@fardin_anime_hub_bot</b> posts it to you with <b>Read and Like</b> / <b>Read and Dislike</b> buttons → your tap sends a notification back to that user.
+        </div>
+      </section>
+
       <!-- PAT (mobile: the sidebar token block moves in here) -->
       <section class="admin-g-content" id="tabPat">
         <h2 class="ad-h">// GITHUB PAT //</h2>
@@ -766,6 +806,7 @@
 </div>
 
 <script src="../JS/anime-fetch.js?v=202611301350"></script>
-<script src="../JS/admin.js?v=202611301350"></script>
+<script src="../JS/notification-center.js?v=202612270002"></script>
+<script src="../JS/admin.js?v=202612270001"></script>
 </body>
 </html>

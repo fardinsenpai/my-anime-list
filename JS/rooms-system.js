@@ -29,7 +29,8 @@
     'host_wins', 'guest_wins', 'password_hash', 'password_salt',
     'password_required', 'approval_required', 'spectators_enabled',
     'spectator_limit', 'reactions_enabled', 'chat_paused',
-    'inactivity_minutes', 'created_at', 'updated_at'
+    'inactivity_minutes', 'created_at', 'updated_at',
+    'player_count', 'tournament_auto'
   ];
   var missingColumns = {};
   function friendlyError(text) {
@@ -211,7 +212,9 @@
           spectators_enabled: row.spectators_enabled !== false,
           spectator_limit: row.spectator_limit == null ? 10 : Number(row.spectator_limit),
           reactions_enabled: row.reactions_enabled !== false,
-          inactivity_minutes: row.inactivity_minutes || 8
+          inactivity_minutes: row.inactivity_minutes || 8,
+          player_count: Math.max(2, Math.min(8, Number(row.player_count) || 2)),
+          tournament_auto: row.tournament_auto !== false
         });
         if (!Object.keys(extras).length) return true;
         return resilient(function () {
@@ -263,6 +266,8 @@
       spectators_enabled: r.spectators_enabled !== false, spectator_limit: r.spectator_limit == null ? 10 : Number(r.spectator_limit),
       reactions_enabled: r.reactions_enabled !== false, chat_paused: !!r.chat_paused,
       inactivity_minutes: r.inactivity_minutes || 8,
+      player_count: Math.max(2, Math.min(8, Number(r.player_count) || 2)),
+      tournament_auto: r.tournament_auto !== false,
       updated_at: r.updated_at
     };
   }
@@ -551,6 +556,65 @@
   function games() {
     try { return (window.AnimeGames && (window.AnimeGames.roomGames || window.AnimeGames.games)) || []; } catch (e) { return []; }
   }
+  /* ---------- tournament order, player count & auto-spectator helpers ---------- */
+  var TWO_PLAYER_ONLY = {
+    relic: 1, tug: 1, kunai: 1, ttt: 1, quote: 1,
+    relicdash: 1, auraseal: 1, stampede: 1, tripleseal: 1,
+    barrierclash: 1, quadseal: 1
+  };
+  function roomGameKeys(room) {
+    var keys = (room && room.game_keys && room.game_keys.length ? room.game_keys : [room && room.game_key]).filter(Boolean);
+    return keys.length ? keys : ['card'];
+  }
+  function roomIsTwoPlayerOnly(room) {
+    var keys = roomGameKeys(room);
+    var apiMap = (window.AnimeGames && window.AnimeGames.twoPlayerGames) || {};
+    return keys.every(function (key) { return !!(TWO_PLAYER_ONLY[key] || apiMap[key]); });
+  }
+  function roomPlayerCap(room) {
+    return Math.max(2, Math.min(8, Number(room && room.player_count) || 2));
+  }
+  function autoTournamentGames(roomId, count) {
+    var list = games().slice();
+    if (!list.length) return ['card'];
+    var seed = 0;
+    String(roomId || '').split('').forEach(function (ch) { seed = (seed * 31 + ch.charCodeAt(0)) >>> 0; });
+    var start = seed % list.length;
+    var out = [];
+    for (var i = 0; i < count; i++) out.push(list[(start + i) % list.length].key);
+    return out;
+  }
+  /* Without the tournament migration, Supabase rejects the new values. The
+     host plan is therefore also mirrored in localStorage + broadcast so
+     every peer keeps the same ordered plan instead of falling back to the
+     database defaults on the next 5s snapshot poll. */
+  function planKey(id) { return 'ag_room_plan_v1_' + id; }
+  function savePlan(room) {
+    if (!room || !room.id) return;
+    try {
+      localStorage.setItem(planKey(room.id), JSON.stringify({
+        room_mode: room.room_mode || 'single',
+        series_size: Number(room.series_size) || 3,
+        game_keys: roomGameKeys(room),
+        game_key: room.game_key || roomGameKeys(room)[0],
+        tournament_auto: room.tournament_auto !== false,
+        player_count: roomPlayerCap(room)
+      }));
+    } catch (e) {}
+  }
+  function readPlan(id) {
+    try { return JSON.parse(localStorage.getItem(planKey(id)) || 'null'); } catch (e) { return null; }
+  }
+  function applyPlan(room, plan) {
+    if (!room || !plan) return room;
+    room.room_mode = plan.room_mode || room.room_mode || 'single';
+    room.series_size = Number(plan.series_size) || room.series_size || 3;
+    if (Array.isArray(plan.game_keys) && plan.game_keys.length) room.game_keys = plan.game_keys.slice();
+    room.game_key = plan.game_key || room.game_key || roomGameKeys(room)[0];
+    room.tournament_auto = plan.tournament_auto !== false;
+    room.player_count = Math.max(2, Math.min(8, Number(plan.player_count) || 2));
+    return room;
+  }
   function requirePlayer(done) {
     var api = window.AnimeGames;
     if (api && typeof api.ensurePlayer === 'function') {
@@ -688,6 +752,7 @@
       spectators_enabled: options.spectators_enabled !== false, spectator_limit: options.spectators_enabled === false ? 0 : 10,
       approval_required: !!options.approval_required,
       reactions_enabled: true, inactivity_minutes: 8,
+      player_count: 2, tournament_auto: true,
       host_ready: false, guest_ready: false, _exists: false
     };
     myUid = String(p.uid); myName = p.name; myRole = 'host';
@@ -723,40 +788,95 @@
         return '<option value="' + esc(g.key) + '"' + (g.key === sel ? ' selected' : '') + '>' + esc(g.title) + '</option>';
       }).join('');
     }
-    function gameModeMarkup(isHost) {
-      if (!isHost) return '<div class="ag-room-mode-readout">' +
-        esc((row.room_mode || 'single').replace('-', ' ')) + ': ' +
-        esc((row.game_keys || [row.game_key]).map(function (key) {
-          var game = games().find(function (g) { return g.key === key; });
-          return game ? game.title : key;
-        }).join(', ')) + '</div>';
+    function gameTitle(key) {
+      var game = games().find(function (g) { return g.key === key; });
+      return game ? game.title : key;
+    }
+    function orderReadout() {
+      var keys = roomGameKeys(row);
       var mode = row.room_mode || 'single';
+      var auto = row.tournament_auto !== false;
+      var html = '<div class="ag-room-mode-readout ag-room-order-readout">';
+      if (mode === 'tournament') {
+        html += '<b>Tournament \u00b7 Best of ' + esc(String(row.series_size || keys.length || 3)) + '</b>' +
+          '<span class="ag-room-order-mode">' + (auto ? 'Auto-selected order' : 'Host-ordered pick') + '</span>';
+      } else if (mode === 'series') {
+        html += '<b>Series \u00b7 ' + esc(String(row.series_size || keys.length || 3)) + ' games</b>';
+      } else {
+        html += '<b>Single game</b> \u00b7 ' + esc(gameTitle(row.game_key || keys[0]));
+      }
+      if (mode !== 'single') {
+        html += '<ol class="ag-room-order-list">' + keys.map(function (key, i) {
+          return '<li><span>Game ' + (i + 1) + '</span> ' + esc(gameTitle(key)) + '</li>';
+        }).join('') + '</ol>';
+      }
+      html += '<div class="ag-room-player-count-note">Players: ' + esc(String(roomPlayerCap(row))) +
+        (roomIsTwoPlayerOnly(row)
+          ? ' \u2014 2-player-only game: players 3+ automatically become Spectators'
+          : ' \u2014 extra players become Spectators') + '</div></div>';
+      return html;
+    }
+    function gameModeMarkup(isHost) {
+      if (!isHost) return orderReadout();
+      var mode = row.room_mode || 'single';
+      var keys = roomGameKeys(row);
+      var size = mode === 'tournament'
+        ? ([3, 5, 7, 9].indexOf(Number(row.series_size)) !== -1 ? Number(row.series_size) : 3)
+        : (Number(row.series_size) === 5 ? 5 : 3);
       var modeSelect = '<label class="ag-room-label">Room mode<select id="agRoomMode">' +
         '<option value="single"' + (mode === 'single' ? ' selected' : '') + '>Single game</option>' +
         '<option value="series"' + (mode === 'series' ? ' selected' : '') + '>Multi-game series</option>' +
         '<option value="tournament"' + (mode === 'tournament' ? ' selected' : '') + '>Points tournament</option>' +
       '</select></label>';
+      var playerCount = roomPlayerCap(row);
+      var html = modeSelect +
+        '<label class="ag-room-label">Players (Host setting)<select id="agRoomPlayerCount">' +
+          [2, 3, 4, 5, 6, 7, 8].map(function (n) {
+            return '<option value="' + n + '"' + (n === playerCount ? ' selected' : '') + '>' + n + ' players</option>';
+          }).join('') +
+        '</select></label>' +
+        '<div class="ag-room-mode-readout ag-room-cap-note">' +
+          (roomIsTwoPlayerOnly(row)
+            ? '2-player-only game: players 3+ are automatically moved to Spectators.'
+            : 'Extra players beyond the player count join as Spectators.') +
+        '</div>';
       if (mode === 'single') {
-        return modeSelect + '<label class="ag-room-label">Next game<select id="agRoomGame">' + options(games(), row.game_key) + '</select></label>';
+        return html + '<label class="ag-room-label">Next game<select id="agRoomGame">' + options(games(), row.game_key) + '</select></label>';
       }
-      var keys = row.game_keys || [row.game_key];
-      var seriesSize = mode === 'series'
-        ? '<label class="ag-room-label">Games in series<select id="agRoomSeriesSize">' +
-          '<option value="3"' + (Number(row.series_size) === 3 ? ' selected' : '') + '>3 games</option>' +
-          '<option value="5"' + (Number(row.series_size) === 5 ? ' selected' : '') + '>5 games</option>' +
-        '</select></label>'
-        : '';
-      return modeSelect +
-        seriesSize +
+      if (mode === 'series') {
+        return html +
+          '<label class="ag-room-label">Games in series<select id="agRoomSeriesSize">' +
+            '<option value="3"' + (Number(row.series_size) === 3 ? ' selected' : '') + '>3 games</option>' +
+            '<option value="5"' + (Number(row.series_size) === 5 ? ' selected' : '') + '>5 games</option>' +
+          '</select></label>' +
+          '<div class="ag-room-mode-readout">Select exactly ' + esc(String(size)) + ' games; they play in listed order.</div>' +
+          '<div class="ag-room-game-picks">' + games().map(function (g) {
+            return '<label><input type="checkbox" data-room-game="' + esc(g.key) + '"' +
+              (keys.indexOf(g.key) !== -1 ? ' checked' : '') + '> ' + esc(g.title) + '</label>';
+          }).join('') + '</div>';
+      }
+      var auto = row.tournament_auto !== false;
+      var slotHtml = '';
+      for (var slot = 0; slot < size; slot++) {
+        var selected = keys[slot] || ((games()[slot % Math.max(1, games().length)] || {}).key || '');
+        slotHtml += '<label class="ag-room-label">Game ' + (slot + 1) +
+          '<select data-room-slot="' + slot + '"' + (auto ? ' disabled' : '') + '>' +
+          games().map(function (g) {
+            return '<option value="' + esc(g.key) + '"' + (g.key === selected ? ' selected' : '') + '>' + esc(g.title) + '</option>';
+          }).join('') + '</select></label>';
+      }
+      return html +
+        '<label class="ag-room-label">Tournament length<select id="agRoomSeriesSize">' +
+          [3, 5, 7, 9].map(function (n) {
+            return '<option value="' + n + '"' + (Number(row.series_size) === n ? ' selected' : '') + '>Best of ' + n + '</option>';
+          }).join('') +
+        '</select></label>' +
+        '<label class="ag-room-check ag-room-auto-check"><input type="checkbox" id="agRoomTournamentAuto"' + (auto ? ' checked' : '') +
+          '> Auto-select games <small>(uncheck to pick the Game 1\u2013' + size + ' order yourself)</small></label>' +
+        '<div class="ag-room-order-picks" data-auto="' + (auto ? '1' : '0') + '">' + slotHtml + '</div>' +
         '<div class="ag-room-mode-readout">' +
-          (mode === 'series'
-            ? 'Select exactly ' + esc(String(row.series_size || 3)) + ' games; they play in listed order.'
-            : 'Select 2–5 games; they play in listed order.') +
-        '</div>' +
-        '<div class="ag-room-game-picks">' + games().map(function (g) {
-          return '<label><input type="checkbox" data-room-game="' + esc(g.key) + '"' +
-            (keys.indexOf(g.key) !== -1 ? ' checked' : '') + '> ' + esc(g.title) + '</label>';
-        }).join('') + '</div>';
+          (auto ? 'Auto-select fills the ' + size + ' tournament slots for you.' : 'Host-ordered pick: choose each game in order.') +
+          ' Players and spectators view the order read-only.</div>';
     }
     function showJoinRequest(request) {
         var notice = overlay('ag-room-join-notice',
@@ -778,6 +898,8 @@
           }).then(function (updated) {
             if (!updated) return;
             row = Object.assign(row, updated);
+            var modPlan = readPlan(row.id);
+            if (modPlan) applyPlan(row, modPlan);
             render();
             broadcast({ type: 'state', room: publicRoom(row) });
             notice.close();
@@ -832,6 +954,7 @@
         '<div class="ag-room-player"><b>Second Player</b>' + second + '</div>' +
         gameModeMarkup(isHost) +
         '<div class="ag-room-presence-list"><b>In this room</b><div id="agRoomPresence">' + presenceMarkup() + '</div></div>' +
+        '<div class="ag-room-ready-note">2 ready states required to start: Host + at least one other player.</div>' +
         '<div class="ag-room-ready">' +
           '<button class="ag-room-ready-btn' + (row.host_ready ? ' on' : '') + '" id="agRoomHostReady"' + (myUid === row.host_uid ? '' : ' disabled') + ' aria-pressed="' + row.host_ready + '">' + esc(row.host_name || 'Host') + ': ' + hostReadyLabel + '</button>' +
           '<button class="ag-room-ready-btn' + (row.guest_ready ? ' on' : '') + '" id="agRoomGuestReady"' + (myUid === row.guest_uid ? '' : ' disabled') + ' aria-pressed="' + row.guest_ready + '">' + esc(row.guest_name || 'Player 2') + ': ' + guestReadyLabel + '</button>' +
@@ -896,25 +1019,93 @@
       var mode = ov.node.querySelector('#agRoomMode');
       if (mode) mode.onchange = function () {
         row.room_mode = mode.value;
-        if (row.room_mode === 'single') row.game_keys = [row.game_key];
-        else {
-          row.series_size = row.room_mode === 'series' ? (Number(row.series_size) === 5 ? 5 : 3) : row.series_size;
-          row.game_keys = games().slice(0, row.room_mode === 'series' ? row.series_size : 3).map(function (g) { return g.key; });
+        if (row.room_mode === 'single') {
+          row.game_keys = [row.game_key || (games()[0] || {}).key || 'card'];
+        } else if (row.room_mode === 'series') {
+          row.series_size = Number(row.series_size) === 5 ? 5 : 3;
+          row.game_keys = games().slice(0, row.series_size).map(function (g) { return g.key; });
+          row.game_key = row.game_keys[0];
+        } else {
+          if ([3, 5, 7, 9].indexOf(Number(row.series_size)) === -1) row.series_size = 3;
+          row.tournament_auto = true;
+          row.game_keys = autoTournamentGames(row.id, row.series_size);
           row.game_key = row.game_keys[0];
         }
-        persistLobby({ room_mode: row.room_mode, game_keys: row.game_keys, game_key: row.game_key });
+        stopCountdown();
+        broadcast({ type: 'countdown_stop' });
+        persistLobby({
+          room_mode: row.room_mode, series_size: row.series_size,
+          game_keys: row.game_keys, game_key: row.game_key,
+          tournament_auto: row.tournament_auto
+        });
+        broadcast({ type: 'state', room: publicRoom(row) });
+        render();
+      };
+      var playerCountSel = ov.node.querySelector('#agRoomPlayerCount');
+      if (playerCountSel) playerCountSel.onchange = function () {
+        row.player_count = Math.max(2, Math.min(8, Number(playerCountSel.value) || 2));
+        persistLobby({ player_count: row.player_count });
         broadcast({ type: 'state', room: publicRoom(row) });
         render();
       };
       var seriesSize = ov.node.querySelector('#agRoomSeriesSize');
       if (seriesSize) seriesSize.onchange = function () {
-        row.series_size = Number(seriesSize.value);
-        row.game_keys = games().slice(0, row.series_size).map(function (g) { return g.key; });
-        row.game_key = row.game_keys[0];
+        var n = Number(seriesSize.value) || 3;
+        if (row.room_mode === 'tournament') {
+          row.series_size = [3, 5, 7, 9].indexOf(n) !== -1 ? n : 3;
+          if (row.tournament_auto !== false) {
+            row.game_keys = autoTournamentGames(row.id, row.series_size);
+          } else {
+            var cur = roomGameKeys(row), next = [];
+            for (var i = 0; i < row.series_size; i++) {
+              next.push(cur[i] || ((games()[i % Math.max(1, games().length)] || {}).key || 'card'));
+            }
+            row.game_keys = next;
+          }
+        } else {
+          row.series_size = n === 5 ? 5 : 3;
+          row.game_keys = games().slice(0, row.series_size).map(function (g) { return g.key; });
+        }
+        row.game_key = row.game_keys[0] || row.game_key;
+        stopCountdown();
+        broadcast({ type: 'countdown_stop' });
         persistLobby({ series_size: row.series_size, game_keys: row.game_keys, game_key: row.game_key });
         broadcast({ type: 'state', room: publicRoom(row) });
         render();
       };
+      var autoBox = ov.node.querySelector('#agRoomTournamentAuto');
+      if (autoBox) autoBox.onchange = function () {
+        row.tournament_auto = autoBox.checked;
+        var sizeNow = Number(row.series_size) || 3;
+        var cur = roomGameKeys(row), next = [];
+        if (row.tournament_auto) {
+          next = autoTournamentGames(row.id, sizeNow);
+        } else {
+          for (var i = 0; i < sizeNow; i++) {
+            next.push(cur[i] || ((games()[i % Math.max(1, games().length)] || {}).key || 'card'));
+          }
+        }
+        row.game_keys = next;
+        row.game_key = row.game_keys[0] || row.game_key;
+        stopCountdown();
+        broadcast({ type: 'countdown_stop' });
+        persistLobby({ tournament_auto: row.tournament_auto, game_keys: row.game_keys, game_key: row.game_key });
+        broadcast({ type: 'state', room: publicRoom(row) });
+        render();
+      };
+      Array.prototype.forEach.call(ov.node.querySelectorAll('[data-room-slot]'), function (select) {
+        select.onchange = function () {
+          var picks = Array.prototype.map.call(ov.node.querySelectorAll('[data-room-slot]'), function (el) { return el.value; });
+          row.tournament_auto = false;
+          row.game_keys = picks;
+          row.game_key = picks[0] || row.game_key;
+          stopCountdown();
+          broadcast({ type: 'countdown_stop' });
+          persistLobby({ tournament_auto: false, game_keys: picks, game_key: row.game_key });
+          broadcast({ type: 'state', room: publicRoom(row) });
+          render();
+        };
+      });
       Array.prototype.forEach.call(ov.node.querySelectorAll('[data-room-game]'), function (checkbox) {
         checkbox.onchange = function () {
           var selected = Array.prototype.map.call(ov.node.querySelectorAll('[data-room-game]:checked'), function (input) {
@@ -934,7 +1125,7 @@
           row.game_keys = selected;
           row.game_key = selected[0] || row.game_key;
           persistLobby({ game_keys: row.game_keys, game_key: row.game_key });
-          broadcast({ type: 'state', room: slim(row) });
+          broadcast({ type: 'state', room: publicRoom(row) });
           ov.node.querySelector('#agRoomControlErr').textContent =
             row.room_mode === 'series' && selected.length !== maxGames
               ? 'Choose exactly ' + maxGames + ' games before starting.'
@@ -942,9 +1133,11 @@
         };
       });
       function persistLobby(patch) {
+        savePlan(row);
         updateRoom(row.id, patch).catch(function (error) {
-          ovToast('Could not save room settings.');
-          console.error('Room settings update failed:', error);
+          /* keep the host plan locally + over broadcast when the database
+             has not received the tournament migration yet */
+          console.warn('Room settings saved locally only:', error);
         });
       }
       function ready(which) {
@@ -952,20 +1145,24 @@
           ov.node.querySelector('#agRoomControlErr').textContent = 'Waiting for the second player to join.';
           return;
         }
-        if (which === 'host_ready' && row.room_mode === 'series' && row.game_keys.length !== Number(row.series_size)) {
+        var keyCount = roomGameKeys(row).length;
+        if (which === 'host_ready' && row.room_mode === 'series' && keyCount !== Number(row.series_size)) {
           ov.node.querySelector('#agRoomControlErr').textContent = 'Choose exactly ' + row.series_size + ' games before starting.';
           return;
         }
-        if (which === 'host_ready' && row.room_mode === 'tournament' && row.game_keys.length < 2) {
-          ov.node.querySelector('#agRoomControlErr').textContent = 'Choose at least 2 games before starting.';
-          return;
+        if (which === 'host_ready' && row.room_mode === 'tournament') {
+          if ([3, 5, 7, 9].indexOf(Number(row.series_size)) === -1 || keyCount !== Number(row.series_size)) {
+            ov.node.querySelector('#agRoomControlErr').textContent = 'Choose all ' + (row.series_size || 3) + ' tournament games before starting.';
+            return;
+          }
         }
         row[which] = !row[which];
+        savePlan(row);
         updateRoom(row.id, (function () { var patch = {}; patch[which] = row[which]; return patch; })())
           .then(function () {
-            broadcast({ type: 'state', room: slim(row) });
+            broadcast({ type: 'state', room: publicRoom(row) });
             render();
-            if (row.host_ready && row.guest_ready && myRole === 'host') countdown();
+            if (row.host_ready && row.guest_ready && row.guest_uid && myRole === 'host') countdown();
             else if (!row.host_ready || !row.guest_ready) {
               stopCountdown();
               broadcast({ type: 'countdown_stop' });
@@ -1005,7 +1202,9 @@
       return people.map(function (person) {
         var ownId = me && me.id || '';
         var isModifiable = myRole === 'host' && person.authId && person.authId !== ownId;
-        var roleLabel = person.role === 'spectator' ? 'spectator' : person.role === 'guest' ? 'gamer' : 'host';
+        var effRole = person.role;
+        if (effRole === 'guest' && String(person.uid || '') !== String(row.guest_uid || '')) effRole = 'spectator';
+        var roleLabel = effRole === 'spectator' ? 'spectator' : effRole === 'guest' ? 'gamer' : 'host';
         var tag = isModifiable ? 'button type="button" data-room-person="' + esc(person.authId) +
           '" class="ag-room-person-pill ag-room-person-pill--action"' : 'span class="ag-room-person-pill"';
         return '<' + tag + '>' + esc(person.name) +
@@ -1025,9 +1224,13 @@
     function showModerationMenu(person) {
       if (myRole !== 'host' || !person.authId) return;
       var actions = ['<button type="button" data-room-moderate="ban">Ban from room</button>'];
-      if (person.role === 'spectator') {
-        actions.push('<button type="button" data-room-moderate="move_to_gamer">Move to Gamers</button>');
-      } else if (person.role === 'guest') {
+      var effRole = person.role;
+      if (effRole === 'guest' && String(person.uid || '') !== String(row.guest_uid || '')) effRole = 'spectator';
+      if (effRole === 'spectator') {
+        if (!row.guest_uid || (!roomIsTwoPlayerOnly(row) && roomPlayerCap(row) > 2)) {
+          actions.push('<button type="button" data-room-moderate="move_to_gamer">Move to Gamers</button>');
+        }
+      } else if (effRole === 'guest') {
         actions.push('<button type="button" data-room-moderate="move_to_spectator">Move to Spectators</button>');
       }
       actions.push('<button type="button" data-room-moderate="' + (row.chat_paused ? 'resume_chat' : 'pause_chat') +
@@ -1129,7 +1332,7 @@
       var n = 3, out = ov.node.querySelector('#agRoomCount');
       (function tick() {
         if (!out || !ov.node.isConnected) { stopCountdown(); return; }
-        if (!row.host_ready || !row.guest_ready) { stopCountdown(); return; }
+        if (!row.host_ready || !row.guest_ready || !row.guest_uid) { stopCountdown(); return; }
         out.textContent = n > 0 ? String(n) + '...' : 'GO!';
         showCountdown(n > 0 ? String(n) : 'GO!');
         broadcast({ type: 'countdown', value: n > 0 ? String(n) : 'GO!' });
@@ -1181,7 +1384,8 @@
       if (window.AnimeGames && typeof window.AnimeGames.startRoomMatch === 'function') {
         window.AnimeGames.startRoomMatch(r.game_key, host, guest, myRole, {
           mode: r.room_mode || 'single',
-          gameKeys: r.game_keys && r.game_keys.length ? r.game_keys : [r.game_key]
+          seriesSize: Number(r.series_size) || 0,
+          gameKeys: roomGameKeys(r)
         });
       } else {
         banner('Could not start the selected game. Reload and try again.', true);
@@ -1229,12 +1433,20 @@
           return;
         }
         if ((ev.type === 'snapshot' || ev.type === 'state') && ev.room) {
-          row = Object.assign(row, ev.room); render();
+          if (ev.type === 'state') {
+            savePlan(ev.room);
+            row = Object.assign(row, ev.room);
+          } else {
+            row = Object.assign(row, ev.room);
+            var savedPlan = readPlan(row.id);
+            if (savedPlan) applyPlan(row, savedPlan);
+          }
+          render();
           if (row.status === 'playing' && myRole === 'guest') {
             stopCountdown();
             unsubscribe(); ov.close(); startMatch(row); return;
           }
-          if (row.host_ready && row.guest_ready) {
+          if (row.host_ready && row.guest_ready && row.guest_uid) {
             if (myRole === 'host') countdown();
           } else stopCountdown();
           return;
@@ -1379,7 +1591,13 @@
           ov.node.querySelector('#agRoomJoinErr').textContent = 'You cannot join your own room.';
           return null;
         }
-        if (r.guest_uid) {
+        if (r.guest_uid || r.status !== 'waiting') {
+          if (r.spectators_enabled !== false) {
+            ov.close();
+            ovToast('2-player game is full - you joined as a Spectator.');
+            spectate(r.id, r);
+            return null;
+          }
           ov.node.querySelector('#agRoomJoinErr').textContent = 'This room already has a second player.';
           return null;
         }
@@ -1526,7 +1744,12 @@
       ovToast('Spectating is disabled for this room.');
       return;
     }
-    if (role === 'gamer' && (room.status !== 'waiting' || room.guest_uid)) {
+    if (role === 'gamer' && (room.status !== 'waiting' || room.guest_uid || (roomPlayerCap(room) <= 2 && room.guest_uid))) {
+      if (room.spectators_enabled !== false && (room.status === 'playing' || room.guest_uid)) {
+        ovToast('Players 3+ are moved to Spectators in this 2-player game.');
+        spectate(room.id, room);
+        return;
+      }
       ovToast('This room already has a player or has started.');
       return;
     }

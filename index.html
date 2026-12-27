@@ -38,7 +38,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="CSS/style.css?v=202612260002">
+  <link rel="stylesheet" href="CSS/style.css?v=202612270001">
   <link rel="stylesheet" href="CSS/theme-light.css?v=202612150009">
   <link rel="stylesheet" href="CSS/features.css?v=202612150009">
   <link rel="stylesheet" href="CSS/chat-styles.css?v=202612150009">
@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="CSS/duel-system.css?v=202612150009">
   <link rel="stylesheet" href="CSS/tournament.css?v=202612260001">
 <link rel="stylesheet" href="CSS/search-suggest.css?v=202612150009">
-<link rel="stylesheet" href="CSS/anime-games.css?v=202612260003">
+<link rel="stylesheet" href="CSS/anime-games.css?v=202612270012">
   <link rel="stylesheet" href="CSS/voice/voice.css?v=202612240003">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Exo+2:wght@400;600;700&family=Yuji+Syuku&family=Bangers&family=Poppins:wght@400;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet">
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5K9SC6DG"></script>
@@ -77,8 +77,9 @@
   </div>
   
   <div class="topbar-right">
-    <button class="search-btn" id="topSearchBtn" aria-label="Search">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <button class="search-btn" id="topNotifBtn" aria-label="Notifications">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <span class="notif-badge" id="topNotifBadge" hidden>0</span>
     </button>
 
     <!-- === GOOGLE SIGN-IN (optional — visitors can ignore it) === -->
@@ -1957,7 +1958,7 @@
 <script src="JS/site-knowledge.js?v=202612150009"></script>
 <script src="JS/anime-data.js?v=202612150009"></script>
 <script src="JS/watch-links.js?v=202612150009"></script>
-<script src="JS/script.js?v=202612260002"></script>
+<script src="JS/script.js?v=202612270015"></script>
 <script src="JS/login-otp.js?v=202612150009"></script>
 <script src="JS/wishlist.js?v=202612150009"></script>
 <script src="JS/chat-cloud.js?v=202612150009"></script>
@@ -2074,6 +2075,7 @@
         <button class="admin-g-tab" data-tab="stats" onclick="switchAdminTab('stats')">📊 STATS</button>
         <button class="admin-g-tab" data-tab="add" onclick="switchAdminTab('add')">➕ ADD</button>
         <button class="admin-g-tab" data-tab="ai" onclick="switchAdminTab('ai')">🤖 AI</button>
+        <button class="admin-g-tab" data-tab="notify" onclick="switchAdminTab('notify')">🔔 NOTIFY</button>
       </div>
 
       <!-- TAB: Watch -->
@@ -2306,6 +2308,21 @@
         <div id="avatarPickerBody"></div>
       </div>
 
+      <!-- TAB: Notify -->
+      <div class="admin-g-content" id="tabNotify">
+        <div style="font-size:10px;color:rgba(0,255,65,0.7);font-family:monospace;margin-bottom:8px;">// ADMIN BROADCAST NOTIFY //</div>
+        <div id="notifyStatus" style="font-size:11px;color:#00ff41;font-family:monospace;margin-bottom:8px;">ready</div>
+        <div style="background:rgba(0,0,0,0.4);border:1px solid rgba(0,255,65,0.1);border-radius:4px;padding:10px;margin-bottom:10px;">
+          <div style="font-size:11px;color:#fff;margin-bottom:6px;">Broadcast notification to all users. Use placeholders: <code>&lt;user_name&gt;</code>, <code>&lt;card_number&gt;</code>, <code>&lt;#226&gt;</code> (anime name).</div>
+          <textarea id="notifyText" class="admin-g-input" rows="3" style="width:100%;padding:6px;font-size:11px;background:rgba(0,0,0,0.6);border:1px solid rgba(0,255,65,0.2);color:#fff;border-radius:3px;resize:vertical;" placeholder="Type your notification here..."></textarea>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="notifyBotCheckBtn" class="admin-g-btn" style="flex:1;padding:6px;font-size:11px;">Cloudflare Bot Check + Send</button>
+          <span id="notifyBotCheckStatus" style="flex:1;font-size:10px;color:rgba(0,255,65,0.5);"></span>
+        </div>
+        <div id="notifySentStatus" style="font-size:10px;color:rgba(0,255,65,0.5);margin-top:6px;display:none;"></div>
+      </div>
+
       <!-- PAT display -->
       <div id="adminPatDisplay" style="font-size:9px;color:rgba(0,255,65,0.45);margin-top:8px;word-break:break-all;font-family:monospace;text-align:center;"></div>
 
@@ -2357,5 +2374,9 @@
   <script src="JS/shortcuts.js"></script>
   <script src="JS/perf-guard.js"></script>
   <script src="JS/stickmen.js?v=202612150009"></script>
+  <script src="JS/notification-center.js?v=202612270002"></script>
+
+  <!-- Notification drawer + duel toast placeholder (game theme) -->
+  <div id="notificationToastContainer" class="notification-toast-container"></div>
 </body>
 </html>

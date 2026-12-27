@@ -90,14 +90,53 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  /* Online room sync: every player in a Play Online / competitive room derives
+     the exact same question stream from the shared room id + game slot. The
+     seeded PRNG is only active while an online room series is running. */
+  var roomRng = null, roomRngState = 0, roomRngKey = '';
+  function roomSeedString() {
+    try {
+      var id = (window.GameRooms && typeof window.GameRooms.currentRoom === 'function' && window.GameRooms.currentRoom()) || '';
+      if (!id || !roomSeries) return '';
+      var key = roomSeries.currentKey || (roomSeries.games && roomSeries.games[roomSeries.index]) || '';
+      return String(id) + ':' + String(roomSeries.index || 0) + ':' + String(key);
+    } catch (e) { return ''; }
+  }
+  function seedRoomRng(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    roomRngState = h >>> 0;
+    roomRngKey = str;
+    roomRng = function () {
+      roomRngState = (roomRngState + 0x6D2B79F5) >>> 0;
+      var t = roomRngState;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function syncRoomRng() {
+    var key = roomSeedString();
+    if (!key) return false;
+    if (key !== roomRngKey) seedRoomRng(key);
+    return true;
+  }
+  function rnd() {
+    if (syncRoomRng()) return roomRng();
+    return Math.random();
+  }
+  function resetRoomRng() { roomRngKey = ''; roomRng = null; }
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
+      var j = Math.floor(rnd() * (i + 1));
       var t = a[i]; a[i] = a[j]; a[j] = t;
     }
     return a;
   }
-  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function pick(a) { return a[Math.floor(rnd() * a.length)]; }
   var AgBot = {
     delay: function (min, max) { return (min || 500) + Math.random() * ((max || 1100) - (min || 500)); },
     choose: function (good, bad, accuracy) {
@@ -270,6 +309,13 @@
   function pickQuestion(pool, keyOf) {
     if (!pool || !pool.length) return null;
     keyOf = keyOf || function (item) { return item; };
+    /* Online rooms ignore each device's local history so every player gets
+       the exact same question from the shared seeded stream. */
+    if (syncRoomRng()) {
+      var roomChosen = pick(pool);
+      if (roomChosen != null) rememberQuestion(keyOf(roomChosen));
+      return roomChosen;
+    }
     var fresh = pool.filter(function (item) { return !questionIsRecent(keyOf(item)); });
     if (!fresh.length) fresh = pool.filter(function (item) { return questionKey(keyOf(item)) !== recentQuestionKeys[0]; });
     var chosen = pick(fresh.length ? fresh : pool);
@@ -279,10 +325,11 @@
   function pickQuestionSet(pool, count, keyOf) {
     var remaining = (pool || []).slice(), out = [];
     keyOf = keyOf || function (item) { return item; };
+    var inRoom = syncRoomRng();
     while (remaining.length && out.length < count) {
       var fresh = remaining.filter(function (item) { return !questionIsRecent(keyOf(item)); });
       if (!fresh.length) fresh = remaining.filter(function (item) { return questionKey(keyOf(item)) !== recentQuestionKeys[0]; });
-      var chosen = pick(fresh.length ? fresh : remaining);
+      var chosen = pick(inRoom || !fresh.length ? remaining : fresh);
       out.push(chosen);
       rememberQuestion(keyOf(chosen));
       remaining.splice(remaining.indexOf(chosen), 1);
@@ -563,6 +610,23 @@
     { key: 'quadseal', title: 'Quad Seal: 4-in-a-Row', icon: '7', tag: 'CONNECT',
       desc: 'Drop circular anime relic discs and connect four horizontally, vertically or diagonally.' }
   ];
+  /* Card order requested by the owner:
+     Guess the Character -> True or False
+     Name of an Anime -> Tic-Tac-Toe, Sudoku, Frame Shift, 4-in-a-Row, Sea Battle */
+  var GAME_ORDER = [
+    'quest', 'tournament', 'card', 'character',
+    'truefalse', 'dialogue', 'animewords', 'nameanime',
+    'ttt', 'ciphergrid', 'frameshift', 'quadseal', 'relic',
+    'emoji', 'scramble', 'initials', 'memory', 'timeline', 'fight',
+    'power', 'genre', 'arcade', 'tug', 'kunai', 'quote',
+    'relicdash', 'auraseal', 'twinorb', 'runegrid', 'tenfold',
+    'fatedice', 'stampede', 'tripleseal', 'barrierclash'
+  ];
+  GAMES.sort(function (a, b) {
+    var ai = GAME_ORDER.indexOf(a.key), bi = GAME_ORDER.indexOf(b.key);
+    if (ai === -1) ai = 999; if (bi === -1) bi = 999;
+    return ai - bi;
+  });
   var gameCountLink = document.getElementById('gamesHubLink');
   if (gameCountLink) gameCountLink.setAttribute('data-game-count', String(GAMES.length));
   /* every game gets a drawn logo instead of an emoji */
@@ -818,11 +882,11 @@
         '<div class="ag-gate-box ag-profile-box" role="dialog" aria-modal="true" aria-labelledby="agProfileTitle">' +
           '<div class="ag-gate-title" id="agProfileTitle">PLAYER SETTINGS</div>' +
           '<p class="ag-gate-note">Edit the profile shown in games and rooms.</p>' +
-          '<label class="ag-gate-label" for="agProfileName">Game ID name</label>' +
+          '<label class="ag-gate-label" for="agProfileName">In-Game Name</label>' +
           '<input class="ag-gate-input" id="agProfileName" maxlength="40" value="' + esc(current.name || '') + '">' +
-          '<label class="ag-gate-label ag-profile-avatar-label">Avatar / logo</label>' +
+          '<label class="ag-gate-label ag-profile-avatar-label">Avatar</label>' +
           '<div class="ag-profile-avatars" id="agProfileAvatars">' + profileAvatarOptions(selectedAvatar) + '</div>' +
-          '<label class="ag-gate-label ag-profile-uid-label" for="agProfileUid">4-digit UID</label>' +
+          '<label class="ag-gate-label ag-profile-uid-label" for="agProfileUid">UID (4-digit)</label>' +
           '<input class="ag-gate-input" id="agProfileUid" inputmode="numeric" maxlength="4" value="' + esc(current.uid || '') + '">' +
           '<div class="ag-profile-error" id="agProfileError" aria-live="polite"></div>' +
           '<div class="ag-gate-actions">' +
@@ -866,6 +930,309 @@
         });
       };
     });
+  }
+
+  /* ---------- Item 18: individual game tour guide (opens ONLY on click) ---------- */
+  var agTourState = null;
+  function gamesTourSteps() {
+    return [
+      {
+        title: 'Welcome to Fardin Anime Games Hub!',
+        desc: 'Your arcade is ready: ' + GAMES.length + ' games added so far - quiz shows, board games, card battles and party modes, all built around Fardin\'s anime list. Use Next/Back or scroll the guide; tap AUTO any time for the 3D guide to narrate every stop.',
+        target: '.ag-head'
+      },
+      {
+        title: 'Make a Room',
+        desc: 'Tap "Make a Room" to host a private or public online room. Pick the game or tournament mode (Best of 3, 5, 7 or 9), choose Auto-select or your own Game 1-N order, and share the 4-digit room ID.',
+        target: '[data-room-action="make"]'
+      },
+      {
+        title: 'Join a Room',
+        desc: 'Tap "Join in a Room" and enter a friend\'s 4-digit room ID to take the second player seat. If the room already has two players, you are moved to Spectators automatically.',
+        target: '[data-room-action="join"]'
+      },
+      {
+        title: 'LAN Wi-Fi',
+        desc: 'Tap "Play In LAN WiFi" to connect devices on the same Wi-Fi/local network. Great for low-lag matches with friends in the same room - no mobile data needed.',
+        target: '[data-room-action="lan"]'
+      },
+      {
+        title: 'Watch Party',
+        desc: 'Tap "Watch Party" to spectate live rooms. Watch both sides play in real time, follow the score and chat reactions without taking a player seat.',
+        target: '[data-room-action="watch"]'
+      },
+      {
+        title: 'On Settings icon',
+        desc: 'Tap the Settings gear next to Guide. One game-themed popup lets you edit your In-Game Name, Avatar and 4-digit UID - then Save, and your profile is stored securely in Supabase for every game and room.',
+        target: '#agSettingsBtn'
+      },
+      {
+        title: 'Guess the Anime',
+        desc: 'This is the Guess the Anime card. Each round gives one very hard clue; type the anime title and submit. Extra clues cost points, and a wrong answer costs 2 points - every game has a quick How to Play card before it starts.',
+        target: '[data-ag-game="card"]'
+      },
+      {
+        title: 'Click on Guess the Anime and focus on solo play',
+        desc: 'Open Guess the Anime and focus on SOLO PLAY first: tap PLAY / SOLO PLAY on the start screen, answer all rounds and post a score. Once you are signed in the game is fully playable and your score can climb the overall leaderboard.',
+        target: '[data-ag-game="card"]',
+        action: { label: 'Open Guess the Anime \u2192', run: function () { startGame('card'); } }
+      },
+      {
+        title: 'How to Play',
+        desc: 'Tap "How to play" to open the rules panel. It explains sign-in, scoring, top-three cloud saves and duel modes; each game screen also repeats its own short rules block before you start.',
+        target: '#agHowtoBtn'
+      },
+      {
+        title: 'Admin Challenge',
+        desc: 'Inside How to Play you will find "CHALLENGE ADMIN". Send a challenge request straight to the admin (with optional proof). The admin can accept, decline or reply, and you get notified of the answer.',
+        target: '#agHubChallengeBtn',
+        openHowto: true
+      }
+    ];
+  }
+  function openGamesTour() {
+    if (agTourState) return;
+    if (!document.querySelector('#agGameGrid')) {
+      try { openGamesHub(); } catch (e) {}
+    }
+    var steps = gamesTourSteps();
+    var index = 0, auto = false, autoTimer = null, howtoOpenedByTour = false;
+    var mascot = null, mascotLoading = null;
+    var state = { active: true };
+    agTourState = state;
+    var root = el('div', 'agt-root');
+    root.innerHTML =
+      '<div class="agt-spot" aria-hidden="true"></div>' +
+      '<div class="agt-panel" role="dialog" aria-modal="false" aria-label="Game tour guide">' +
+        '<div class="agt-head">' +
+          '<div class="agt-badge"><span class="agt-badge-ico" aria-hidden="true">&#127918;</span>' +
+            '<div><b>GAME TOUR</b><small id="agtGamesCount">' + GAMES.length + ' games added</small></div></div>' +
+          '<div class="agt-progress"><span id="agtCount">1 / ' + steps.length + '</span>' +
+            '<div class="agt-bar"><i id="agtBar"></i></div></div>' +
+          '<button type="button" class="agt-x" id="agtClose" aria-label="Close tour">&#10005;</button>' +
+        '</div>' +
+        '<div class="agt-body" id="agtBody" tabindex="0">' +
+          '<h3 class="agt-title" id="agtTitle"></h3>' +
+          '<p class="agt-desc" id="agtDesc"></p>' +
+          '<div class="agt-action" id="agtAction" hidden></div>' +
+        '</div>' +
+        '<div class="agt-foot">' +
+          '<button type="button" class="agt-btn agt-btn--auto" id="agtAuto" aria-pressed="false">&#9654; AUTO + 3D GUIDE</button>' +
+          '<div class="agt-nav">' +
+            '<button type="button" class="agt-btn" id="agtSkip">Skip</button>' +
+            '<button type="button" class="agt-btn" id="agtPrev">&#8592; Back</button>' +
+            '<button type="button" class="agt-btn agt-btn--next" id="agtNext">Next &#8594;</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(root);
+    var spot = root.querySelector('.agt-spot');
+    var panel = root.querySelector('.agt-panel');
+    var bodyEl = root.querySelector('#agtBody');
+    var titleEl = root.querySelector('#agtTitle');
+    var descEl = root.querySelector('#agtDesc');
+    var countEl = root.querySelector('#agtCount');
+    var barEl = root.querySelector('#agtBar');
+    var autoBtn = root.querySelector('#agtAuto');
+    var prevBtn = root.querySelector('#agtPrev');
+    var nextBtn = root.querySelector('#agtNext');
+    var actionBox = root.querySelector('#agtAction');
+
+    function stopSpeech() {
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    function howtoBlockEl() { return document.querySelector('#agHowtoBlock'); }
+    function targetFor(step) {
+      if (step && step.openHowto) {
+        var block = howtoBlockEl();
+        if (block && block.hidden) {
+          block.hidden = false;
+          var hb = document.querySelector('#agHowtoBtn');
+          if (hb) hb.classList.add('active');
+          howtoOpenedByTour = true;
+        }
+      }
+      var found = step && step.target ? document.querySelector(step.target) : null;
+      if (!found || !found.getClientRects().length) {
+        found = document.querySelector('.ag-head') || document.querySelector('.ag-wrap');
+      }
+      return found;
+    }
+    function targetRect(step) {
+      var t = targetFor(step);
+      if (!t) return null;
+      var r = t.getBoundingClientRect();
+      return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    }
+    function placeSpot() {
+      if (!agTourState) return;
+      var step = steps[index];
+      var r = targetRect(step);
+      if (!r) { spot.style.display = 'none'; return; }
+      var pad = 6;
+      spot.style.display = 'block';
+      spot.style.left = Math.max(4, r.left - pad) + 'px';
+      spot.style.top = Math.max(4, r.top - pad) + 'px';
+      spot.style.width = Math.max(24, Math.min(window.innerWidth - 8, r.width + pad * 2)) + 'px';
+      spot.style.height = Math.max(26, r.height + pad * 2) + 'px';
+      if (mascot && typeof mascot.setStep === 'function') {
+        try { mascot.setStep(r, -1, { bubbleH: panel.offsetHeight || 220 }); } catch (e) {}
+      }
+    }
+    function ensureMascot() {
+      document.body.classList.add('tour-mascot-on');
+      if (mascot) { try { mascot.show(); } catch (e) {} return; }
+      if (mascotLoading) return;
+      mascotLoading = import('./guide-mascot.js?v=20261110e').then(function (mod) {
+        mascot = mod.createGuide({
+          onAnchor: function () {},
+          onModel: function () {
+            if (!agTourState || !auto || !mascot) return;
+            try {
+              mascot.wave();
+              var r = targetRect(steps[index]);
+              if (r) mascot.setStep(r, -1, { greet: index === 0, bubbleH: panel.offsetHeight || 220 });
+            } catch (e) {}
+          }
+        });
+        mascotLoading = null;
+        if (agTourState && auto) {
+          try { mascot.show(); } catch (e) {}
+          placeSpot();
+        }
+      }).catch(function () { mascotLoading = null; });
+    }
+    function advanceAuto(stepIdx, doneFlag) {
+      if (!agTourState || !auto || index !== stepIdx || doneFlag.done) return;
+      doneFlag.done = true;
+      if (index < steps.length - 1) showStep(index + 1);
+      else endTour();
+    }
+    function narrate(step) {
+      stopSpeech();
+      if (!auto) return;
+      if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      var stepIdx = index;
+      var doneFlag = { done: false };
+      var text = step.title + '. ' + step.desc;
+      var spoke = false;
+      try {
+        if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+          var u = new window.SpeechSynthesisUtterance(text);
+          u.lang = 'en-US';
+          u.rate = 1.03;
+          u.pitch = 1.05;
+          u.volume = 1;
+          u.onend = function () { setTimeout(function () { advanceAuto(stepIdx, doneFlag); }, 650); };
+          u.onerror = function () { setTimeout(function () { advanceAuto(stepIdx, doneFlag); }, 3000); };
+          window.speechSynthesis.speak(u);
+          spoke = true;
+        }
+      } catch (e) { spoke = false; }
+      autoTimer = setTimeout(function () { advanceAuto(stepIdx, doneFlag); },
+        Math.max(7000, Math.min(17000, 4500 + text.length * 55)));
+    }
+    function setAuto(on) {
+      auto = !!on;
+      autoBtn.classList.toggle('is-on', auto);
+      autoBtn.setAttribute('aria-pressed', auto ? 'true' : 'false');
+      autoBtn.innerHTML = auto ? '&#9632; AUTO ON' : '&#9654; AUTO + 3D GUIDE';
+      if (auto) {
+        ensureMascot();
+        narrate(steps[index]);
+      } else {
+        stopSpeech();
+        if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+        if (mascot) { try { mascot.hide(); } catch (e) {} }
+        document.body.classList.remove('tour-mascot-on');
+      }
+    }
+    function showStep(i) {
+      if (!agTourState) return;
+      index = Math.max(0, Math.min(steps.length - 1, i));
+      if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      stopSpeech();
+      if (howtoOpenedByTour && index !== steps.length - 1) {
+        var hb = howtoBlockEl();
+        if (hb) hb.hidden = true;
+        var hbBtn = document.querySelector('#agHowtoBtn');
+        if (hbBtn) hbBtn.classList.remove('active');
+        howtoOpenedByTour = false;
+      }
+      var step = steps[index];
+      titleEl.textContent = step.title;
+      descEl.textContent = step.desc;
+      countEl.textContent = (index + 1) + ' / ' + steps.length;
+      barEl.style.width = (((index + 1) / steps.length) * 100).toFixed(2) + '%';
+      if (step.action) {
+        actionBox.hidden = false;
+        actionBox.innerHTML = '';
+        var actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        actionBtn.className = 'agt-btn agt-btn--play';
+        actionBtn.innerHTML = step.action.label;
+        actionBtn.onclick = function () { var run = step.action.run; endTour(); run(); };
+        actionBox.appendChild(actionBtn);
+      } else {
+        actionBox.hidden = true;
+        actionBox.innerHTML = '';
+      }
+      var t = targetFor(step);
+      if (t) {
+        try {
+          if (step.target === '.ag-head') window.scrollTo({ top: 0, behavior: 'smooth' });
+          else t.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        } catch (e) {
+          try { if (t.scrollIntoView) t.scrollIntoView(); } catch (e2) {}
+        }
+      }
+      placeSpot();
+      setTimeout(placeSpot, 120);
+      setTimeout(placeSpot, 430);
+      prevBtn.disabled = index === 0;
+      nextBtn.textContent = index === steps.length - 1 ? 'Finish \u2713' : 'Next \u2192';
+      bodyEl.scrollTop = 0;
+      if (auto) { ensureMascot(); narrate(step); }
+    }
+    var keyHandler = function (e) {
+      if (!agTourState) return;
+      if (e.key === 'Escape') { e.preventDefault(); endTour(); }
+      else if (e.key === 'ArrowRight' && index < steps.length - 1) showStep(index + 1);
+      else if (e.key === 'ArrowLeft' && index > 0) showStep(index - 1);
+    };
+    function endTour() {
+      if (!agTourState) return;
+      agTourState = null;
+      stopSpeech();
+      if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      if (mascot) { try { mascot.hide(); } catch (e) {} }
+      document.body.classList.remove('tour-mascot-on');
+      if (howtoOpenedByTour) {
+        var hb = howtoBlockEl();
+        if (hb) hb.hidden = true;
+        var hbBtn = document.querySelector('#agHowtoBtn');
+        if (hbBtn) hbBtn.classList.remove('active');
+        howtoOpenedByTour = false;
+      }
+      window.removeEventListener('resize', placeSpot);
+      window.removeEventListener('scroll', placeSpot, true);
+      document.removeEventListener('keydown', keyHandler);
+      if (root && root.parentNode) root.parentNode.removeChild(root);
+      var tb = document.getElementById('agTourGuideBtn');
+      if (tb && tb.focus) { try { tb.focus(); } catch (e) {} }
+    }
+    root.querySelector('#agtClose').onclick = endTour;
+    root.querySelector('#agtSkip').onclick = endTour;  /* immediate, no skip popup */
+    prevBtn.onclick = function () { if (index > 0) showStep(index - 1); };
+    nextBtn.onclick = function () {
+      if (index < steps.length - 1) showStep(index + 1);
+      else endTour();
+    };
+    autoBtn.onclick = function () { setAuto(!auto); };
+    window.addEventListener('resize', placeSpot);
+    window.addEventListener('scroll', placeSpot, true);
+    document.addEventListener('keydown', keyHandler);
+    showStep(0);
   }
 
   /* the board of one game */
@@ -925,11 +1292,14 @@
         var u = byUser[r.user_id] || (byUser[r.user_id] = {
           id: r.user_id, name: r.user_name || 'Player', avatar: r.avatar || '', points: 0, games: {}
         });
-        u.games[r.game_key] = Math.max(u.games[r.game_key] || 0, r.score || 0);
+        /* Main leaderboard: sum EVERY score belonging to this account so it
+           shows one combined entry with the account's total points. */
+        u.points += Math.max(0, Number(r.score) || 0);
+        var gk = r.game_key || '_';
+        u.games[gk] = (u.games[gk] || 0) + Math.max(0, Number(r.score) || 0);
       });
       var list = Object.keys(byUser).map(function (k) {
         var u = byUser[k];
-        u.points = Object.keys(u.games).reduce(function (s, g) { return s + u.games[g]; }, 0);
         u.played = Object.keys(u.games).length;
         return u;
       });
@@ -1476,6 +1846,7 @@
   }
 
   function closeGames() {
+    disposeActivePack();
     agGameKey = '';
     resumeStickmenSoon();
     /* opening the games hides the home content (the grid, the search, the
@@ -1489,6 +1860,7 @@
     try { history.pushState(null, '', 'home'); } catch (e) {}
   }
   function renderHub(keepScroll) {
+    disposeActivePack();
     document.body.classList.remove('ag-playing');
     var gamesLink = document.getElementById('gamesHubLink');
     if (gamesLink) gamesLink.setAttribute('data-game-count', String(GAMES.length));
@@ -1512,6 +1884,14 @@
           '<div class="ag-head-sub">' + GAMES.length + ' games built from Fardin\'s own list - play, score, climb the board.</div>' +
         '</div>' +
         '<div class="ag-head-actions">' +
+          '<button class="ag-tour-btn" id="agTourGuideBtn" title="Game Tour Guide" aria-label="Game Tour Guide">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>' +
+            '<span>Guide</span>' +
+          '</button>' +
+          '<button class="ag-settings-btn" id="agSettingsBtn" title="Settings" aria-label="Settings">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>' +
+            '<span>Settings</span>' +
+          '</button>' +
           '<button class="ag-howto-btn" id="agHowtoBtn" title="How to Play" aria-label="How to Play">How to play</button>' +
           '<button class="ag-close" id="agHubClose" aria-label="Close">✕</button>' +
         '</div>' +
@@ -1524,6 +1904,7 @@
           '<li>Only a score that breaks into the top three is saved to the cloud.</li>' +
         '</ol>' +
         '<div class="ag-howto-duel"><span class="ag-duel-vs">VS</span><span class="ag-duel-text"><b>Duel games</b> \u2014 play against the bot or invite your friends. The same board works for all of them.</span></div>' +
+        '<div class="ag-howto-challenge"><button type="button" class="ag-btn ag-btn--challenge" id="agHubChallengeBtn">\u2694 CHALLENGE ADMIN</button></div>' +
       '</div>' +
       '<nav class="ag-room-quick" aria-label="Online games">' +
         '<button type="button" data-room-action="make">Make a Room</button>' +
@@ -1550,6 +1931,7 @@
     var grid = wrap.querySelector('#agGameGrid');
     GAMES.forEach(function (g) {
       var card = el('button', 'ag-game');
+      card.setAttribute('data-ag-game', g.key);
       card.innerHTML =
         '<span class="ag-game-icon">' + (GAME_ICONS[g.key] || g.icon) + '</span>' +
         '<span class="ag-game-title">' + esc(g.title) + '</span>' +
@@ -1578,6 +1960,13 @@
         howtoBtn.classList.toggle('active', !howtoBlock.hidden);
       };
     }
+    /* one Settings button on the main games page - opens the game-themed profile popup */
+    var settingsBtn = wrap.querySelector('#agSettingsBtn');
+    if (settingsBtn) settingsBtn.onclick = function () { openProfileSettings(); };
+    var tourBtn = wrap.querySelector('#agTourGuideBtn');
+    if (tourBtn) tourBtn.onclick = function () { openGamesTour(); };
+    var hubChallenge = wrap.querySelector('#agHubChallengeBtn');
+    if (hubChallenge) hubChallenge.onclick = function () { openChallengeModal('card', 'Guess the Anime'); };
     var badge = wrap.querySelector('#agAdminBadge');
     if (badge) badge.onclick = function () { setAgAdmin(false); };
     if (agAdmin) {
@@ -1709,6 +2098,9 @@
     if (!roomSeries || roomSeries.index >= roomSeries.games.length) return;
     var key = roomSeries.games[roomSeries.index];
     roomSeries.currentKey = key;
+    /* every online peer reseeds from room id + game slot so the exact same
+       question stream is generated on every device */
+    resetRoomRng();
     openGameScreen(key);
     requestAnimationFrame(function () {
       paintTurn();
@@ -1907,8 +2299,10 @@
       avatar: roomPlayer.avatar || local.avatar || ''
     });
     options = options || {};
+    resetRoomRng();
     roomSeries = {
       mode: options.mode || 'single',
+      seriesSize: Number(options.seriesSize) || 0,
       games: Array.isArray(options.gameKeys) && options.gameKeys.length ? options.gameKeys.slice() : [key],
       index: 0,
       results: [],
@@ -2027,6 +2421,7 @@
   }
 
   function openGameScreen(key) {
+    disposeActivePack();
     clearPageLocks();
     clearMiniGameTimers();
     var g = GAME_BY_KEY[key];
@@ -2374,6 +2769,7 @@
     var turnToken = '';
     var turnWidget = null;
     var playerName = '';
+    var authUserId = '';
 
     function localPlayerName() {
       var n = '';
@@ -2388,7 +2784,8 @@
       var user = session && session.user;
       var mail = user && user.email ? String(user.email) : '';
       var meta = (user && user.user_metadata) || {};
-      if (user && user.is_anonymous) mail = '';
+      if (user && user.id) authUserId = String(user.id);
+      if (user && user.is_anonymous) { mail = ''; authUserId = ''; }
       if (/@phone\.fardinanimehub\.com$/i.test(mail)) mail = '';
       if (mail) {
         emailInput.value = mail;
@@ -2490,6 +2887,7 @@
         email: email,
         note: note,
         userName: playerName || (email ? email.split('@')[0] : 'A player'),
+        userAuthId: authUserId || '',
         turnstileToken: turnToken
       };
       fetch(SUPABASE_URL + CHALLENGE_FN, {
@@ -2821,8 +3219,30 @@
     'Kaguya Sama - Love Is War', 'Dr.Stone', 'Classroom of the Elite'
   ];
 
-  function fetchCharacters() {
-    if (charPool) return Promise.resolve(charPool);
+  /* Local character cache: 160 famous characters and their portraits were
+     fetched at build time into Assets/characters/characters.json + local
+     image files, so Guess the Character loads instantly (and works offline)
+     instead of waiting on 30 AniList queries every round. */
+  function fetchCharactersLocal() {
+    var url;
+    try { url = new URL('../Assets/characters/characters.json', SITE_BASE).href; }
+    catch (e) { url = 'Assets/characters/characters.json'; }
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('character cache ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      var list = (data && data.characters) || [];
+      if (!list.length) throw new Error('character cache empty');
+      return list.map(function (c) {
+        var img = String(c.img || '');
+        if (img && !/^(https?:|data:)/i.test(img)) {
+          try { img = new URL('../' + img.replace(/^\.?\//, ''), SITE_BASE).href; } catch (e) {}
+        }
+        return { name: c.name, anime: c.anime, role: c.role || '', img: img };
+      }).filter(function (c) { return c.img && c.name; });
+    });
+  }
+  function fetchCharactersRemote() {
     var out = [];
     var queue = CHAR_ANIME.slice();
     function chunk() {
@@ -2857,10 +3277,19 @@
     }
     return chunk();
   }
+  function fetchCharacters() {
+    if (charPool) return Promise.resolve(charPool);
+    return fetchCharactersLocal()
+      .catch(function () { return fetchCharactersRemote(); })
+      .then(function (list) {
+        if (list && list.length) charPool = list;
+        return list || [];
+      });
+  }
 
   function buildCharacterGame(api) {
     startScreen(api, 'character', 'GUESS THE CHARACTER',
-      'A face in the dark - type the name. The portraits come straight from AniList, so every character is a real one.',
+      'A face in the dark - type the name. 160+ famous characters are cached locally, so rounds start instantly.',
       'agCharStart', function () {
         api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">Loading the cast…</div></div>';
         fetchCharacters().then(function (list) {
@@ -3185,12 +3614,12 @@
     parts.forEach(function (part, index) {
       if (/^[a-z0-9]{3,}$/i.test(part)) wordIndexes.push(index);
     });
-    var keepIndex = wordIndexes[Math.floor(Math.random() * wordIndexes.length)];
+    var keepIndex = wordIndexes[Math.floor(rnd() * wordIndexes.length)];
     var mixed = parts.map(function (part, index) {
       if (!/^[a-z0-9]{3,}$/i.test(part) || index === keepIndex) return part;
       var chars = part.toLowerCase().split('');
       for (var i = chars.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
+        var j = Math.floor(rnd() * (i + 1));
         var t = chars[i]; chars[i] = chars[j]; chars[j] = t;
       }
       if (chars.join('') === part.toLowerCase()) chars.push(chars.shift());
@@ -4221,6 +4650,7 @@
   }
 
   function finishGame(key, score, wrap, max, history) {
+    disposeActivePack();
     clearPageLocks();
     clearMiniGameTimers();
     var g = GAME_BY_KEY[key];
@@ -4641,7 +5071,7 @@
 
     function shuffleLocal(arr) {
       for (var i = arr.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
+        var j = Math.floor(rnd() * (i + 1));
         var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
       }
       return arr;
@@ -4697,7 +5127,7 @@
       var nums = shuffleLocal([1,2,3,4,5,6,7,8,9]);
       var grid = [];
       for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) grid.push(nums[pattern(rows[r], cols[c])]);
-      if (Math.random() < 0.5) {
+      if (rnd() < 0.5) {
         var t = [];
         for (var rr = 0; rr < 9; rr++) for (var cc = 0; cc < 9; cc++) t.push(grid[cc * 9 + rr]);
         grid = t;
@@ -4987,7 +5417,7 @@
           var empties = [];
           for (var i = 0; i < 81; i++) if (!board[i]) empties.push(i);
           if (!empties.length) return;
-          target = empties[Math.floor(Math.random() * empties.length)];
+          target = empties[Math.floor(rnd() * empties.length)];
           selected = target;
         }
         board[target] = solution[target];
@@ -5186,11 +5616,11 @@
     function pickScene(scenes, avoidId) {
       var pool = scenes.filter(function (s) { return s.id !== avoidId; });
       if (!pool.length) pool = scenes.slice();
-      return pool[Math.floor(Math.random() * pool.length)];
+      return pool[Math.floor(rnd() * pool.length)];
     }
     function shuffleLocal(arr) {
       for (var i = arr.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
+        var j = Math.floor(rnd() * (i + 1));
         var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
       }
       return arr;
@@ -5244,7 +5674,7 @@
         if (bc > 0) opts.push(blankPos - 1);
         if (bc < cols - 1) opts.push(blankPos + 1);
         opts = opts.filter(function (o) { return o !== prevBlank; });
-        var next = opts[Math.floor(Math.random() * opts.length)];
+        var next = opts[Math.floor(rnd() * opts.length)];
         arr2[blankPos] = arr2[next];
         arr2[next] = cells - 1;
         prevBlank = blankPos;
@@ -5591,12 +6021,2230 @@
     showStart();
   }
 
+  /* ══════════════════════════════════════════════════════════════════════
+     PRO GAME PACK — Relic Dash, Aura Seal, Twin Orb, Rune Grid, Tenfold,
+     Fate Dice, Stampede Surge and Triple Seal.
+
+     Every game is a module with deterministic init/mount(container, context)
+     and destroy/unmount() hooks. All timers, animation frames and listeners
+     belong to the module and are released on EXIT, rematch or finish.
+     ══════════════════════════════════════════════════════════════════════ */
+  var PACK_KEYS = ['relicdash', 'auraseal', 'twinorb', 'runegrid', 'tenfold', 'fatedice', 'stampede', 'tripleseal'];
+  var activePackDestroy = null;
+  function disposeActivePack() {
+    if (activePackDestroy) {
+      var fn = activePackDestroy;
+      activePackDestroy = null;
+      try { fn(); } catch (e) {}
+    }
+  }
+  var PACK_FALLBACK_ITEMS = [
+    ['kunai', 'Kunai', 'Naruto'], ['shuriken', 'Shuriken', 'Naruto'],
+    ['nichirin-sword', 'Nichirin Sword', 'Demon Slayer'], ['straw-hat', 'Straw Hat', 'One Piece'],
+    ['devil-fruit', 'Devil Fruit', 'One Piece'], ['death-note', 'Death Note', 'Death Note'],
+    ['dragon-ball', 'Dragon Ball', 'Dragon Ball'], ['senzu-bean', 'Senzu Bean', 'Dragon Ball'],
+    ['philosophers-stone', "Philosopher's Stone", 'Fullmetal Alchemist'], ['sharingan-eye', 'Sharingan Eye', 'Naruto'],
+    ['rinnegan-eye', 'Rinnegan Eye', 'Naruto'], ['byakugan-eye', 'Byakugan Eye', 'Naruto'],
+    ['zanpakuto', 'Zanpakuto', 'Bleach'], ['hunter-license', 'Hunter License', 'Hunter x Hunter'],
+    ['scouter', 'Scouter', 'Dragon Ball'], ['akatsuki-cloak', 'Akatsuki Cloak', 'Naruto'],
+    ['ninja-scroll', 'Ninja Scroll', 'Naruto'], ['seal-scroll', 'Seal Scroll', 'Naruto'],
+    ['samehada', 'Samehada', 'Naruto'], ['zangetsu', 'Zangetsu', 'Bleach'],
+    ['enma-sword', 'Enma', 'One Piece'], ['wado-ichimonji', 'Wado Ichimonji', 'One Piece'],
+    ['odm-gear', 'ODM Gear', 'Attack on Titan'], ['demon-slayer-uniform', 'Demon Slayer Uniform', 'Demon Slayer']
+  ];
+
+  function buildPackGame(api, g) {
+    var key = api.key;
+
+    function packItemsLoad() {
+      if (buildPackGame._items) return Promise.resolve(buildPackGame._items);
+      if (buildPackGame._itemsPromise) return buildPackGame._itemsPromise;
+      var url;
+      try { url = new URL('../Assets/items/manifest.json', SITE_BASE).href; }
+      catch (e) { url = '../Assets/items/manifest.json'; }
+      function norm(list) {
+        var seen = {}, out = [];
+        (list || []).forEach(function (raw, i) {
+          if (!raw) return;
+          var id = String(raw.id || ('item-' + i));
+          if (seen[id]) return;
+          seen[id] = 1;
+          var image = String(raw.image || ('Assets/items/' + id + '.webp')).replace(/^\.?\//, '');
+          var src;
+          try { src = new URL('../' + image, SITE_BASE).href; } catch (e) { src = image; }
+          out.push({ id: id, name: raw.name || id, anime: raw.anime || '', src: src, remote: raw.source || '' });
+        });
+        return out;
+      }
+      var fallback = PACK_FALLBACK_ITEMS.map(function (r) {
+        return { id: r[0], name: r[1], anime: r[2], image: 'Assets/items/' + r[0] + '.webp' };
+      });
+      buildPackGame._itemsPromise = fetch(url, { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (data) {
+          var list = norm((data && data.items) || []);
+          if (list.length < 24) throw new Error('manifest too small');
+          buildPackGame._items = list;
+          return list;
+        })
+        .catch(function () {
+          var list = norm(fallback);
+          buildPackGame._items = list;
+          return list;
+        });
+      return buildPackGame._itemsPromise;
+    }
+
+    function packArt(item, cls) {
+      var initial = String((item && item.name) || '?').charAt(0).toUpperCase();
+      return '<span class="ag-pk-art ' + (cls || '') + '">' +
+        '<img data-pk-img src="' + esc((item && item.src) || '') + '" data-remote="' + esc((item && item.remote) || '') + '" alt="" decoding="async">' +
+        '<b class="ag-pk-art-fb" aria-hidden="true">' + esc(initial) + '</b></span>';
+    }
+    function packWireImages(root) {
+      var scope = root || api.stage;
+      if (!scope || !scope.querySelectorAll) return;
+      Array.prototype.forEach.call(scope.querySelectorAll('img[data-pk-img]:not([data-pk-wired])'), function (img) {
+        img.setAttribute('data-pk-wired', '1');
+        img.addEventListener('error', function () {
+          var remote = img.getAttribute('data-remote');
+          if (remote && img.getAttribute('data-pk-tried') !== '1') {
+            img.setAttribute('data-pk-tried', '1');
+            img.src = remote;
+            return;
+          }
+          var host = img.parentNode;
+          if (host && host.classList) host.classList.add('is-broken');
+        });
+      });
+    }
+    function packMe() {
+      var p = (typeof primaryPlayer !== 'undefined' && primaryPlayer) || player || null;
+      var name = (p && p.name) || profileName() || 'You';
+      var avatar = (p && p.avatar) || profileAvatar() || '';
+      return { name: name, avatar: avatar, me: true, id: (p && p.id) || 'u-local' };
+    }
+    function packRival(name) {
+      return { name: name || 'Rival', avatar: '', bot: true };
+    }
+    function packSafeHistory(entry) {
+      try { recordHistory(api, entry); } catch (e) {}
+    }
+
+    /* Creates the module wrapper for one game factory. The factory runs on
+       mount and receives (ctx, body, context). */
+    function makeModule(factory) {
+      var dead = false, finished = false;
+      var timeouts = [], intervals = [], rafs = [], listeners = [], cleanups = [];
+      function later(fn, ms) {
+        if (dead) return 0;
+        var id = setTimeout(function () {
+          timeouts = timeouts.filter(function (t) { return t !== id; });
+          if (!dead) {
+            try { fn(); } catch (e) { if (window.console) console.error(e); }
+          }
+        }, Math.max(0, ms || 0));
+        timeouts.push(id);
+        return id;
+      }
+      function cancelLater(id) {
+        if (!id) return;
+        timeouts = timeouts.filter(function (t) { return t !== id; });
+        clearTimeout(id);
+      }
+      function every(fn, ms) {
+        if (dead) return 0;
+        var id = setInterval(function () {
+          if (!dead) {
+            try { fn(); } catch (e) { if (window.console) console.error(e); }
+          }
+        }, ms);
+        intervals.push(id);
+        return id;
+      }
+      function cancelEvery(id) {
+        if (!id) return;
+        intervals = intervals.filter(function (t) { return t !== id; });
+        clearInterval(id);
+      }
+      function raf(fn) {
+        if (dead) return 0;
+        var id = requestAnimationFrame(function (ts) {
+          rafs = rafs.filter(function (r) { return r !== id; });
+          if (!dead) {
+            try { fn(ts); } catch (e) { if (window.console) console.error(e); }
+          }
+        });
+        rafs.push(id);
+        return id;
+      }
+      function on(target, type, fn, opts) {
+        if (!target) return;
+        target.addEventListener(type, fn, opts || false);
+        listeners.push([target, type, fn, opts || false]);
+      }
+      var ctx = {
+        api: api, g: g, key: key, state: 'IDLE',
+        setState: function (s) { ctx.state = s; },
+        later: later, cancelLater: cancelLater, every: every, cancelEvery: cancelEvery, raf: raf,
+        on: on,
+        onStage: function (type, fn, opts) { on(api.stage, type, fn, opts); },
+        items: packItemsLoad, art: packArt, wire: packWireImages,
+        me: packMe, rival: packRival, history: packSafeHistory,
+        onDestroy: function (fn) { if (typeof fn === 'function') cleanups.push(fn); },
+        isDead: function () { return dead; }
+      };
+      var moduleObj = { key: key, status: 'IDLE' };
+      ctx.finish = function (score, max) {
+        if (dead || finished) return;
+        finished = true;
+        ctx.state = 'ENDED';
+        moduleObj.status = 'ENDED';
+        var out = Math.max(0, Math.min(Number(max) || 0, Math.round(Number(score) || 0)));
+        destroy();
+        try { api.finish(out, max); } catch (e) { if (window.console) console.error(e); }
+      };
+      ctx.exit = function () {
+        destroy();
+        var x = document.getElementById('agGameClose');
+        if (x) x.click();
+      };
+      function destroy() {
+        if (dead) return;
+        dead = true;
+        ctx.state = 'ENDED';
+        moduleObj.status = 'ENDED';
+        timeouts.forEach(function (t) { clearTimeout(t); });
+        timeouts = [];
+        intervals.forEach(function (t) { clearInterval(t); });
+        intervals = [];
+        rafs.forEach(function (r) { cancelAnimationFrame(r); });
+        rafs = [];
+        listeners.forEach(function (l) {
+          try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (e) {}
+        });
+        listeners = [];
+        cleanups.forEach(function (fn) { try { fn(); } catch (e) {} });
+        cleanups = [];
+        if (api.stage) {
+          api.stage.onclick = null;
+          api.stage.onpointerdown = null;
+          api.stage.onpointermove = null;
+          api.stage.onpointerup = null;
+        }
+        if (typeof roomGameAction !== 'undefined' && moduleObj.key === 'relicdash') {
+          try { roomGameAction = null; } catch (e) {}
+        }
+        if (api.wrap) api.wrap.classList.remove('ag-pk-mode', 'ag-pk-playing');
+        document.body.classList.remove('ag-pk-playing');
+        if (activePackDestroy === destroy) activePackDestroy = null;
+        if (window.AnimeGames && window.AnimeGames.modules && window.AnimeGames.modules[key] === moduleObj) {
+          window.AnimeGames.modules[key] = null;
+        }
+      }
+      moduleObj.destroy = destroy;
+      moduleObj.unmount = destroy;
+      moduleObj.mount = function (container, context) {
+        if (dead) return;
+        if (container) api.stage = container;
+        if (api.wrap) api.wrap.classList.add('ag-pk-mode');
+        document.body.classList.add('ag-pk-playing');
+        try { if (window.Stickmen && window.Stickmen.suppress) window.Stickmen.suppress(); } catch (e) {}
+        api.stage.innerHTML =
+          '<div class="ag-pk ag-pk--' + key + '">' +
+            '<div class="ag-pk-head">' +
+              '<div class="ag-pk-title">' + esc(g.title) + '</div>' +
+              '<button type="button" class="ag-pk-exit" id="agPkExit">✕ EXIT</button>' +
+            '</div>' +
+            '<div class="ag-pk-body" id="agPkBody"></div>' +
+          '</div>';
+        api.stage.onclick = function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('#agPkExit') : null;
+          if (b) ctx.exit();
+        };
+        moduleObj.status = 'PLAYING';
+        ctx.state = 'PLAYING';
+        var body = api.stage.querySelector('#agPkBody');
+        try {
+          factory(ctx, body, context || {});
+        } catch (err) {
+          if (window.console) console.error('pack game boot:', err);
+          if (body) body.innerHTML = '<div class="ag-pk-error">This game could not start. Tap EXIT and try again.</div>';
+        }
+      };
+      moduleObj.init = moduleObj.mount;
+      activePackDestroy = destroy;
+      try {
+        if (window.AnimeGames) {
+          window.AnimeGames.modules = window.AnimeGames.modules || {};
+          window.AnimeGames.modules[key] = moduleObj;
+        }
+        api.module = moduleObj;
+      } catch (e) {}
+      return moduleObj;
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+       A. RELIC DASH: CARD ARENA — tiles 1..80, 3-card hand
+       ───────────────────────────────────────────────────────────────────── */
+    function factoryRelicDash(ctx, body, context) {
+      var mode = context.mode || 'bot';
+      var GOAL = 80;
+      var BOOSTS = [2, 9, 19, 26, 35, 42, 51, 58, 67, 74];
+      var localP = ctx.me();
+      if (mode === 'local' && typeof player !== 'undefined' && player) {
+        localP = { name: player.name || 'Player 1', avatar: player.avatar || profileAvatar() || '', me: true, id: player.id || 'p-local' };
+      }
+      var otherP;
+      if (mode === 'local') {
+        var mp = (typeof match !== 'undefined' && match && match.players) || [];
+        otherP = mp.filter(function (p) {
+          return p && String(p.id) !== String(localP.id || (typeof primaryPlayer !== 'undefined' && primaryPlayer && primaryPlayer.id));
+        })[0] || mp[1] || { name: 'Player 2', avatar: '' };
+      } else if (mode === 'room') {
+        otherP = (typeof roomSeries !== 'undefined' && roomSeries && (roomSeries.side === 'host' ? roomSeries.guest : roomSeries.host)) || { name: 'Rival', avatar: '' };
+      } else {
+        otherP = ctx.rival('CPU');
+      }
+      if (!otherP.name) otherP.name = 'Rival';
+      var localIdx = mode === 'room' ? (roomSeries && roomSeries.side === 'host' ? 0 : 1) : 0;
+      var players = localIdx === 0 ? [localP, otherP] : [otherP, localP];
+      function isBoost(t) { return t > 1 && t < GOAL && BOOSTS.indexOf(t) !== -1; }
+      function clampTile(t) { t = Math.round(Number(t) || 1); return Math.max(1, Math.min(GOAL, t)); }
+
+      var CARD_DEFS = [];
+      for (var cn = 1; cn <= 6; cn++) for (var cc = 0; cc < 4; cc++) CARD_DEFS.push(cn);
+      for (var cs = 0; cs < 6; cs++) CARD_DEFS.push('Swap');
+      for (var chh = 0; chh < 6; chh++) CARD_DEFS.push('Send-Home');
+      var deck = shuffle(CARD_DEFS.slice()), discard = [], hand = [];
+      var positions = [1, 1];
+      var turnIdx = 0, turnCount = 0;
+      var state = 'IDLE', ended = false, resultSent = false;
+      var startTime = Date.now(), botTimer = 0, clockId = 0;
+      var pool = [], moveSeq = 0;
+
+      function drawOne() {
+        if (!deck.length) {
+          if (!discard.length) deck = shuffle(CARD_DEFS.slice());
+          else { deck = shuffle(discard.slice()); discard = []; }
+        }
+        return deck.length ? deck.pop() : 1;
+      }
+      function drawHand() {
+        var out = [];
+        for (var i = 0; i < 3; i++) out.push(drawOne());
+        hand = out;
+      }
+      function formatClock(sec) {
+        var s = Math.max(0, Math.floor(sec));
+        var m = Math.floor(s / 60);
+        s = s % 60;
+        return m + ':' + (s < 10 ? '0' : '') + s;
+      }
+      function cardLabel(card) { return typeof card === 'number' ? String(card) : card; }
+      function cardDesc(card) {
+        if (typeof card === 'number') return '+' + card + ' steps';
+        if (card === 'Swap') return 'Swap if ahead, else +2';
+        return 'Rival to START, else +2';
+      }
+      function cardIcon(card) {
+        if (typeof card === 'number') return '👟';
+        return card === 'Swap' ? '🔄' : '🌀';
+      }
+      function itemFor(card, n) {
+        if (!pool.length) return null;
+        var seed = typeof card === 'number' ? card * 7 : (card === 'Swap' ? 11 : 17);
+        return pool[(seed + n + turnCount * 3) % pool.length];
+      }
+      /* Result of a card, without touching live state. */
+      function previewCard(card, myPos, rivalPos) {
+        myPos = clampTile(myPos); rivalPos = clampTile(rivalPos);
+        var res = { myPos: myPos, rivalPos: rivalPos, win: false, boosted: false, knocked: false, text: '' };
+        function numeric(steps) {
+          var np = clampTile(res.myPos + steps);
+          var boosted = false, knocked = false;
+          if (np < GOAL && isBoost(np)) { np = clampTile(np + 2); boosted = true; }
+          if (np >= GOAL) {
+            res.myPos = GOAL;
+            res.win = true;
+            res.boosted = boosted;
+            res.text = 'Card ' + steps + ' reached tile 80 — GOAL!';
+            return;
+          }
+          if (np === res.rivalPos && np > 1) { res.rivalPos = 1; knocked = true; }
+          res.myPos = np;
+          res.boosted = boosted;
+          res.knocked = knocked;
+          res.text = 'Card ' + steps + ' → tile ' + np + (boosted ? ' · ⚡ boost +2!' : '') + (knocked ? ' · rival sent home!' : '');
+        }
+        if (typeof card === 'number') { numeric(card); return res; }
+        if (card === 'Swap') {
+          if (res.rivalPos > res.myPos) {
+            var mine = res.myPos;
+            res.myPos = clampTile(res.rivalPos);
+            res.rivalPos = clampTile(mine);
+            res.win = res.myPos >= GOAL;
+            res.text = 'Swap → jumped to tile ' + res.myPos + ', rival dropped to ' + res.rivalPos + '!';
+          } else {
+            numeric(2);
+            res.text = 'Swap would set you back — +2 instead · ' + res.text.replace(/^Card 2 /, '');
+          }
+          return res;
+        }
+        if (card === 'Send-Home') {
+          if (res.rivalPos > 1) {
+            var from = res.rivalPos;
+            res.rivalPos = 1;
+            res.text = 'Send-Home → rival warped from tile ' + from + ' back to START!';
+          } else {
+            numeric(2);
+            res.text = 'Rival is already home — +2 instead · ' + res.text.replace(/^Card 2 /, '');
+          }
+          return res;
+        }
+        numeric(Number(card) || 1);
+        return res;
+      }
+
+      body.innerHTML =
+        '<div class="ag-pk-rd">' +
+          '<div class="ag-pk-row">' +
+            '<div class="ag-pk-pinfo" id="rdP1"></div>' +
+            '<div class="ag-pk-goal"><span>🏁</span><b>80</b></div>' +
+            '<div class="ag-pk-pinfo" id="rdP2"></div>' +
+          '</div>' +
+          '<div class="ag-pk-bar"><span id="rdTurn">Your turn</span><span id="rdClock">⏱ 0:00</span></div>' +
+          '<div class="ag-pk-rd-board" id="rdBoard"></div>' +
+          '<div class="ag-pk-rd-hand" id="rdHand"></div>' +
+          '<div class="ag-pk-feed" id="rdFeed">Pick one of three cards each turn. Land on ⚡ boost tiles for +2.</div>' +
+        '</div>';
+
+      function paintInfo() {
+        [0, 1].forEach(function (idx) {
+          var box = body.querySelector('#rdP' + (idx + 1));
+          if (!box) return;
+          var active = state === 'PLAYING' && !ended && turnIdx === idx;
+          box.className = 'ag-pk-pinfo ag-pk-pinfo--' + (idx + 1) + (active ? ' is-active' : '');
+          box.innerHTML =
+            agAvaChip(players[idx], 'ag-pk-ava') +
+            '<span class="ag-pk-meta"><b>' + esc(players[idx].name || ('Player ' + (idx + 1))) + '</b>' +
+            '<small>Tile ' + positions[idx] + ' / 80</small>' +
+            '<i class="ag-pk-posbar"><em style="width:' + Math.max(4, Math.round((positions[idx] - 1) / (GOAL - 1) * 100)) + '%"></em></i></span>';
+        });
+        var bar = body.querySelector('#rdTurn');
+        if (bar) {
+          var turnName = (players[turnIdx] && players[turnIdx].name) || ('Player ' + (turnIdx + 1));
+          bar.textContent = ended ? 'Race complete'
+            : mode === 'bot' ? (turnIdx === 0 ? 'Your turn' : 'CPU turn')
+            : mode === 'room' ? (turnIdx === localIdx ? 'Your turn' : 'Rival turn')
+            : turnName + "'s turn";
+        }
+      }
+      function paintBoard() {
+        var boardEl = body.querySelector('#rdBoard');
+        if (!boardEl) return;
+        var tokensAt = {};
+        [0, 1].forEach(function (idx) {
+          var t = clampTile(positions[idx]);
+          (tokensAt[t] = tokensAt[t] || []).push(idx);
+        });
+        var cells = [];
+        for (var t = 1; t <= GOAL; t++) {
+          var cls = 'ag-pk-rd-cell';
+          if (isBoost(t)) cls += ' is-boost';
+          if (t === 1) cls += ' is-start';
+          if (t === GOAL) cls += ' is-goal';
+          var toks = '';
+          (tokensAt[t] || []).forEach(function (idx) {
+            var active = !ended && state === 'PLAYING' && turnIdx === idx;
+            toks += '<span class="ag-pk-tok p' + (idx + 1) + (active ? ' is-active' : '') + '">' +
+              agAvaChip(players[idx], 'ag-pk-tok-ava') + '</span>';
+          });
+          cells.push('<div class="' + cls + '" data-tile="' + t + '">' +
+            '<span class="ag-pk-tile-num">' + (t === GOAL ? '🏁' : t) + '</span>' +
+            (isBoost(t) ? '<span class="ag-pk-tile-boost">⚡</span>' : '') +
+            (toks ? '<span class="ag-pk-tokens">' + toks + '</span>' : '') +
+            '</div>');
+        }
+        boardEl.innerHTML = cells.join('');
+      }
+      function setFeed(msg) {
+        var feed = body.querySelector('#rdFeed');
+        if (feed) feed.textContent = msg;
+      }
+      function paintHand() {
+        var handEl = body.querySelector('#rdHand');
+        if (!handEl) return;
+        if (ended || state === 'IDLE') { handEl.innerHTML = ''; return; }
+        var isBotTurn = mode === 'bot' && turnIdx === 1;
+        var isRemoteTurn = mode === 'room' && turnIdx !== localIdx;
+        if (isRemoteTurn || !hand.length) {
+          handEl.innerHTML = '<div class="ag-pk-wait">Waiting for rival card…</div>';
+          return;
+        }
+        if (isBotTurn) {
+          handEl.innerHTML = hand.map(function () {
+            return '<div class="ag-pk-card is-back"><span>?</span></div>';
+          }).join('');
+          return;
+        }
+        var canClick = state === 'PLAYING' && !ended && (mode !== 'room' || turnIdx === localIdx);
+        handEl.innerHTML = hand.map(function (card, i) {
+          return '<button type="button" class="ag-pk-card' + (typeof card === 'number' ? ' is-num' : ' is-special') + '" data-rd-card="' + i + '"' + (canClick ? '' : ' disabled') + '>' +
+            ctx.art(itemFor(card, i), 'ag-pk-card-art') +
+            '<span class="ag-pk-card-icon">' + cardIcon(card) + '</span>' +
+            '<b class="ag-pk-card-val">' + esc(cardLabel(card)) + '</b>' +
+            '<small class="ag-pk-card-desc">' + esc(cardDesc(card)) + '</small>' +
+            '</button>';
+        }).join('');
+        ctx.wire(handEl);
+        Array.prototype.forEach.call(handEl.querySelectorAll('[data-rd-card]'), function (btn) {
+          btn.onclick = function () {
+            if (state !== 'PLAYING' || ended) return;
+            if (mode === 'room' && turnIdx !== localIdx) return;
+            var i = Number(btn.getAttribute('data-rd-card'));
+            var chosen = hand[i];
+            if (chosen === undefined) return;
+            state = 'RESOLVING';
+            if (mode === 'room' && window.GameRooms && window.GameRooms.sendGameAction) {
+              try {
+                window.GameRooms.sendGameAction({ gameKey: 'relicdash', turn: turnCount + 1, card: chosen });
+              } catch (e) {}
+            }
+            playCard(chosen);
+          };
+        });
+      }
+      function playCard(card) {
+        if (ended) return;
+        if (state === 'PLAYING') state = 'RESOLVING';
+        var actor = turnIdx, rival = 1 - actor;
+        var pv = previewCard(card, positions[actor], positions[rival]);
+        positions[actor] = clampTile(pv.myPos);
+        positions[rival] = clampTile(pv.rivalPos);
+        if (hand.length) { discard = discard.concat(hand); hand = []; }
+        turnCount++;
+        moveSeq++;
+        setFeed((players[actor].name || 'Player') + ': ' + pv.text);
+        if (pv.win) {
+          paintInfo(); paintBoard(); paintHand();
+          setFeed((players[actor].name || 'Player') + ' reached tile 80 — race over!');
+          ctx.later(function () { finishRelic(actor); }, 650);
+          return;
+        }
+        turnIdx = rival;
+        paintInfo(); paintBoard(); paintHand();
+        ctx.later(function () {
+          if (ended || ctx.isDead()) return;
+          beginTurn();
+        }, 420);
+      }
+      function botChoose() {
+        botTimer = 0;
+        if (ended || ctx.isDead() || mode !== 'bot' || turnIdx !== 1 || state !== 'PLAYING' || !hand.length) return;
+        var bestIdx = 0, bestScore = -Infinity;
+        for (var i = 0; i < hand.length; i++) {
+          var pv = previewCard(hand[i], positions[1], positions[0]);
+          var sc;
+          if (pv.win) sc = 100000;
+          else {
+            var gained = pv.myPos - positions[1];
+            var pushed = positions[0] - pv.rivalPos;
+            sc = pv.myPos - pv.rivalPos * 0.88;
+            sc += gained * 0.35 + pushed * 0.45;
+            if (pv.boosted) sc += 1.2;
+            if (pv.knocked) sc += 2.5;
+            if (pv.myPos >= 74) sc += 4;
+            if (positions[0] >= 70 && pushed > 0) sc += 5;
+            if (positions[0] - pv.rivalPos >= 10) sc += 2;
+          }
+          if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+        }
+        var choice = hand[bestIdx];
+        state = 'RESOLVING';
+        setFeed('CPU is playing ' + cardLabel(choice) + '…');
+        playCard(choice);
+      }
+      function beginTurn() {
+        if (ended || ctx.isDead()) return;
+        state = 'PLAYING';
+        paintInfo(); paintBoard();
+        var roomRemote = mode === 'room' && turnIdx !== localIdx;
+        var botTurn = mode === 'bot' && turnIdx === 1;
+        if (roomRemote) hand = [];
+        else drawHand();
+        paintHand();
+        if (roomRemote) {
+          setFeed('Waiting for ' + ((players[1 - localIdx] && players[1 - localIdx].name) || 'rival') + ' to play a card…');
+          return;
+        }
+        if (botTurn) {
+          setFeed('CPU is choosing a card…');
+          if (botTimer) ctx.cancelLater(botTimer);
+          botTimer = ctx.later(botChoose, 800);
+          return;
+        }
+        setFeed(mode === 'local'
+          ? ((players[turnIdx] && players[turnIdx].name) || 'Player') + ' · pick a card'
+          : 'Your turn · pick a card');
+      }
+      function finishRelic(winnerIdx) {
+        if (ended || resultSent) return;
+        ended = true;
+        resultSent = true;
+        state = 'ENDED';
+        if (botTimer) { ctx.cancelLater(botTimer); botTimer = 0; }
+        if (clockId) { ctx.cancelEvery(clockId); clockId = 0; }
+        var elapsed = Math.max(0, (Date.now() - startTime) / 1000);
+        var under30 = elapsed <= 30;
+        var winScore = 15 + (under30 ? 10 : 0);
+        var iWon = winnerIdx === localIdx;
+        var myScore = iWon ? winScore : 0;
+        var winner = players[winnerIdx] || { name: 'Winner' };
+        ctx.history({
+          question: 'Relic Dash (' + (mode === 'bot' ? 'vs CPU' : mode === 'room' ? 'Online duel' : 'Friend duel') + ')',
+          yourAnswer: (iWon ? 'Won' : 'Lost') + ' in ' + elapsed.toFixed(1) + 's vs ' + (winner.name || 'Rival'),
+          correctAnswer: 'Reach tile 80 first · win 15 pts + 10 speed bonus under 30s',
+          correct: iWon, skipped: false
+        });
+        if (mode === 'local') { try { match = null; player = primaryPlayer || player; } catch (e) {} }
+        roundHead(api, 'Race complete');
+        var title = iWon
+          ? (mode === 'room' ? 'YOU WIN THE RACE!' : mode === 'bot' ? 'YOU BEAT THE CPU!' : (localP.name || 'You') + ' WINS!')
+          : (winner.name || 'Rival') + ' WINS!';
+        body.innerHTML =
+          '<div class="ag-pk-banner">' +
+            '<div class="ag-pk-banner-title">' + esc(title) + '</div>' +
+            '<div class="ag-pk-banner-sub">' + esc(winner.name || 'Winner') + ' reached tile 80 in ' + elapsed.toFixed(1) + 's' + (under30 ? ' · ⚡ under 30s' : '') + '</div>' +
+            '<div class="ag-pk-banner-score">' + myScore + ' / 25</div>' +
+            '<div class="ag-pk-banner-sub">Win 15 points · +10 speed bonus under 30 seconds</div>' +
+          '</div>';
+        if (api.wrap) api.wrap.classList.remove('ag-pk-playing');
+        ctx.later(function () { ctx.finish(myScore, 25); }, 900);
+      }
+      if (mode === 'room') {
+        try {
+          roomGameAction = function (event) {
+            if (ended || ctx.isDead() || !event || event.gameKey !== 'relicdash') return;
+            if (turnIdx === localIdx) return;
+            if (Number(event.turn) !== turnCount + 1) return;
+            playCard(event.card);
+          };
+        } catch (e) {}
+      }
+      ctx.items().then(function (list) {
+        if (ctx.isDead()) return;
+        pool = list;
+        startTime = Date.now();
+        state = 'PLAYING';
+        paintInfo(); paintBoard();
+        beginTurn();
+        clockId = ctx.every(function () {
+          var clock = body.querySelector('#rdClock');
+          if (clock) clock.textContent = '⏱ ' + formatClock((Date.now() - startTime) / 1000);
+        }, 250);
+      });
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+       B. AURA SEAL REFLEX — unique true-seal target, performance.now timer
+       ───────────────────────────────────────────────────────────────────── */
+    function factoryAuraSeal(ctx, body) {
+      var COLORS = ['Red', 'Green', 'Blue', 'Yellow', 'White'];
+      var HEX = { Red: '#ff4d6d', Green: '#22ff88', Blue: '#00e5ff', Yellow: '#ffd700', White: '#ffffff' };
+      var me = ctx.me(), rival = ctx.rival('Rival');
+      var items = [], seals = [], scoreA = 0, scoreB = 0, round = 0;
+      var state = 'IDLE', roundStart = 0, lastReact = null, target = 10, roundTimer = 0;
+      var pool = [];
+
+      function roundRender() {
+        if (ctx.isDead() || state === 'ENDED') return;
+        state = 'PLAYING';
+        round++;
+        api.round = round;
+        if (scoreA >= target || scoreB >= target) { endMatch(); return; }
+        if (pool.length < 7) { pool = shuffle(items.slice()); }
+        var picked = pool.splice(0, 5);
+        seals = picked.map(function (it, i) {
+          return { item: it, idx: i, aura: COLORS[i] };
+        });
+        /* Pick a true-seal target (one of the 5 seals). */
+        var tIdx = Math.floor(Math.random() * 5);
+        var remaining = [0, 1, 2, 3, 4].filter(function (i) { return i !== tIdx; });
+        var mode = Math.random() < 0.5 ? 'card' : 'missing';
+        var shown = []; // shown aura color index per pictured card
+        var pictured = []; // 2 seal indices shown on cards
+        var solution = -1;
+        if (mode === 'card') {
+          var p1 = remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0];
+          var p2 = remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0];
+          pictured = [p1, p2];
+          var wrongChoices = [0, 1, 2, 3, 4].filter(function (i) { return i !== p1 && i !== p2; });
+          shown = [p1, wrongChoices[Math.floor(Math.random() * wrongChoices.length)]];
+          solution = p1;
+        } else {
+          /* Missing true-seal: the two pictured relics must NOT show their own
+             real aura, and the target is the only missing seal whose real aura
+             is absent from the two shown auras. */
+          solution = tIdx;
+          var rest = [0, 1, 2, 3, 4].filter(function (i) { return i !== solution; });
+          var pic = shuffle(rest.slice()).slice(0, 2);
+          var notPic = rest.filter(function (i) { return pic.indexOf(i) === -1; });
+          pictured = pic;
+          var s1 = notPic[0], s2 = notPic[1];
+          if (s1 === pic[0]) { var tmp = s1; s1 = s2; s2 = tmp; }
+          if (s1 === pic[0] || s2 === pic[1]) {
+            s1 = notPic[1]; s2 = notPic[0];
+          }
+          shown = [s1, s2];
+          if (shown[0] === shown[1]) shown = [notPic[0], notPic[1]];
+        }
+        /* Build the 5 answer buttons */
+        var buttons = seals.map(function (s) {
+          return '<button type="button" class="ag-pk-aura-btn" data-aura="' + s.idx + '">' +
+            ctx.art(s.item, 'ag-pk-aura-art') +
+            '<b>' + esc(s.item.name) + '</b><small style="color:' + HEX[s.aura] + '">' + s.aura + '</small></button>';
+        }).join('');
+        var card1 = seals[pictured[0]], card2 = seals[pictured[1]];
+        var tgt = seals[solution];
+        body.innerHTML =
+          '<div class="ag-pk-aura">' +
+            '<div class="ag-pk-hud">' +
+              '<span class="ag-pk-hudside">' + agAvaChip(me, 'ag-pk-ava') + '<b>' + esc(me.name) + '</b><i>' + scoreA + '</i></span>' +
+              '<em>–</em>' +
+              '<span class="ag-pk-hudside is-right"><i>' + scoreB + '</i><b>' + esc(rival.name) + '</b>' + agAvaChip(rival, 'ag-pk-ava') + '</span>' +
+            '</div>' +
+            '<div class="ag-pk-status" id="auraStatus">' + esc(lastReact == null ? 'First to ' + target + ' points. Tap the true seal!' : 'Last reaction ' + lastReact + ' ms') + '</div>' +
+            '<div class="ag-pk-aura-cards">' +
+              '<div class="ag-pk-aura-card" style="--aura:' + HEX[COLORS[shown[0]]] + '">' +
+                ctx.art(card1.item, 'ag-pk-aura-card-art') +
+                '<small>' + esc(card1.item.name) + '</small>' +
+                '<b style="color:' + HEX[COLORS[shown[0]]] + '">' + COLORS[shown[0]] + ' aura</b>' +
+              '</div>' +
+              '<div class="ag-pk-aura-card" style="--aura:' + HEX[COLORS[shown[1]]] + '">' +
+                ctx.art(card2.item, 'ag-pk-aura-card-art') +
+                '<small>' + esc(card2.item.name) + '</small>' +
+                '<b style="color:' + HEX[COLORS[shown[1]]] + '">' + COLORS[shown[1]] + ' aura</b>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ag-pk-aura-actions">' + buttons + '</div>' +
+          '</div>';
+        ctx.wire(body);
+        roundStart = performance.now();
+        var statusEl = body.querySelector('#auraStatus');
+        Array.prototype.forEach.call(body.querySelectorAll('[data-aura]'), function (btn) {
+          btn.onclick = function () {
+            if (state !== 'PLAYING' || ctx.isDead()) return;
+            state = 'RESOLVING';
+            var elapsed = Math.max(0, Math.round(performance.now() - roundStart));
+            var pickedIdx = Number(btn.getAttribute('data-aura'));
+            var ok = pickedIdx === solution;
+            lastReact = elapsed;
+            if (ok) scoreA++; else scoreB++;
+            Array.prototype.forEach.call(body.querySelectorAll('[data-aura]'), function (b) {
+              b.disabled = true;
+              if (Number(b.getAttribute('data-aura')) === solution) b.classList.add('is-correct');
+              else if (b === btn) b.classList.add('is-wrong');
+            });
+            var cardEls = body.querySelectorAll('.ag-pk-aura-card');
+            Array.prototype.forEach.call(cardEls, function (c) { c.classList.add(ok ? 'is-correct' : 'is-wrong'); });
+            if (statusEl) {
+              statusEl.textContent = (ok ? '✅ True seal! ' : '❌ Wrong seal — ') + 'Time: ' + elapsed + ' ms' + (ok ? '' : ' · True seal: ' + tgt.item.name);
+            }
+            if (scoreA >= target || scoreB >= target) {
+              state = 'RESOLVING';
+              roundTimer = ctx.later(function () { endMatch(); }, 700);
+              return;
+            }
+            roundTimer = ctx.later(function () { roundTimer = 0; roundRender(); }, 650);
+          };
+        });
+      }
+      function endMatch() {
+        if (state === 'ENDED' || ctx.isDead()) return;
+        state = 'ENDED';
+        var won = scoreA > scoreB;
+        ctx.history({
+          question: 'Aura Seal Reflex (first to ' + target + ')',
+          yourAnswer: 'You ' + scoreA + ' – ' + scoreB + ' Rival' + (lastReact != null ? ' · last reaction ' + lastReact + ' ms' : ''),
+          correctAnswer: 'Tap the relic showing its real aura, or the missing relic whose real aura is absent',
+          correct: won, skipped: false
+        });
+        api.score = Math.max(0, Math.min(target, scoreA));
+        roundHead(api, 'Aura Seal Reflex');
+        body.innerHTML =
+          '<div class="ag-pk-banner">' +
+            '<div class="ag-pk-banner-avas">' +
+              '<span class="ag-pk-banner-side' + (won ? ' is-win' : '') + '">' + agAvaChip(me, 'ag-pk-ava-lg') + '<b>' + esc(me.name) + '</b></span>' +
+              '<em>VS</em>' +
+              '<span class="ag-pk-banner-side' + (!won ? ' is-win' : '') + '">' + agAvaChip(rival, 'ag-pk-ava-lg') + '<b>' + esc(rival.name) + '</b></span>' +
+            '</div>' +
+            '<div class="ag-pk-banner-title">' + (won ? 'SEAL MASTERED!' : 'DEFEAT') + '</div>' +
+            '<div class="ag-pk-banner-sub">You ' + scoreA + ' – ' + scoreB + ' Rival</div>' +
+            '<div class="ag-pk-banner-score">' + Math.max(0, Math.min(target, scoreA)) + ' / ' + target + '</div>' +
+          '</div>';
+        ctx.later(function () { ctx.finish(Math.max(0, Math.min(target, scoreA)), target); }, 900);
+      }
+      ctx.items().then(function (list) {
+        if (ctx.isDead()) return;
+        items = list;
+        pool = shuffle(items.slice());
+        roundRender();
+      });
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+       C. TWIN ORB RELIC HUNT — 2 boxes x 7, 5 rounds, one common item
+       ───────────────────────────────────────────────────────────────────── */
+    function factoryTwinOrb(ctx, body) {
+      var ROUNDS = 5, PER_BOX = 7;
+      var state = 'IDLE', roundIdx = 0, mistakes = 0, roundsCleared = 0;
+      var startedAt = 0, clockId = 0, rounds = [], locked = false, done = false;
+
+      function buildRound(items, used) {
+        var pool = items.filter(function (it) { return !used[it.id]; });
+        if (pool.length < PER_BOX * 2 - 1) { used = {}; pool = items.slice(); }
+        function pickOne(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+        var commonPool = pool.slice(0, Math.min(pool.length, 60));
+        var common = pickOne(commonPool);
+        var rest = pool.filter(function (it) { return it.id !== common.id; });
+        for (var i = rest.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = rest[i]; rest[i] = rest[j]; rest[j] = t;
+        }
+        var others = rest.slice(0, (PER_BOX - 1) * 2);
+        if (others.length < (PER_BOX - 1) * 2) return null;
+        var boxA = [common].concat(others.slice(0, PER_BOX - 1));
+        var boxB = [common].concat(others.slice(PER_BOX - 1));
+        function sh(arr) {
+          for (var k = arr.length - 1; k > 0; k--) {
+            var q = Math.floor(Math.random() * (k + 1));
+            var tmp = arr[k]; arr[k] = arr[q]; arr[q] = tmp;
+          }
+          return arr;
+        }
+        sh(boxA); sh(boxB);
+        used[common.id] = 1;
+        others.forEach(function (it) { used[it.id] = 1; });
+        return { common: common, boxA: boxA, boxB: boxB, wrong: {} };
+      }
+      function clockText(s) {
+        s = Math.max(0, Math.floor(s));
+        var m = Math.floor(s / 60);
+        s = s % 60;
+        return m + ':' + (s < 10 ? '0' : '') + s;
+      }
+      function feed(msg, tone) {
+        var f = body.querySelector('#twinFeed');
+        if (!f) return;
+        f.textContent = msg;
+        f.className = 'ag-pk-feed' + (tone ? ' is-' + tone : '');
+      }
+      function paintHud() {
+        var rEl = body.querySelector('#twinRound');
+        if (rEl) rEl.textContent = Math.min(roundIdx + 1, ROUNDS) + ' / ' + ROUNDS;
+        var mEl = body.querySelector('#twinMist');
+        if (mEl) mEl.textContent = '−' + mistakes;
+        var cEl = body.querySelector('#twinClock');
+        if (cEl) cEl.textContent = clockText((Date.now() - startedAt) / 1000);
+      }
+      function tile(item, box, idx) {
+        return '<button type="button" class="ag-pk-twin-item" data-twin-box="' + box + '" data-twin-idx="' + idx + '" data-item-id="' + esc(item.id) + '" aria-label="' + esc(item.name + (item.anime ? ' from ' + item.anime : '')) + '">' +
+          ctx.art(item, 'ag-pk-twin-art') +
+          '<span class="ag-pk-twin-name">' + esc(item.name) + '</span>' +
+          '<span class="ag-pk-twin-anime">' + esc(item.anime || '') + '</span>' +
+          '</button>';
+      }
+      function renderRound() {
+        var round = rounds[roundIdx];
+        if (!round) { finishMatch(); return; }
+        var boxA = body.querySelector('#twinBoxA');
+        var boxB = body.querySelector('#twinBoxB');
+        if (!boxA || !boxB) return;
+        boxA.innerHTML = round.boxA.map(function (it, i) { return tile(it, 'A', i); }).join('');
+        boxB.innerHTML = round.boxB.map(function (it, i) { return tile(it, 'B', i); }).join('');
+        ctx.wire(body);
+        Array.prototype.forEach.call(body.querySelectorAll('.ag-pk-twin-item'), function (btn) {
+          btn.addEventListener('click', function () {
+            if (state !== 'PLAYING' || locked || done || ctx.isDead()) return;
+            pick(btn.getAttribute('data-twin-box'), Number(btn.getAttribute('data-twin-idx')));
+          });
+        });
+        state = 'PLAYING';
+        locked = false;
+        api.round = roundIdx + 1;
+        paintHud();
+      }
+      function pick(box, idx) {
+        if (state !== 'PLAYING' || locked || done) return;
+        var round = rounds[roundIdx];
+        if (!round) return;
+        var wkey = box + ':' + idx;
+        if (round.wrong[wkey]) return;
+        var item = box === 'A' ? round.boxA[idx] : round.boxB[idx];
+        if (!item) return;
+        if (item.id === round.common.id) {
+          state = 'RESOLVING';
+          locked = true;
+          roundsCleared++;
+          Array.prototype.forEach.call(body.querySelectorAll('.ag-pk-twin-item'), function (b) {
+            b.disabled = true;
+            if (b.getAttribute('data-item-id') === round.common.id) b.classList.add('is-correct');
+            else b.classList.add('is-dim');
+          });
+          feed('✅ Match! ' + round.common.name + ' was hidden in both boxes.', 'ok');
+          if (roundIdx >= ROUNDS - 1) {
+            done = true;
+            state = 'RESOLVING';
+            paintHud();
+            ctx.later(function () { finishMatch(); }, 900);
+          } else {
+            roundIdx++;
+            api.round = roundIdx + 1;
+            paintHud();
+            feed('Round ' + (roundIdx + 1) + ' of ' + ROUNDS + '…');
+            ctx.later(function () {
+              if (ctx.isDead()) return;
+              renderRound();
+              feed('Pick the common item to clear the round.');
+            }, 850);
+          }
+          return;
+        }
+        round.wrong[wkey] = 1;
+        mistakes++;
+        var elTile = body.querySelector('[data-twin-box="' + box + '"][data-twin-idx="' + idx + '"]');
+        if (elTile) {
+          elTile.classList.add('is-wrong');
+          elTile.disabled = true;
+          elTile.setAttribute('aria-disabled', 'true');
+        }
+        paintHud();
+        feed('❌ Not the common item — −1 point (mistakes: ' + mistakes + '). Keep looking!', 'bad');
+      }
+      function finishMatch() {
+        if (state === 'ENDED' || ctx.isDead()) return;
+        state = 'ENDED';
+        done = true;
+        if (clockId) { ctx.cancelEvery(clockId); clockId = 0; }
+        var elapsed = Math.max(0, (Date.now() - startedAt) / 1000);
+        var tier = elapsed <= 30 ? 10 : elapsed <= 45 ? 7 : 5;
+        var tierLabel = elapsed <= 30 ? '30s or less' : elapsed <= 45 ? '45s or less' : 'over 45s';
+        var finalScore = Math.max(0, tier - mistakes);
+        api.score = finalScore;
+        api.round = ROUNDS;
+        ctx.history({
+          question: 'Twin Orb · Common Item (5 rounds)',
+          yourAnswer: roundsCleared + '/5 rounds · ' + elapsed.toFixed(1) + 's · ' + mistakes + ' mistake' + (mistakes === 1 ? '' : 's'),
+          correctAnswer: 'Base ' + tier + ' pts (' + tierLabel + ') · −1 per wrong pick',
+          correct: finalScore >= 7, skipped: false
+        });
+        roundHead(api, 'Vault cleared');
+        body.innerHTML =
+          '<div class="ag-pk-banner">' +
+            '<div class="ag-pk-banner-title">' + (finalScore >= 7 ? 'VAULT CLEARED!' : 'ROUNDS COMPLETE') + '</div>' +
+            '<div class="ag-pk-banner-sub">' + roundsCleared + ' / 5 rounds · ' + elapsed.toFixed(1) + 's · ' + mistakes + ' wrong pick' + (mistakes === 1 ? '' : 's') + '</div>' +
+            '<div class="ag-pk-banner-score">' + finalScore + ' / 10</div>' +
+            '<div class="ag-pk-banner-sub">30s or less = 10 pts · 45s or less = 7 pts · over 45s = 5 pts · −1 per wrong pick</div>' +
+          '</div>';
+        ctx.later(function () { ctx.finish(finalScore, 10); }, 1000);
+      }
+      body.innerHTML = '<div class="ag-pk-loading">Opening the relic vault…</div>';
+      ctx.items().then(function (list) {
+        if (ctx.isDead()) return;
+        rounds = [];
+        var used = {};
+        for (var r = 0; r < ROUNDS; r++) {
+          var rr = buildRound(list, used);
+          if (!rr) { rounds = []; break; }
+          rounds.push(rr);
+        }
+        if (rounds.length < ROUNDS) {
+          body.innerHTML = '<div class="ag-pk-error">Not enough relics were found to build the vault.</div>';
+          return;
+        }
+        startedAt = Date.now();
+        api.round = 1; api.rounds = ROUNDS; api.score = 0;
+        body.innerHTML =
+          '<div class="ag-pk-twin">' +
+            '<div class="ag-pk-twin-head">' +
+              '<div class="ag-pk-stat"><small>ROUND</small><b id="twinRound">1 / 5</b></div>' +
+              '<div class="ag-pk-stat is-goal"><small>COMMON ITEM</small><b>Find the match</b></div>' +
+              '<div class="ag-pk-stat"><small>MISTAKES</small><b id="twinMist">−0</b></div>' +
+              '<div class="ag-pk-stat"><small>TIME</small><b id="twinClock">0:00</b></div>' +
+            '</div>' +
+            '<div class="ag-pk-twin-boxes">' +
+              '<section class="ag-pk-twin-box"><header><span>📦</span><b>Box A</b><small>7 items</small></header><div class="ag-pk-twin-grid" id="twinBoxA"></div></section>' +
+              '<section class="ag-pk-twin-box"><header><span>🎁</span><b>Box B</b><small>7 items</small></header><div class="ag-pk-twin-grid" id="twinBoxB"></div></section>' +
+            '</div>' +
+            '<div class="ag-pk-feed" id="twinFeed">Pick the common item to clear the round.</div>' +
+          '</div>';
+        renderRound();
+        clockId = ctx.every(function () {
+          var cEl = body.querySelector('#twinClock');
+          if (cEl) cEl.textContent = clockText((Date.now() - startedAt) / 1000);
+        }, 250);
+      });
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+       D. RUNE GRID SHATTER — 9x9 grid, 3x3 rune pieces, drag or tap
+       ───────────────────────────────────────────────────────────────────── */
+    function factoryRuneGrid(ctx, body) {
+      var SIZE = 9, MAX_SCORE = 500;
+      var SHAPES = [
+        [[0, 0]],
+        [[0, 0], [0, 1]],
+        [[0, 0], [1, 0]],
+        [[0, 0], [0, 1], [0, 2]],
+        [[0, 0], [1, 0], [2, 0]],
+        [[0, 0], [0, 1], [0, 2], [1, 0]],
+        [[0, 0], [1, 0], [1, 1], [1, 2]],
+        [[0, 0], [0, 1], [1, 0], [1, 1]],
+        [[0, 0], [0, 1], [1, 1], [1, 2]],
+        [[0, 1], [1, 0], [1, 1], [1, 2]],
+        [[0, 0], [0, 2], [1, 0], [1, 1], [1, 2]],
+        [[0, 0], [0, 1], [0, 2], [1, 1], [2, 1]]
+      ];
+      var grid = [], tray = [], items = [], score = 0, streak = 0, state = 'IDLE';
+      var selectedIdx = -1, drag = null, boardEl, ghost = null;
+      var tileSize = 0, boardRect = null;
+
+      function emptyGrid() {
+        return Array.from({ length: SIZE }, function () { return Array(SIZE).fill(null); });
+      }
+      function randomShape() { return SHAPES[Math.floor(Math.random() * 4) + 1 + Math.floor(Math.random() * (SHAPES.length - 2))] || SHAPES[0]; }
+      function pickTray() {
+        tray = [];
+        for (var i = 0; i < 3; i++) {
+          var s = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+          var item = items.length ? items[Math.floor(Math.random() * items.length)] : { name: 'Rune', id: 'rune' };
+          var color = ['#00f2fe', '#ffd700', '#ff2d78', '#8a5cff', '#2fe08a'][i];
+          tray.push({ id: 'p' + Date.now() + '_' + i, shape: s.map(function (c) { return c.slice(); }), item: item, color: color });
+        }
+      }
+      function cellsOf(piece, r, c) {
+        return piece.shape.map(function (o) { return [r + o[0], c + o[1]]; });
+      }
+      function canPlace(piece, r, c) {
+        if (r < 0 || c < 0) return false;
+        for (var i = 0; i < piece.shape.length; i++) {
+          var rr = r + piece.shape[i][0], cc = c + piece.shape[i][1];
+          if (rr < 0 || rr >= SIZE || cc < 0 || cc >= SIZE) return false;
+          if (grid[rr][cc]) return false;
+        }
+        return true;
+      }
+      function canAnyPieceFit(g, tr) {
+        for (var t = 0; t < tr.length; t++) {
+          for (var r = 0; r < SIZE; r++) for (var c = 0; c < SIZE; c++) {
+            var ok = true;
+            for (var i = 0; i < tr[t].shape.length; i++) {
+              var rr = r + tr[t].shape[i][0], cc = c + tr[t].shape[i][1];
+              if (rr < 0 || rr >= SIZE || cc < 0 || cc >= SIZE || g[rr][cc]) { ok = false; break; }
+            }
+            if (ok) return true;
+          }
+        }
+        return false;
+      }
+      function fullLines() {
+        var rows = [], cols = [], boxes = [];
+        for (var r = 0; r < SIZE; r++) {
+          if (grid[r].every(Boolean)) rows.push(r);
+        }
+        for (var c = 0; c < SIZE; c++) {
+          var full = true;
+          for (var r2 = 0; r2 < SIZE; r2++) if (!grid[r2][c]) { full = false; break; }
+          if (full) cols.push(c);
+        }
+        for (var br = 0; br < 3; br++) for (var bc = 0; bc < 3; bc++) {
+          var fullB = true;
+          for (var x = 0; x < 3; x++) for (var y = 0; y < 3; y++) if (!grid[br * 3 + x][bc * 3 + y]) fullB = false;
+          if (fullB) boxes.push([br, bc]);
+        }
+        return { rows: rows, cols: cols, boxes: boxes };
+      }
+      function clearLines() {
+        var f = fullLines();
+        var lines = f.rows.length + f.cols.length + f.boxes.length;
+        if (!lines) { streak = 0; return 0; }
+        var marked = {};
+        f.rows.forEach(function (r) { for (var c = 0; c < SIZE; c++) marked[r + ':' + c] = 1; });
+        f.cols.forEach(function (c) { for (var r = 0; r < SIZE; r++) marked[r + ':' + c] = 1; });
+        f.boxes.forEach(function (b) {
+          for (var x = 0; x < 3; x++) for (var y = 0; y < 3; y++) marked[(b[0] * 3 + x) + ':' + (b[1] * 3 + y)] = 1;
+        });
+        Array.prototype.forEach.call(body.querySelectorAll('.ag-pk-rune-cell'), function (cell) {
+          var r = Number(cell.getAttribute('data-r')), c = Number(cell.getAttribute('data-c'));
+          if (marked[r + ':' + c]) cell.classList.add('is-clearing');
+        });
+        Object.keys(marked).forEach(function (k) {
+          var parts = k.split(':');
+          grid[Number(parts[0])][Number(parts[1])] = null;
+        });
+        streak++;
+        var mult = 1 + (lines - 1) + Math.min(3, streak - 1);
+        return lines * 10 * mult;
+      }
+      function renderBoard() {
+        if (!boardEl) return;
+        var cells = [];
+        for (var r = 0; r < SIZE; r++) for (var c = 0; c < SIZE; c++) {
+          var cell = grid[r][c];
+          cells.push('<button type="button" class="ag-pk-rune-cell' + (cell ? ' is-filled' : '') + (cell && cell.item ? '' : '') + '" data-r="' + r + '" data-c="' + c + '" aria-label="Rune cell ' + (r + 1) + ',' + (c + 1) + '">' +
+            (cell ? ctx.art(cell.item, 'ag-pk-rune-img') : '') + '</button>');
+        }
+        boardEl.innerHTML = cells.join('');
+        ctx.wire(boardEl);
+      }
+      function renderTray() {
+        var trayEl = body.querySelector('#runeTray');
+        if (!trayEl) return;
+        trayEl.innerHTML = tray.map(function (p, i) {
+          var maxR = 0, maxC = 0;
+          p.shape.forEach(function (o) { maxR = Math.max(maxR, o[0]); maxC = Math.max(maxC, o[1]); });
+          var cells = '';
+          for (var r = 0; r <= maxR; r++) for (var c = 0; c <= maxC; c++) {
+            var has = p.shape.some(function (o) { return o[0] === r && o[1] === c; });
+            cells += '<i style="' + (has ? 'background:' + p.color + ';opacity:.9' : 'background:transparent') + '"></i>';
+          }
+          return '<button type="button" class="ag-pk-rune-piece' + (selectedIdx === i ? ' is-selected' : '') + '" data-piece="' + i + '" style="--cols:' + (maxC + 1) + ';--rows:' + (maxR + 1) + '">' +
+            '<span class="ag-pk-rune-shape">' + cells + '</span>' +
+            '<small>' + esc(p.item.name || 'Rune') + '</small></button>';
+        }).join('');
+        ctx.wire(trayEl);
+        Array.prototype.forEach.call(trayEl.querySelectorAll('[data-piece]'), function (btn) {
+          var idx = Number(btn.getAttribute('data-piece'));
+          btn.addEventListener('pointerdown', function (e) {
+            if (state !== 'PLAYING') return;
+            e.preventDefault();
+            startDrag(idx, e);
+          });
+        });
+      }
+      function renderHud() {
+        var s = body.querySelector('#runeScore');
+        if (s) s.textContent = String(score);
+        var st = body.querySelector('#runeStatus');
+        if (st) st.textContent = 'Score ' + score + ' · Streak ' + streak + ' · Place all 3 rune pieces';
+      }
+      function measure() {
+        if (!boardEl) return;
+        boardRect = boardEl.getBoundingClientRect();
+        var gap = 2;
+        tileSize = (boardRect.width - gap * (SIZE - 1)) / SIZE;
+      }
+      function cellFromPoint(x, y) {
+        if (!boardEl) return null;
+        boardRect = boardEl.getBoundingClientRect();
+        if (!boardRect.width) return null;
+        var gap = 2;
+        var size = (boardRect.width - gap * (SIZE - 1)) / SIZE;
+        if (x < boardRect.left || y < boardRect.top || x > boardRect.right || y > boardRect.bottom) return null;
+        var c = Math.floor((x - boardRect.left) / (size + gap));
+        var r = Math.floor((y - boardRect.top) / (size + gap));
+        return { r: Math.max(0, Math.min(SIZE - 1, r)), c: Math.max(0, Math.min(SIZE - 1, c)) };
+      }
+      function highlight(r, c, valid) {
+        Array.prototype.forEach.call(body.querySelectorAll('.ag-pk-rune-cell.is-preview,.ag-pk-rune-cell.is-bad'), function (el) {
+          el.classList.remove('is-preview', 'is-bad');
+        });
+        if (r == null || c == null || selectedIdx < 0 || !tray[selectedIdx]) return;
+        cellsOf(tray[selectedIdx], r, c).forEach(function (rc) {
+          var cell = body.querySelector('.ag-pk-rune-cell[data-r="' + rc[0] + '"][data-c="' + rc[1] + '"]');
+          if (cell) cell.classList.add(valid ? 'is-preview' : 'is-bad');
+        });
+      }
+      var activeDragCleanup = null;
+      ctx.onDestroy(function () { if (activeDragCleanup) activeDragCleanup(); });
+      function startDrag(idx, e) {
+        if (state !== 'PLAYING' || !tray[idx]) return;
+        var startX = e.clientX, startY = e.clientY, moved = false, pid = e.pointerId;
+        var piece = tray[idx];
+        function teardown() {
+          document.removeEventListener('pointermove', move);
+          document.removeEventListener('pointerup', up);
+          document.removeEventListener('pointercancel', up);
+          if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+          ghost = null;
+          activeDragCleanup = null;
+        }
+        function move(ev) {
+          if (ev.pointerId !== pid) return;
+          if (!moved && (ev.clientX - startX) * (ev.clientX - startX) + (ev.clientY - startY) * (ev.clientY - startY) > 36) {
+            moved = true;
+            selectedIdx = idx;
+            ghost = el('span', 'ag-pk-rune-ghost');
+            ghost.innerHTML = '<b style="background:' + piece.color + '"></b>';
+            document.body.appendChild(ghost);
+            renderTray();
+          }
+          if (!moved) return;
+          ghost.style.left = ev.clientX + 'px';
+          ghost.style.top = ev.clientY + 'px';
+          var cell = cellFromPoint(ev.clientX, ev.clientY);
+          if (cell) {
+            var r = Math.max(0, Math.min(SIZE - 1, cell.r)), c = Math.max(0, Math.min(SIZE - 1, cell.c));
+            highlight(r, c, canPlace(piece, r, c));
+          } else highlight(null, null, false);
+        }
+        function up(ev) {
+          if (ev.pointerId != null && ev.pointerId !== pid) return;
+          var px = ev.clientX, py = ev.clientY;
+          if (activeDragCleanup) activeDragCleanup();
+          highlight(null, null, false);
+          if (!moved) {
+            selectedIdx = selectedIdx === idx ? -1 : idx;
+            renderTray();
+            if (selectedIdx >= 0) setStatus('Piece selected — tap a grid cell to place it.');
+            return;
+          }
+          var cell = cellFromPoint(px, py);
+          if (cell) tryPlace(idx, cell.r, cell.c);
+        }
+        activeDragCleanup = teardown;
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', up);
+        document.addEventListener('pointercancel', up);
+      }
+      function setStatus(msg) {
+        var st = body.querySelector('#runeStatus');
+        if (st) st.textContent = msg;
+      }
+      function tryPlace(idx, r, c) {
+        if (state !== 'PLAYING' || !tray[idx]) return;
+        if (!canPlace(tray[idx], r, c)) { setStatus('No room for that rune there.'); return; }
+        state = 'RESOLVING';
+        var piece = tray[idx];
+        cellsOf(piece, r, c).forEach(function (rc) { grid[rc[0]][rc[1]] = { item: piece.item, color: piece.color }; });
+        tray.splice(idx, 1);
+        selectedIdx = -1;
+        if (!tray.length) { pickTray(); }
+        state = 'RESOLVING';
+        renderBoard();
+        var gained = 0;
+        var f = fullLines();
+        var lines = f.rows.length + f.cols.length + f.boxes.length;
+        if (lines) {
+          gained = clearLines();
+          score = Math.min(MAX_SCORE, score + gained);
+          renderHud();
+          setStatus('Cleared ' + lines + ' line' + (lines === 1 ? '' : 's') + ' · +' + gained + ' pts' + (streak > 1 ? ' · streak ×' + streak : ''));
+          ctx.later(function () {
+            if (ctx.isDead()) return;
+            renderBoard(); renderTray(); renderHud();
+            ctx.later(function () {
+              if (ctx.isDead()) return;
+              state = 'PLAYING';
+              checkEnd();
+            }, 120);
+          }, 240);
+        } else {
+          streak = 0;
+          renderTray(); renderHud();
+          setStatus('Placed. Clear a full row, column or 3×3 box.');
+          ctx.later(function () {
+            if (ctx.isDead()) return;
+            state = 'PLAYING';
+            checkEnd();
+          }, 60);
+        }
+      }
+      function checkEnd() {
+        if (state !== 'PLAYING') return;
+        if (!canAnyPieceFit(grid, tray)) {
+          state = 'ENDED';
+          finishRune();
+        }
+      }
+      function finishRune() {
+        ctx.history({
+          question: 'Rune Grid Shatter',
+          yourAnswer: 'Score ' + score + ' · best streak ' + streak,
+          correctAnswer: 'Clear rows, columns and 3×3 regions until no piece fits',
+          correct: score >= 150, skipped: false
+        });
+        body.innerHTML =
+          '<div class="ag-pk-banner">' +
+            '<div class="ag-pk-banner-title">NO MOVES LEFT</div>' +
+            '<div class="ag-pk-banner-sub">No remaining rune piece fits the 9×9 board.</div>' +
+            '<div class="ag-pk-banner-score">' + score + ' / ' + MAX_SCORE + '</div>' +
+          '</div>';
+        ctx.later(function () { ctx.finish(score, MAX_SCORE); }, 900);
+      }
+      function tapCell(r, c) {
+        if (state !== 'PLAYING') return;
+        if (selectedIdx < 0) { setStatus('Pick a rune piece first, or drag it onto the grid.'); return; }
+        tryPlace(selectedIdx, r, c);
+      }
+      body.innerHTML = '<div class="ag-pk-loading">Loading rune relics…</div>';
+      ctx.items().then(function (list) {
+        if (ctx.isDead()) return;
+        items = list;
+        grid = emptyGrid();
+        pickTray();
+        api.round = 1; api.rounds = 1; api.score = 0;
+        body.innerHTML =
+          '<div class="ag-pk-rune">' +
+            '<div class="ag-pk-bar"><span id="runeScore">0</span><span id="runeStatus">Drag or tap a rune piece onto the grid.</span></div>' +
+            '<div class="ag-pk-rune-board" id="runeBoard"></div>' +
+            '<div class="ag-pk-rune-tray" id="runeTray"></div>' +
+          '</div>';
+        boardEl = body.querySelector('#runeBoard');
+        boardEl.addEventListener('click', function (e) {
+          var cell = e.target && e.target.closest ? e.target.closest('[data-r]') : null;
+          if (!cell || !boardEl.contains(cell)) return;
+          tapCell(Number(cell.getAttribute('data-r')), Number(cell.getAttribute('data-c')));
+        });
+        boardEl.addEventListener('pointermove', function (e) {
+          if (state !== 'PLAYING' || selectedIdx < 0 || !tray[selectedIdx]) return;
+          if (e.pointerType === 'touch') return;
+          var cell = cellFromPoint(e.clientX, e.clientY);
+          if (cell) highlight(cell.r, cell.c, canPlace(tray[selectedIdx], cell.r, cell.c));
+        });
+        boardEl.addEventListener('pointerleave', function () { highlight(null, null, false); });
+        renderBoard(); renderTray(); renderHud();
+        state = 'PLAYING';
+        api.state = state;
+        ctx.on(window, 'resize', function () { measure(); });
+      });
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+       E. TENFOLD PAIR SEAL — equal pairs or pairs that sum to 10
+       ───────────────────────────────────────────────────────────────────── */
+    function factoryTenfold(ctx, body) {
+      var COLS = 6, MAX_SCORE = 500;
+      var board = [], rows = 5, charges = 5, score = 0, selected = -1;
+      var state = 'IDLE', hintPair = null, hintTimer = 0;
+
+      function newNumbers(count) {
+        var out = [];
+        for (var i = 0; i < count; i++) out.push(1 + Math.floor(Math.random() * 9));
+        return out;
+      }
+      function shuffleArr(a) {
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+      /* Adjacency (identical for validator and hint):
+         right / left in the same row, wrap from the last tile of a row to the
+         first tile of the next row, straight down, and both diagonals. */
+      function adjacent(a, b) {
+        if (a === b) return false;
+        var lo = Math.min(a, b), hi = Math.max(a, b);
+        var r = Math.floor(lo / COLS), c = lo % COLS;
+        if (hi === lo + 1) return true;                 /* right, or wrap to next row start */
+        if (hi === lo + COLS) return true;              /* straight down */
+        if (hi === lo + COLS + 1) return c < COLS - 1;  /* down-right */
+        if (hi === lo + COLS - 1) return c > 0;         /* down-left */
+        return false;
+      }
+      function matches(a, b) {
+        if (a === b) return false;
+        var va = board[a], vb = board[b];
+        if (!va || !vb) return false;
+        return (va === vb || va + vb === 10) && adjacent(a, b);
+      }
+      function findPair() {
+        for (var i = 0; i < board.length; i++) {
+          if (!board[i]) continue;
+          for (var j = i + 1; j < board.length; j++) {
+            if (matches(i, j)) return [i, j];
+          }
+        }
+        return null;
+      }
+      function render() {
+        var root = body.querySelector('.ag-pk-ten');
+        if (!root) return;
+        root.style.setProperty('--rows', String(rows));
+        var cells = '';
+        for (var i = 0; i < rows * COLS; i++) {
+          var v = board[i];
+          var cls = 'ag-pk-ten-cell' + (selected === i ? ' is-selected' : '') +
+            (hintPair && (hintPair[0] === i || hintPair[1] === i) ? ' is-hint' : '');
+          cells += v
+            ? '<button type="button" class="' + cls + '" data-ten="' + i + '">' + v + '</button>'
+            : '<span class="ag-pk-ten-cell is-empty" aria-hidden="true"></span>';
+        }
+        var grid = body.querySelector('#tenBoard');
+        if (grid) grid.innerHTML = cells;
+        var st = body.querySelector('.ag-pk-status');
+        if (st) st.textContent = 'Score ' + score + ' · Add Numbers ' + charges + '/5' + (hintPair ? ' · Hint: two glowing tiles match' : '');
+        var addBtn = body.querySelector('#tenAdd');
+        if (addBtn) {
+          addBtn.disabled = charges <= 0;
+          addBtn.textContent = '+ Add Row (' + charges + ')';
+        }
+        var hintBtn = body.querySelector('#tenHint');
+        if (hintBtn) hintBtn.disabled = !findPair();
+        Array.prototype.forEach.call(body.querySelectorAll('[data-ten]'), function (btn) {
+          btn.onclick = function () {
+            if (state !== 'PLAYING') return;
+            var idx = Number(btn.getAttribute('data-ten'));
+            tapTile(idx);
+          };
+        });
+      }
+      function clearHint() {
+        hintPair = null;
+        if (hintTimer) { ctx.cancelLater(hintTimer); hintTimer = 0; }
+      }
+      function afterChange() {
+        if (ctx.isDead()) return;
+        if (!board.some(Boolean)) { endGame(true); return; }
+        var pair = findPair();
+        if (!pair && charges <= 0) { endGame(false); return; }
+        render();
+        if (!pair && charges > 0) {
+          var st = body.querySelector('.ag-pk-status');
+          if (st) st.textContent = 'No pairs left — use + Add Row (' + charges + ' left).';
+        }
+      }
+      function tapTile(idx) {
+        if (state !== 'PLAYING' || !board[idx]) return;
+        if (hintPair) clearHint();
+        if (selected === idx) { selected = -1; render(); return; }
+        if (selected < 0) { selected = idx; render(); return; }
+        var first = selected;
+        selected = -1;
+        if (matches(first, idx)) {
+          board[first] = 0;
+          board[idx] = 0;
+          score = Math.min(MAX_SCORE, score + 10);
+          state = 'RESOLVING';
+          render();
+          var pairCls = '.ag-pk-ten-cell[data-ten="' + first + '"], .ag-pk-ten-cell[data-ten="' + idx + '"]';
+          Array.prototype.forEach.call(body.querySelectorAll(pairCls), function (b) { b.classList.add('is-matched'); });
+          ctx.later(function () {
+            if (ctx.isDead()) return;
+            state = 'PLAYING';
+            afterChange();
+          }, 180);
+        } else {
+          render();
+        }
+      }
+      function addRow() {
+        if (state !== 'PLAYING' || charges <= 0) return;
+        clearHint();
+        charges--;
+        selected = -1;
+        var added = newNumbers(COLS);
+        board = board.concat(added);
+        rows = Math.ceil(board.length / COLS);
+        render();
+        afterChange();
+      }
+      function hint() {
+        if (state !== 'PLAYING') return;
+        var pair = findPair();
+        if (!pair) return;
+        clearHint();
+        hintPair = pair;
+        render();
+        hintTimer = ctx.later(function () { hintTimer = 0; hintPair = null; if (state === 'PLAYING') render(); }, 2200);
+      }
+      function endGame(cleared) {
+        if (state === 'ENDED' || ctx.isDead()) return;
+        state = 'ENDED';
+        clearHint();
+        var remaining = board.filter(Boolean).length;
+        ctx.history({
+          question: 'Tenfold Pair Seal',
+          yourAnswer: (cleared ? 'Board cleared' : 'No moves left') + ' · Score ' + score + ' · ' + remaining + ' tiles left',
+          correctAnswer: 'Match equal numbers or pairs that sum to 10 next to each other',
+          correct: cleared || score >= 150, skipped: false
+        });
+        api.score = Math.max(0, Math.min(MAX_SCORE, score));
+        body.innerHTML =
+          '<div class="ag-pk-banner">' +
+            '<div class="ag-pk-banner-title">' + (cleared ? 'BOARD CLEARED!' : 'NO PAIRS LEFT') + '</div>' +
+            '<div class="ag-pk-banner-sub">' + (cleared ? 'Every seal has been matched.' : remaining + ' tiles remain and no Add Row charge is left.') + '</div>' +
+            '<div class="ag-pk-banner-score">' + api.score + ' / ' + MAX_SCORE + '</div>' +
+          '</div>';
+        ctx.later(function () { ctx.finish(api.score, MAX_SCORE); }, 900);
+      }
+      /* Build a friendly opening board: 15 pairs (equal or sum 10), shuffled. */
+      function makeBoard() {
+        var vals = [];
+        for (var i = 0; i < 15; i++) {
+          var v = 1 + Math.floor(Math.random() * 9);
+          vals.push(v);
+          if (Math.random() < 0.5) vals.push(v);
+          else vals.push(10 - v);
+        }
+        /* guarantee no zero values */
+        vals = vals.map(function (x) { return Math.max(1, Math.min(9, x)); });
+        return shuffleArr(vals);
+      }
+      body.innerHTML =
+        '<div class="ag-pk-ten" style="--rows:5">' +
+          '<div class="ag-pk-status">Score 0 · Add Numbers 5/5</div>' +
+          '<div class="ag-pk-ten-board" id="tenBoard"></div>' +
+          '<div class="ag-pk-actions">' +
+            '<button type="button" class="ag-pk-ctl" id="tenAdd">+ Add Row (5)</button>' +
+            '<button type="button" class="ag-pk-ctl" id="tenHint">💡 Hint</button>' +
+          '</div>' +
+        '</div>';
+      board = makeBoard();
+      rows = 5;
+      api.round = 1; api.rounds = 1; api.score = 0;
+      state = 'PLAYING';
+      render();
+      body.querySelector('#tenAdd').onclick = addRow;
+      body.querySelector('#tenHint').onclick = hint;
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+       F. FATE DICE: COMBO SCROLL — 5 dice, 2 rerolls per turn, 13 categories
+       ───────────────────────────────────────────────────────────────────── */
+    function factoryFateDice(ctx, body) {
+      var MAX_SCORE = 450;
+      var COMBOS = [
+        { n: '1s', g: 'u', e: 'Total of every die showing 1.', v: function (d) { return d.filter(function (n) { return n === 1; }).length; } },
+        { n: '2s', g: 'u', e: 'Total of every die showing 2.', v: function (d) { return d.filter(function (n) { return n === 2; }).length * 2; } },
+        { n: '3s', g: 'u', e: 'Total of every die showing 3.', v: function (d) { return d.filter(function (n) { return n === 3; }).length * 3; } },
+        { n: '4s', g: 'u', e: 'Total of every die showing 4.', v: function (d) { return d.filter(function (n) { return n === 4; }).length * 4; } },
+        { n: '5s', g: 'u', e: 'Total of every die showing 5.', v: function (d) { return d.filter(function (n) { return n === 5; }).length * 5; } },
+        { n: '6s', g: 'u', e: 'Total of every die showing 6.', v: function (d) { return d.filter(function (n) { return n === 6; }).length * 6; } },
+        { n: '3x', g: 'l', e: 'Three of a kind — score all dice when any value shows 3+ times.', v: function (d) { var c = counts(d); return Object.keys(c).some(function (k) { return c[k] >= 3; }) ? sum(d) : 0; } },
+        { n: '4x', g: 'l', e: 'Four of a kind — score all dice when any value shows 4+ times.', v: function (d) { var c = counts(d); return Object.keys(c).some(function (k) { return c[k] >= 4; }) ? sum(d) : 0; } },
+        { n: 'House', g: 'l', e: 'Full house (three of one value and two of another) scores 25.', v: function (d) { var v = Object.keys(counts(d)).map(function (k) { return counts(d)[k]; }); return v.indexOf(2) >= 0 && v.indexOf(3) >= 0 ? 25 : 0; } },
+        { n: 'Small', g: 'l', e: 'Four consecutive values in order scores 30.', v: function (d) { var s = Object.keys(counts(d)).map(Number).sort().join(','); return /(^|,)1,2,3,4(,|$)/.test(s) || /(^|,)2,3,4,5(,|$)/.test(s) || /(^|,)3,4,5,6(,|$)/.test(s) ? 30 : 0; } },
+        { n: 'Large', g: 'l', e: 'Five consecutive values in order scores 40.', v: function (d) { var k = Object.keys(counts(d)).map(Number).sort().join(','); return k === '1,2,3,4,5' || k === '2,3,4,5,6' ? 40 : 0; } },
+        { n: 'Yazy', g: 'l', e: 'All five dice the same scores 50.', v: function (d) { return d.every(function (n) { return n === d[0]; }) ? 50 : 0; } },
+        { n: 'Chance', g: 'l', e: 'Score the total of all five dice, no conditions.', v: function (d) { return sum(d); } }
+      ];
+      function sum(d) { return d.reduce(function (a, b) { return a + b; }, 0); }
+      function counts(d) { var c = {}; d.forEach(function (n) { c[n] = (c[n] || 0) + 1; }); return c; }
+      var dice = [1, 1, 1, 1, 1], held = [false, false, false, false, false];
+      var rerollsLeft = 2, upper = 0, lower = 0, selectedCombo = null, used = {};
+      var state = 'IDLE', rolling = false, turnNo = 0, items = [];
+      function grandTotal() { return upper + lower + (upper >= 63 ? 35 : 0); }
+      function hasRolls() { return rerollsLeft > 0; }
+      function render() {
+        var root = body.querySelector('.ag-pk-dice');
+        if (!root) return;
+        var sheet = function (group) {
+          return '<div class="ag-pk-dice-group"><b>' + (group === 'u' ? '1–6 · upper bonus 63+ → +35' : 'Combos') + '</b><div class="ag-pk-dice-sheet">' +
+            COMBOS.map(function (combo, i) {
+              if (combo.g !== group) return '';
+              var val = used[i] ? '—' : combo.v(dice);
+              return '<button type="button" class="ag-pk-combo' + (selectedCombo === i ? ' is-selected' : '') + '" data-combo="' + i + '"' + (used[i] || rolling ? ' disabled' : '') + ' title="' + esc(combo.e) + '">' +
+                '<b>' + esc(combo.n) + '</b><span>' + val + '</span></button>';
+            }).join('') + '</div></div>';
+        };
+        var diceHtml = dice.map(function (n, i) {
+          return '<button type="button" class="ag-pk-die' + (held[i] ? ' is-held' : '') + (rolling && !held[i] ? ' is-rolling' : '') + '" data-die="' + i + '"' + (rolling ? ' disabled' : '') + ' aria-label="Die ' + (i + 1) + ': ' + n + (held[i] ? ' held' : '') + '">' +
+            ctx.art(items[(i + turnNo) % Math.max(1, items.length)] || null, 'ag-pk-die-art') +
+            '<b>' + (rolling && !held[i] ? '?' : n) + '</b>' +
+            '<small>' + (held[i] ? 'HELD' : 'tap to hold') + '</small></button>';
+        }).join('');
+        root.innerHTML =
+          '<div class="ag-pk-status">Total ' + grandTotal() + ' · Upper ' + upper + '/63 · Rerolls left ' + rerollsLeft + '</div>' +
+          '<div class="ag-pk-dice-row">' + diceHtml + '</div>' +
+          '<div class="ag-pk-actions">' +
+            '<button type="button" class="ag-pk-ctl is-go" id="agRollDice"' + (rolling || !hasRolls() ? ' disabled' : '') + '>' + (rolling ? 'Rolling…' : '🎲 Reroll (' + rerollsLeft + ')') + '</button>' +
+            '<button type="button" class="ag-pk-ctl is-save" id="agPlayCombo"' + (selectedCombo == null || rolling || state !== 'PLAYING' ? ' disabled' : '') + '>✅ Score ' + (selectedCombo == null ? '' : esc(COMBOS[selectedCombo].n)) + '</button>' +
+          '</div>' +
+          (selectedCombo == null ? '' : '<div class="ag-pk-explain">' + esc(COMBOS[selectedCombo].e) + '</div>') +
+          '<div class="ag-pk-dice-sheets">' + sheet('u') + sheet('l') + '</div>';
+        ctx.wire(root);
+        Array.prototype.forEach.call(root.querySelectorAll('[data-die]'), function (btn) {
+          btn.onclick = function () {
+            if (state !== 'PLAYING' || rolling) return;
+            var i = Number(btn.getAttribute('data-die'));
+            held[i] = !held[i];
+            render();
+          };
+        });
+        var rollBtn = root.querySelector('#agRollDice');
+        if (rollBtn) rollBtn.onclick = doRoll;
+        Array.prototype.forEach.call(root.querySelectorAll('[data-combo]'), function (btn) {
+          btn.onclick = function () {
+            if (state !== 'PLAYING' || rolling) return;
+            var i = Number(btn.getAttribute('data-combo'));
+            if (used[i]) return;
+            selectedCombo = i;
+            render();
+          };
+        });
+        var playBtn = root.querySelector('#agPlayCombo');
+        if (playBtn) playBtn.onclick = playCombo;
+      }
+      function doRoll() {
+        if (state !== 'PLAYING' || rolling || !hasRolls()) return;
+        rolling = true;
+        state = 'RESOLVING';
+        rerollsLeft--;
+        render();
+        ctx.later(function () {
+          if (ctx.isDead()) return;
+          dice = dice.map(function (n, i) { return held[i] ? n : 1 + Math.floor(Math.random() * 6); });
+          rolling = false;
+          state = 'PLAYING';
+          render();
+        }, 320);
+      }
+      function newTurn(autoRoll) {
+        dice = [1, 1, 1, 1, 1];
+        held = [false, false, false, false, false];
+        rerollsLeft = 2;
+        selectedCombo = null;
+        turnNo++;
+        state = 'PLAYING';
+        if (autoRoll) {
+          rolling = true;
+          state = 'RESOLVING';
+          render();
+          ctx.later(function () {
+            if (ctx.isDead()) return;
+            dice = dice.map(function () { return 1 + Math.floor(Math.random() * 6); });
+            rolling = false;
+            state = 'PLAYING';
+            render();
+          }, 360);
+        } else render();
+      }
+      function playCombo() {
+        if (state !== 'PLAYING' || rolling || selectedCombo == null || used[selectedCombo]) return;
+        var combo = COMBOS[selectedCombo];
+        var value = combo.v(dice);
+        if (combo.g === 'u') upper += value; else lower += value;
+        used[selectedCombo] = true;
+        selectedCombo = null;
+        state = 'RESOLVING';
+        if (Object.keys(used).length >= COMBOS.length) {
+          endGame();
+          return;
+        }
+        newTurn(true);
+      }
+      function endGame() {
+        if (state === 'ENDED' || ctx.isDead()) return;
+        state = 'ENDED';
+        var total = grandTotal();
+        api.score = Math.max(0, Math.min(MAX_SCORE, total));
+        ctx.history({
+          question: 'Fate Dice: Combo Scroll',
+          yourAnswer: 'Total ' + total + ' · Upper ' + upper + ' · Lower ' + lower,
+          correctAnswer: 'Fill all 13 categories · upper bonus +35 at 63+',
+          correct: total >= 200, skipped: false
+        });
+        body.innerHTML =
+          '<div class="ag-pk-banner">' +
+            '<div class="ag-pk-banner-title">SCROLL COMPLETE</div>' +
+            '<div class="ag-pk-banner-sub">Upper ' + upper + (upper >= 63 ? ' (+35 bonus)' : '') + ' · Lower ' + lower + '</div>' +
+            '<div class="ag-pk-banner-score">' + api.score + ' / ' + MAX_SCORE + '</div>' +
+          '</div>';
+        ctx.later(function () { ctx.finish(api.score, MAX_SCORE); }, 950);
+      }
+      body.innerHTML = '<div class="ag-pk-dice"></div>';
+      api.round = 1; api.rounds = 1; api.score = 0;
+      ctx.items().then(function (list) {
+        if (ctx.isDead()) return;
+        items = list;
+        newTurn(true);
+      });
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+       G. STAMPEDE SURGE: BEAST & BLADE — 3-lane runner, dt-clamped loop
+       ───────────────────────────────────────────────────────────────────── */
+    function factoryStampede(ctx, body) {
+      var LANES = 3;
+      var state = 'IDLE', rafRunning = false, lastTs = 0;
+      var W = 360, H = 420, dpr = 1;
+      var player = { lane: 1, x: 0, jumpStart: -1, jumpDur: 430, invulnUntil: 0 };
+      var buffer = null; /* { act: 'jump'|'left'|'right', at: ms } */
+      var hazards = [], pickups = [];
+      var elapsed = 0, nextSpawn = 0.7, nextPickup = 2.4, spawnGap = 0.95;
+      var lives = 3, score = 0, distance = 0, speed = 170;
+      var images = [], rival = ctx.rival('Rival'), me = ctx.me();
+      var canvas, g2d, ended = false, avatarImg = null;
+
+      function laneY(lane) { return H * 0.44 + lane * H * 0.17; }
+      function playerHitbox() {
+        var jumpH = player.jumpStart >= 0 ? Math.sin(Math.PI * Math.min(1, (performance.now() - player.jumpStart) / player.jumpDur)) * H * 0.17 : 0;
+        var y = laneY(player.lane) - 26 - jumpH;
+        return { x: player.x - 17, y: y, w: 34, h: 46, jumpH: jumpH };
+      }
+      function drawImageOrFallback(img, x, y, size, initial, color) {
+        if (img && img.complete && img.naturalWidth > 0) {
+          try { g2d.drawImage(img, x, y, size, size); return; } catch (e) {}
+        }
+        g2d.fillStyle = color || '#12324a';
+        g2d.beginPath();
+        g2d.arc(x + size / 2, y + size / 2, size / 2 - 2, 0, Math.PI * 2);
+        g2d.fill();
+        g2d.fillStyle = '#e9faff';
+        g2d.font = '700 ' + Math.round(size * 0.42) + 'px Exo 2, sans-serif';
+        g2d.textAlign = 'center';
+        g2d.textBaseline = 'middle';
+        g2d.fillText(String(initial || '?').charAt(0).toUpperCase(), x + size / 2, y + size / 2 + 1);
+      }
+      function resize() {
+        if (!canvas) return;
+        dpr = Math.min(2, window.devicePixelRatio || 1);
+        W = Math.max(240, canvas.clientWidth || 360);
+        H = Math.max(200, canvas.clientHeight || 420);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        g2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        player.x = W * 0.22;
+      }
+      function setHudStatus(msg) {
+        var elHud = body.querySelector('#stampStatus');
+        if (elHud) elHud.textContent = msg;
+        var sc = body.querySelector('#stampScore');
+        if (sc) sc.textContent = String(score);
+        var lv = body.querySelector('#stampLives');
+        if (lv) lv.textContent = '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives));
+      }
+      function tryAction(act, now) {
+        if (state !== 'PLAYING' || ended) return false;
+        if (now < player.invulnUntil) return false;
+        if (act === 'jump') {
+          if (player.jumpStart >= 0) { buffer = { act: act, at: now }; return false; }
+          player.jumpStart = now;
+          return true;
+        }
+        if (act === 'left' || act === 'right') {
+          var next = Math.max(0, Math.min(LANES - 1, player.lane + (act === 'left' ? -1 : 1)));
+          if (next === player.lane) return false;
+          player.lane = next;
+          return true;
+        }
+        return false;
+      }
+      function spawnHazard() {
+        var r = Math.random();
+        var lane = Math.floor(Math.random() * LANES);
+        if (r < 0.45) {
+          hazards.push({ type: 'beast', lane: lane, x: W + 60, w: 50, h: 34, v: 0.92 });
+        } else if (r < 0.8) {
+          hazards.push({ type: 'shuri', lane: lane, x: W + 40, w: 30, h: 20, v: 1.18 });
+        } else {
+          hazards.push({ type: 'eagle', lane: player.lane, x: W + 70, w: 44, h: 34, v: 1.08, t: 0 });
+        }
+      }
+      function spawnPickup() {
+        if (!images.length) return;
+        var item = images[Math.floor(Math.random() * images.length)];
+        pickups.push({ lane: Math.floor(Math.random() * LANES), x: W + 40, item: item, w: 32, h: 32 });
+      }
+      function hitPlayer(hz) {
+        var now = performance.now();
+        if (now < player.invulnUntil) return;
+        var pb = playerHitbox();
+        var lane = hz.lane;
+        var px = player.x;
+        if (Math.abs(hz.x - px) > (pb.w + hz.w) / 2 * 0.82) return;
+        if (hz.type === 'eagle') {
+          if (player.lane === lane) applyHit();
+          return;
+        }
+        /* ground hazards: a jump clears them */
+        if (player.lane === lane && pb.jumpH < 34) applyHit();
+      }
+      function applyHit() {
+        lives--;
+        player.invulnUntil = performance.now() + 1100;
+        player.jumpStart = -1;
+        buffer = null;
+        setHudStatus('Hit! ' + (lives > 0 ? lives + ' heart' + (lives === 1 ? '' : 's') + ' left.' : 'Run over.'));
+        if (lives <= 0) endRun();
+      }
+      function update(dt) {
+        var now = performance.now();
+        elapsed += dt;
+        speed = Math.min(540, 170 + elapsed * 7);
+        distance += speed * dt;
+        if (player.jumpStart >= 0 && now - player.jumpStart >= player.jumpDur) {
+          player.jumpStart = -1;
+          if (buffer && buffer.act === 'jump' && now - buffer.at <= 140) { tryAction('jump', now); buffer = null; }
+        }
+        if (buffer && now - buffer.at > 140) buffer = null;
+        if (buffer && buffer.act !== 'jump') {
+          if (tryAction(buffer.act, now)) buffer = null;
+        }
+        nextSpawn -= dt;
+        if (nextSpawn <= 0) {
+          spawnHazard();
+          nextSpawn = spawnGap + Math.random() * 0.5;
+          spawnGap = Math.max(0.52, spawnGap - 0.012);
+        }
+        nextPickup -= dt;
+        if (nextPickup <= 0) {
+          spawnPickup();
+          nextPickup = 3 + Math.random() * 2.2;
+        }
+        var dx = speed * dt;
+        for (var i = hazards.length - 1; i >= 0; i--) {
+          var hz = hazards[i];
+          hz.x -= dx * hz.v;
+          if (hz.type === 'eagle') hz.t = (hz.t || 0) + dt;
+          hitPlayer(hz);
+          if (hz.x < -90) hazards.splice(i, 1);
+        }
+        for (var j = pickups.length - 1; j >= 0; j--) {
+          var pk = pickups[j];
+          pk.x -= dx;
+          if (player.lane === pk.lane && Math.abs(pk.x - player.x) < 32) {
+            score += 25;
+            pickups.splice(j, 1);
+            setHudStatus('+25 relic!');
+            continue;
+          }
+          if (pk.x < -60) pickups.splice(j, 1);
+        }
+        var relicBonus = score - (score % 25);
+        score = Math.floor(distance / 10) + relicBonus;
+        setHudStatusValue();
+      }
+      function setHudStatusValue() {
+        var sc = body.querySelector('#stampScore');
+        if (sc) sc.textContent = String(score);
+        var lv = body.querySelector('#stampLives');
+        if (lv) lv.textContent = '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives));
+        var rs = body.querySelector('#stampRival');
+        if (rs) rs.textContent = String(Math.floor(distance / 10 * 0.82));
+      }
+      function draw(now) {
+        if (!g2d) return;
+        g2d.clearRect(0, 0, W, H);
+        g2d.fillStyle = '#02060b';
+        g2d.fillRect(0, 0, W, H);
+        /* lane dividers */
+        g2d.strokeStyle = 'rgba(0,242,254,.16)';
+        g2d.lineWidth = 1;
+        for (var l = 0; l < LANES; l++) {
+          var y = laneY(l);
+          g2d.beginPath();
+          g2d.moveTo(0, y + 34);
+          g2d.lineTo(W, y + 34);
+          g2d.stroke();
+        }
+        /* pickups */
+        pickups.forEach(function (pk) {
+          var y = laneY(pk.lane) - 46;
+          drawImageOrFallback(pk.img, pk.x - 16, y, 32, pk.item && pk.item.name, '#12324a');
+          g2d.strokeStyle = 'rgba(255,215,0,.7)';
+          g2d.beginPath();
+          g2d.arc(pk.x, y + 16, 18, 0, Math.PI * 2);
+          g2d.stroke();
+        });
+        /* hazards */
+        hazards.forEach(function (hz) {
+          var y = laneY(hz.lane) - 30;
+          if (hz.type === 'beast') {
+            g2d.fillStyle = '#ff9f43';
+            g2d.beginPath();
+            g2d.ellipse(hz.x, y + 16, 24, 16, 0, 0, Math.PI * 2);
+            g2d.fill();
+            g2d.fillStyle = '#2a1204';
+            g2d.beginPath();
+            g2d.arc(hz.x - 10, y + 12, 3, 0, Math.PI * 2);
+            g2d.fill();
+            g2d.fillStyle = '#ffe9cf';
+            g2d.beginPath();
+            g2d.moveTo(hz.x - 22, y + 4); g2d.lineTo(hz.x - 30, y - 8); g2d.lineTo(hz.x - 14, y + 1);
+            g2d.fill();
+          } else if (hz.type === 'shuri') {
+            g2d.save();
+            g2d.translate(hz.x, y + 14);
+            g2d.rotate((now / 90) % (Math.PI * 2));
+            g2d.fillStyle = '#9cc3d6';
+            for (var k = 0; k < 4; k++) {
+              g2d.rotate(Math.PI / 2);
+              g2d.beginPath();
+              g2d.moveTo(0, -3); g2d.lineTo(15, 0); g2d.lineTo(0, 3);
+              g2d.fill();
+            }
+            g2d.restore();
+          } else {
+            /* eagle dive with lane warning */
+            g2d.fillStyle = 'rgba(255,45,120,.16)';
+            g2d.fillRect(0, laneY(hz.lane) - 34, W, 68);
+            g2d.fillStyle = '#ff2d78';
+            g2d.beginPath();
+            g2d.moveTo(hz.x, y + 28);
+            g2d.lineTo(hz.x - 22, y + 4);
+            g2d.lineTo(hz.x - 6, y + 10);
+            g2d.lineTo(hz.x, y - 4);
+            g2d.lineTo(hz.x + 6, y + 10);
+            g2d.lineTo(hz.x + 22, y + 4);
+            g2d.closePath();
+            g2d.fill();
+            g2d.fillStyle = '#fff';
+            g2d.font = '700 11px Exo 2, sans-serif';
+            g2d.textAlign = 'center';
+            g2d.fillText('⚠ ' + (hz.lane === 0 ? 'TOP' : hz.lane === 1 ? 'MID' : 'LOW') + ' LANE', W / 2, laneY(hz.lane) - 42);
+          }
+        });
+        /* player sprite (avatar) with separate hitbox: sprite is larger than hitbox */
+        var pb = playerHitbox();
+        var flash = now < player.invulnUntil && Math.floor(now / 90) % 2 === 0;
+        var sprite = 58;
+        g2d.save();
+        g2d.globalAlpha = flash ? 0.4 : 1;
+        if (avatarImg && avatarImg.complete && avatarImg.naturalWidth) {
+          g2d.save();
+          g2d.beginPath();
+          g2d.arc(pb.x + pb.w / 2, pb.y + pb.h / 2 - 12, sprite / 2, 0, Math.PI * 2);
+          g2d.clip();
+          try { g2d.drawImage(avatarImg, pb.x + pb.w / 2 - sprite / 2, pb.y + pb.h / 2 - 12 - sprite / 2, sprite, sprite); } catch (e) {}
+          g2d.restore();
+          g2d.strokeStyle = '#00f2fe';
+        } else {
+          g2d.fillStyle = '#00f2fe';
+          g2d.beginPath();
+          g2d.arc(pb.x + pb.w / 2, pb.y + pb.h / 2 - 12, sprite / 2, 0, Math.PI * 2);
+          g2d.fill();
+          g2d.fillStyle = '#04121a';
+          g2d.font = '800 22px Exo 2, sans-serif';
+          g2d.textAlign = 'center';
+          g2d.textBaseline = 'middle';
+          g2d.fillText(String(me.name || 'Y').charAt(0).toUpperCase(), pb.x + pb.w / 2, pb.y + pb.h / 2 - 12);
+          g2d.strokeStyle = '#00f2fe';
+        }
+        g2d.lineWidth = 2;
+        g2d.beginPath();
+        g2d.arc(pb.x + pb.w / 2, pb.y + pb.h / 2 - 12, sprite / 2, 0, Math.PI * 2);
+        g2d.stroke();
+        g2d.restore();
+        /* hitbox debug not drawn; sprite padding is visual only */
+      }
+      function frame(ts) {
+        if (ctx.isDead() || !rafRunning) return;
+        var now = ts || performance.now();
+        if (!lastTs) lastTs = now;
+        var dt = Math.max(0, Math.min(0.05, (now - lastTs) / 1000));
+        lastTs = now;
+        if (state === 'PLAYING' && !ended) update(dt);
+        draw(now);
+        if (rafRunning) ctx.raf(frame);
+      }
+      function startLoop() {
+        if (rafRunning || ctx.isDead()) return;
+        rafRunning = true;
+        lastTs = 0;
+        ctx.raf(frame);
+      }
+      function stopLoop() { rafRunning = false; }
+      function endRun() {
+        if (ended) return;
+        ended = true;
+        state = 'ENDED';
+        stopLoop();
+        api.score = Math.max(0, Math.min(1000, score));
+        ctx.history({
+          question: 'Stampede Surge: Beast & Blade',
+          yourAnswer: 'Distance ' + Math.floor(distance) + ' m · Score ' + api.score + ' · ' + (3 - lives) + ' hits',
+          correctAnswer: 'Dodge beasts, shuriken and eagles. Score = distance + relic pickups.',
+          correct: api.score >= 80, skipped: false
+        });
+        body.innerHTML =
+          '<div class="ag-pk-banner">' +
+            '<div class="ag-pk-banner-avas">' +
+              '<span class="ag-pk-banner-side is-win">' + agAvaChip(me, 'ag-pk-ava-lg') + '<b>' + esc(me.name) + '</b></span>' +
+              '<em>VS</em>' +
+              '<span class="ag-pk-banner-side">' + agAvaChip(rival, 'ag-pk-ava-lg') + '<b>' + esc(rival.name) + '</b></span>' +
+            '</div>' +
+            '<div class="ag-pk-banner-title">STAMPEDE OVER</div>' +
+            '<div class="ag-pk-banner-sub">Distance ' + Math.floor(distance) + ' m · Rival ' + Math.floor(distance / 10 * 0.82) + '</div>' +
+            '<div class="ag-pk-banner-score">' + api.score + ' / 1000</div>' +
+          '</div>';
+        ctx.later(function () { ctx.finish(api.score, 1000); }, 1000);
+      }
+      function bindControls() {
+        if (!canvas) return;
+        canvas.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          buffer = null;
+          if (!tryAction('jump', performance.now())) buffer = { act: 'jump', at: performance.now() };
+        }, { passive: false });
+        Array.prototype.forEach.call(body.querySelectorAll('[data-stamp-act]'), function (btn) {
+          btn.addEventListener('pointerdown', function (e) {
+            e.preventDefault();
+            var act = btn.getAttribute('data-stamp-act');
+            if (!tryAction(act, performance.now())) buffer = { act: act, at: performance.now() };
+          }, { passive: false });
+        });
+        ctx.on(window, 'keydown', function (e) {
+          if (state !== 'PLAYING') return;
+          if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); if (!tryAction('left', performance.now())) buffer = { act: 'left', at: performance.now() }; }
+          else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); if (!tryAction('right', performance.now())) buffer = { act: 'right', at: performance.now() }; }
+          else if (e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Spacebar' || e.key === 'w' || e.key === 'W') { e.preventDefault(); if (!tryAction('jump', performance.now())) buffer = { act: 'jump', at: performance.now() }; }
+        });
+        ctx.on(window, 'resize', resize);
+      }
+      function boot(list) {
+        if (ctx.isDead()) return;
+        images = shuffle(list.slice()).slice(0, 12).map(function (it) {
+          var img = new Image();
+          img.decoding = 'async';
+          img.onerror = function () { img.__broken = true; };
+          img.src = it.src;
+          return { item: it, img: img };
+        });
+        /* preload player avatar for the canvas */
+        var av = profileAvatar() || me.avatar;
+        if (av) {
+          var aimg = new Image();
+          aimg.onload = function () { avatarImg = aimg; };
+          aimg.src = av;
+        }
+        api.round = 1; api.rounds = 1; api.score = 0;
+        body.innerHTML =
+          '<div class="ag-pk-stamp">' +
+            '<div class="ag-pk-stamp-hud">' +
+              '<span class="ag-pk-hudside">' + agAvaChip(me, 'ag-pk-ava') + '<b>' + esc(me.name) + '</b><i id="stampScore">0</i></span>' +
+              '<span class="ag-pk-lives" id="stampLives">❤❤❤</span>' +
+              '<span class="ag-pk-hudside is-right"><i id="stampRival">0</i><b>' + esc(rival.name) + '</b>' + agAvaChip(rival, 'ag-pk-ava') + '</span>' +
+            '</div>' +
+            '<div class="ag-pk-stamp-status" id="stampStatus">Jump beasts & shuriken · switch lanes for eagles</div>' +
+            '<canvas class="ag-pk-canvas" id="stampCanvas" aria-label="Stampede run"></canvas>' +
+            '<div class="ag-pk-stamp-ctl">' +
+              '<button type="button" class="ag-pk-ctl" data-stamp-act="left">◀ LANE</button>' +
+              '<button type="button" class="ag-pk-ctl is-go" data-stamp-act="jump">JUMP</button>' +
+              '<button type="button" class="ag-pk-ctl" data-stamp-act="right">LANE ▶</button>' +
+            '</div>' +
+          '</div>';
+        canvas = body.querySelector('#stampCanvas');
+        g2d = canvas.getContext('2d');
+        resize();
+        bindControls();
+        state = 'PLAYING';
+        startLoop();
+      }
+      ctx.items().then(boot);
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+       H. TRIPLE SEAL: RELIC TRIAD — full Set deck (color, shape, count, fill)
+       ───────────────────────────────────────────────────────────────────── */
+    function factoryTripleSeal(ctx, body) {
+      var COLORS = ['Red', 'Blue', 'Gold'];
+      var TINT = ['#ff4d6d', '#00e5ff', '#ffd700'];
+      var SHAPES = ['Circle', 'Diamond', 'Crest'];
+      var FILLS = ['Solid', 'Outline', 'Striped'];
+      var MATCH_TIME = 60, TARGET = 5;
+      var fullDeck = [], deck = [], board = [], selected = [];
+      var you = 0, rivalPts = 0, timeLeft = MATCH_TIME, state = 'IDLE', tickId = 0, slot = 0;
+      var lockedUntil = 0, me = ctx.me(), rival = ctx.rival('Rival');
+      function cardId(c) { return c.color + '|' + c.shape + '|' + c.count + '|' + c.fill; }
+      function makeFullDeck() {
+        var out = [];
+        for (var c = 0; c < 3; c++) for (var s = 0; s < 3; s++) for (var n = 1; n <= 3; n++) for (var f = 0; f < 3; f++) {
+          out.push({ color: c, shape: s, count: n, fill: f });
+        }
+        return out;
+      }
+      function shuffleIn(a) {
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+      function isSet(a, b, c) {
+        var traits = ['color', 'shape', 'count', 'fill'];
+        for (var i = 0; i < traits.length; i++) {
+          var t = traits[i];
+          var allSame = a[t] === b[t] && b[t] === c[t];
+          var allDiff = a[t] !== b[t] && b[t] !== c[t] && a[t] !== c[t];
+          if (!(allSame || allDiff)) return false;
+        }
+        return true;
+      }
+      function findSet() {
+        for (var i = 0; i < board.length; i++) for (var j = i + 1; j < board.length; j++) for (var k = j + 1; k < board.length; k++) {
+          if (isSet(board[i], board[j], board[k])) return [i, j, k];
+        }
+        return null;
+      }
+      function cardMarkup(card, idx, isSel) {
+        var tint = TINT[card.color];
+        var shapeCss = card.shape === 0 ? 'border-radius:50%;' : card.shape === 1 ? 'border-radius:3px;transform:rotate(45deg);' : 'border-radius:50% 50% 12% 12%;';
+        var shape = '';
+        for (var n = 0; n < card.count; n++) {
+          var inner = '';
+          if (card.fill === 0) inner = 'background:' + tint + ';';
+          else if (card.fill === 1) inner = 'background:transparent;border:2px solid ' + tint + ';';
+          else inner = 'background:repeating-linear-gradient(45deg,' + tint + ' 0 3px,rgba(0,0,0,.15) 3px 6px);border:2px solid ' + tint + ';';
+          shape += '<i class="ag-pk-set-shape" style="' + shapeCss + inner + '"></i>';
+        }
+        return '<button type="button" class="ag-pk-set-card' + (isSel ? ' is-selected' : '') + '" data-set="' + idx + '" aria-label="' + esc(COLORS[card.color] + ' ' + SHAPES[card.shape] + ' ' + card.count + ' ' + FILLS[card.fill]) + '">' +
+          '<span class="ag-pk-set-shapes">' + shape + '</span>' +
+          '<b style="color:' + tint + '">' + COLORS[card.color] + '</b>' +
+          '<small>' + SHAPES[card.shape] + ' · ' + card.count + ' · ' + FILLS[card.fill] + '</small>' +
+          '</button>';
+      }
+      function render(feedText) {
+        var root = body.querySelector('.ag-pk-set');
+        if (!root) return;
+        root.innerHTML =
+          '<div class="ag-pk-set-hud">' +
+            '<span class="ag-pk-hudside">' + agAvaChip(me, 'ag-pk-ava') + '<b>' + esc(me.name) + '</b><i>' + you + '</i></span>' +
+            '<span class="ag-pk-set-timer" id="setTimer">' + Math.max(0, Math.ceil(timeLeft)) + 's</span>' +
+            '<span class="ag-pk-hudside is-right"><i>' + rivalPts + '</i><b>' + esc(rival.name) + '</b>' + agAvaChip(rival, 'ag-pk-ava') + '</span>' +
+          '</div>' +
+          '<div class="ag-pk-status" id="setFeed">' + esc(feedText || 'Pick 3 cards where every trait is all same or all different. Target ' + TARGET + ' sets.') + '</div>' +
+          '<div class="ag-pk-set-grid" id="setGrid">' + board.map(function (c, i) {
+            return cardMarkup(c, i, selected.indexOf(i) !== -1);
+          }).join('') + '</div>' +
+          '<div class="ag-pk-status">Deck ' + deck.length + ' · Selected ' + selected.length + '/3</div>';
+        Array.prototype.forEach.call(root.querySelectorAll('[data-set]'), function (btn) {
+          btn.onclick = function () {
+            if (state !== 'PLAYING') return;
+            var idx = Number(btn.getAttribute('data-set'));
+            var at = selected.indexOf(idx);
+            if (at !== -1) { selected.splice(at, 1); render('Card deselected.'); return; }
+            if (selected.length >= 3) return;
+            selected.push(idx);
+            render();
+            if (selected.length === 3) resolveSelection();
+          };
+        });
+      }
+      function refill() {
+        while (board.length < 12 && deck.length) board.push(deck.pop());
+      }
+      function resolveSelection() {
+        if (state !== 'PLAYING') return;
+        var a = board[selected[0]], b = board[selected[1]], c = board[selected[2]];
+        if (!a || !b || !c) { selected = []; render(); return; }
+        state = 'RESOLVING';
+        if (isSet(a, b, c)) {
+          you++;
+          var picked = {};
+          selected.forEach(function (i) { picked[i] = 1; });
+          board = board.filter(function (ci, i) { return !picked[i]; });
+          refill();
+          selected = [];
+          fixBoard();
+          if (you >= TARGET) { endMatch(true); return; }
+          render('✅ Valid triple! +1 set. (' + you + '/' + TARGET + ')');
+          ctx.later(function () { if (!ctx.isDead() && state === 'RESOLVING') { state = 'PLAYING'; render(); } }, 260);
+        } else {
+          rivalPts++;
+          render('❌ Not a triple — rival scores. Cards cleared.');
+          if (rivalPts >= TARGET) { endMatch(false); return; }
+          ctx.later(function () {
+            if (ctx.isDead()) return;
+            selected = [];
+            if (state === 'RESOLVING') { state = 'PLAYING'; render(); }
+          }, 520);
+        }
+      }
+      function fixBoard() {
+        if (findSet()) return;
+        if (deck.length >= 3) {
+          for (var i = 0; i < 3 && deck.length; i++) board.push(deck.pop());
+          if (findSet()) return;
+        }
+        /* dead board: reshuffle a fresh deck and redeal */
+        var fresh = makeFullDeck();
+        shuffleIn(fresh);
+        var keep = board.splice(0, Math.min(12, board.length));
+        deck = fresh.concat(keep);
+        shuffleIn(deck);
+        board = [];
+        refill();
+        slot++;
+      }
+      function tick() {
+        if (state === 'ENDED' || ctx.isDead()) return;
+        timeLeft = Math.max(0, MATCH_TIME - (performance.now ? (Date.now() - startAt) / 1000 : 0));
+        var tEl = body.querySelector('#setTimer');
+        if (tEl) tEl.textContent = Math.max(0, Math.ceil(timeLeft)) + 's';
+        if (timeLeft <= 0) {
+          if (state === 'RESOLVING') { state = 'PLAYING'; selected = []; }
+          endMatch(you >= TARGET);
+        }
+      }
+      var startAt = 0;
+      function endMatch(won) {
+        if (state === 'ENDED' || ctx.isDead()) return;
+        state = 'ENDED';
+        if (tickId) { ctx.cancelEvery(tickId); tickId = 0; }
+        api.score = Math.max(0, Math.min(TARGET, you));
+        ctx.history({
+          question: 'Triple Seal: Relic Triad',
+          yourAnswer: 'You ' + you + ' – ' + rivalPts + ' Rival · ' + Math.round(MATCH_TIME - timeLeft) + 's',
+          correctAnswer: 'Find 3 cards where each trait is all same or all different',
+          correct: won, skipped: false
+        });
+        body.innerHTML =
+          '<div class="ag-pk-banner">' +
+            '<div class="ag-pk-banner-avas">' +
+              '<span class="ag-pk-banner-side' + (won ? ' is-win' : '') + '">' + agAvaChip(me, 'ag-pk-ava-lg') + '<b>' + esc(me.name) + '</b></span>' +
+              '<em>VS</em>' +
+              '<span class="ag-pk-banner-side' + (!won ? ' is-win' : '') + '">' + agAvaChip(rival, 'ag-pk-ava-lg') + '<b>' + esc(rival.name) + '</b></span>' +
+            '</div>' +
+            '<div class="ag-pk-banner-title">' + (won ? 'TRIPLE SEALED!' : 'DEFEAT') + '</div>' +
+            '<div class="ag-pk-banner-sub">You ' + you + ' – ' + rivalPts + ' Rival</div>' +
+            '<div class="ag-pk-banner-score">' + api.score + ' / ' + TARGET + '</div>' +
+          '</div>';
+        ctx.later(function () { ctx.finish(api.score, TARGET); }, 950);
+      }
+      body.innerHTML = '<div class="ag-pk-set"></div>';
+      api.round = 1; api.rounds = 1; api.score = 0;
+      fullDeck = makeFullDeck();
+      deck = shuffleIn(fullDeck.slice());
+      board = [];
+      refill();
+      state = 'PLAYING';
+      startAt = Date.now();
+      render();
+      tickId = ctx.every(tick, 250);
+    }
+
+    /* ── module wiring + start screen ── */
+    var PACK_FACTORIES = {
+      relicdash: factoryRelicDash,
+      auraseal: factoryAuraSeal,
+      twinorb: factoryTwinOrb,
+      runegrid: factoryRuneGrid,
+      tenfold: factoryTenfold,
+      fatedice: factoryFateDice,
+      stampede: factoryStampede,
+      tripleseal: factoryTripleSeal
+    };
+    var factory = PACK_FACTORIES[key];
+    if (!factory) {
+      api.stage.innerHTML = '<div class="ag-start"><div class="ag-start-title">' + esc(g.title) + '</div><p class="ag-start-note">This game is temporarily unavailable.</p></div>';
+      return;
+    }
+    var moduleObj = makeModule(function (ctx, body, context) {
+      factory(ctx, body, context || {});
+    });
+    var supportsVersus = key === 'relicdash';
+    startScreen(api, key, g.title, g.desc, 'agExpandedStart', function () {
+      var mode = 'bot';
+      try {
+        var inRoom = !!(window.GameRooms && window.GameRooms.currentRoom && window.GameRooms.currentRoom() && roomSeries);
+        if (inRoom) mode = 'room';
+        else if (match && match.key === key) mode = 'local';
+      } catch (e) {}
+      roundHead(api, g.title);
+      moduleObj.mount(api.stage, { mode: mode });
+    }, supportsVersus ? null : { soloOnly: true });
+  }
+
+
   function buildExpandedPlayground(api) {
     var g = GAME_BY_KEY[api.key];
     if (api.key === 'ciphergrid') { buildCipherGrid(api, g); return; }
     if (api.key === 'frameshift') { buildFrameShift(api, g); return; }
-    if (api.key === 'relicdash') { buildRelicDash(api, g); return; }
-    if (api.key === 'twinorb') { buildTwinOrb(api, g); return; }
+    if (PACK_KEYS.indexOf(api.key) !== -1) { buildPackGame(api, g); return; }
     function runExpanded() {
       roundHead(api, g.title);
       var characterUrls = [], sceneUrls = [];
@@ -5620,685 +8268,8 @@
         scheduleMiniTimeout(function () { api.finish(score, max); }, 450);
       }
 
-      if (api.key === 'relicdash') {
-        /* ── Relic Dash: one token per player on an 80-tile race track ── */
-        var GOAL = 80;
-        var BOOSTS = [2, 9, 19, 26, 35, 42, 51, 58, 67, 74];
-        var room = !!(window.GameRooms && window.GameRooms.currentRoom && window.GameRooms.currentRoom() && roomSeries);
-        var mode = room ? 'room' : (match && match.key === 'relicdash' ? 'local' : 'bot');
-        var logoUrl = new URL('../Assets/logo.png', SITE_BASE).href;
-        var localP = room ? (roomSeries.side === 'host' ? roomSeries.host : roomSeries.guest)
-                          : (primaryPlayer || player);
-        if (!localP) localP = player || { name: profileName() || 'You', avatar: profileAvatar() || '' };
-        if (mode !== 'room' && !localP.avatar) {
-          localP = Object.assign({}, localP, { avatar: profileAvatar() || '' });
-        }
-        var otherP;
-        if (mode === 'room') {
-          otherP = roomSeries.side === 'host' ? roomSeries.guest : roomSeries.host;
-        } else if (mode === 'local') {
-          otherP = (match.players || []).filter(function (p) {
-            return p !== primaryPlayer && String(p.id) !== String(primaryPlayer && primaryPlayer.id);
-          })[0] || (match.players || [])[1];
-        } else {
-          otherP = { name: 'CPU', avatar: '', bot: true };
-        }
-        if (!otherP) otherP = { name: 'Rival', avatar: '' };
-        var localIdx = mode === 'room' ? (roomSeries.side === 'host' ? 0 : 1) : 0;
-        var players = localIdx === 0 ? [localP, otherP] : [otherP, localP];
 
-        function avatarHtmlFor(p, cls) {
-          if (p && p.bot) return '<img class="' + cls + '" src="' + esc(logoUrl) + '" alt="CPU">';
-          var av = (p && p.avatar) || (p === localP ? profileAvatar() : '') || '';
-          return avatarMarkup(av, cls, (p && p.name) || 'Player');
-        }
-        function isBoost(t) { return t > 1 && t < GOAL && BOOSTS.indexOf(t) !== -1; }
 
-        var CARD_DEFS = [];
-        for (var cn = 1; cn <= 6; cn++) for (var cc = 0; cc < 4; cc++) CARD_DEFS.push(cn);
-        for (var cs = 0; cs < 6; cs++) CARD_DEFS.push('Swap');
-        for (var ch = 0; ch < 6; ch++) CARD_DEFS.push('Send-Home');
-        var deck = shuffle(CARD_DEFS.slice()), discard = [], hand = [];
-        var positions = [1, 1];
-        var turnIdx = 0, turnCount = 0;
-        var busy = false, ended = false;
-        var startTime = Date.now(), botTimer = null, clockTimer = null;
-        api.round = 1; api.rounds = 1; api.score = 0;
-
-        function drawOne() {
-          if (!deck.length) {
-            if (!discard.length) deck = shuffle(CARD_DEFS.slice());
-            else { deck = shuffle(discard.slice()); discard = []; }
-          }
-          return deck.length ? deck.pop() : 1;
-        }
-        function drawHand() {
-          var out = [];
-          for (var i = 0; i < 3; i++) out.push(drawOne());
-          return out;
-        }
-        function formatClock(sec) {
-          var s = Math.max(0, Math.floor(sec));
-          var m = Math.floor(s / 60);
-          s = s % 60;
-          return m + ':' + (s < 10 ? '0' : '') + s;
-        }
-        function cardLabel(card) { return typeof card === 'number' ? String(card) : card; }
-        function cardDesc(card) {
-          if (typeof card === 'number') return '+' + card + ' steps';
-          if (card === 'Swap') return 'Swap if it moves you ahead, else +2';
-          return 'Send rival to START, else +2';
-        }
-        function cardIcon(card) {
-          if (typeof card === 'number') return '👟';
-          return card === 'Swap' ? '🔄' : '🌀';
-        }
-
-        /* Work out the result of playing a card, without touching live state. */
-        function previewCard(card, myPos, rivalPos) {
-          var res = { myPos: myPos, rivalPos: rivalPos, win: false, boosted: false, knocked: false, text: '' };
-          function numeric(steps) {
-            var np = Math.min(GOAL, res.myPos + steps);
-            var boosted = false, knocked = false;
-            if (np < GOAL && isBoost(np)) { np = Math.min(GOAL, np + 2); boosted = true; }
-            if (np >= GOAL) {
-              res.myPos = GOAL; res.win = true; res.boosted = boosted;
-              res.text = 'Card ' + steps + ' reached tile 80 — GOAL!';
-              return;
-            }
-            if (np === res.rivalPos && np > 1) { res.rivalPos = 1; knocked = true; }
-            res.myPos = np; res.boosted = boosted; res.knocked = knocked;
-            res.text = 'Card ' + steps + ' → tile ' + np +
-              (boosted ? ' · ⚡ boost +2!' : '') +
-              (knocked ? ' · rival sent home!' : '');
-          }
-          if (typeof card === 'number') { numeric(card); return res; }
-          if (card === 'Swap') {
-            if (res.rivalPos > res.myPos) {
-              var mine = res.myPos;
-              res.myPos = res.rivalPos;
-              res.rivalPos = mine;
-              res.text = 'Swap → jumped to tile ' + res.myPos + ', rival dropped to ' + res.rivalPos + '!';
-            } else {
-              numeric(2);
-              res.text = 'Swap would set you back — +2 instead · ' + res.text.replace(/^Card 2 /, '');
-            }
-            return res;
-          }
-          if (card === 'Send-Home') {
-            if (res.rivalPos > 1) {
-              var from = res.rivalPos;
-              res.rivalPos = 1;
-              res.text = 'Send-Home → rival warped from tile ' + from + ' back to START!';
-            } else {
-              numeric(2);
-              res.text = 'Rival is already home — +2 instead · ' + res.text.replace(/^Card 2 /, '');
-            }
-            return res;
-          }
-          numeric(Number(card) || 1);
-          return res;
-        }
-
-        api.stage.innerHTML =
-          '<div class="ag-playground ag-rd2">' +
-            '<div class="ag-rd2-top">' +
-              '<div class="ag-rd2-pinfo is-active" id="rdP1"></div>' +
-              '<div class="ag-rd2-goalchip"><span>🏁</span><b>80</b><small>GOAL</small></div>' +
-              '<div class="ag-rd2-pinfo is-opp" id="rdP2"></div>' +
-            '</div>' +
-            '<div class="ag-rd2-bar"><span id="rdStatusBar">Your turn</span><span id="rdClock">⏱ 0:00</span></div>' +
-            '<div class="ag-rd2-board" id="rdBoard"></div>' +
-            '<div class="ag-rd2-legend">' +
-              '<span><i>⚡</i> Boost tile: +2</span>' +
-              '<span><i>🏁</i> Reach 80 to win</span>' +
-              '<span><i>🪙</i> One token each</span>' +
-            '</div>' +
-            '<div class="ag-rd2-hand" id="rdHand"></div>' +
-            '<div class="ag-rd2-feed" id="rdFeed">Pick one of three cards each turn. Land on ⚡ boost tiles for +2.</div>' +
-          '</div>';
-
-        function paintInfo() {
-          [0, 1].forEach(function (idx) {
-            var box = api.stage.querySelector('#rdP' + (idx + 1));
-            if (!box) return;
-            var active = !ended && turnIdx === idx;
-            box.className = 'ag-rd2-pinfo ag-rd2-p' + (idx + 1) + (active ? ' is-active' : ' is-opp');
-            box.innerHTML =
-              '<span class="ag-rd2-ava">' + avatarHtmlFor(players[idx], 'ag-rd2-ava-in') + '</span>' +
-              '<span class="ag-rd2-meta">' +
-                '<b>' + esc(players[idx].name || ('Player ' + (idx + 1))) + '</b>' +
-                '<small>Tile ' + positions[idx] + ' / 80</small>' +
-                '<span class="ag-rd2-posbar"><i style="width:' + Math.max(4, Math.round((positions[idx] - 1) / (GOAL - 1) * 100)) + '%"></i></span>' +
-              '</span>';
-          });
-          var bar = api.stage.querySelector('#rdStatusBar');
-          if (bar) {
-            var turnName = players[turnIdx].name || ('Player ' + (turnIdx + 1));
-            bar.textContent = ended ? 'Race complete'
-              : mode === 'bot' ? (turnIdx === 0 ? 'Your turn' : 'CPU turn')
-              : mode === 'room' ? (turnIdx === localIdx ? 'Your turn' : 'Rival turn')
-              : turnName + '\'s turn';
-          }
-        }
-
-        function paintBoard() {
-          var boardEl = api.stage.querySelector('#rdBoard');
-          if (!boardEl) return;
-          var tokensAt = {};
-          [0, 1].forEach(function (idx) {
-            var t = positions[idx];
-            (tokensAt[t] = tokensAt[t] || []).push(idx);
-          });
-          var cells = [];
-          for (var t = 1; t <= GOAL; t++) {
-            var cls = 'ag-rd2-cell';
-            if (isBoost(t)) cls += ' is-boost';
-            if (t === 1) cls += ' is-start';
-            if (t === GOAL) cls += ' is-goal';
-            var toks = '';
-            (tokensAt[t] || []).forEach(function (idx) {
-              var active = !ended && turnIdx === idx;
-              toks += '<span class="ag-rd2-token p' + (idx + 1) + (active ? ' is-active' : '') + '">' +
-                avatarHtmlFor(players[idx], 'ag-rd2-token-in') + '</span>';
-            });
-            cells.push(
-              '<div class="' + cls + '" data-rd-tile="' + t + '">' +
-                '<span class="ag-rd2-tile-num">' + (t === GOAL ? '🏁' : t) + '</span>' +
-                (isBoost(t) ? '<span class="ag-rd2-tile-boost" title="Boost tile: +2">⚡</span>' : '') +
-                (toks ? '<span class="ag-rd2-tokens">' + toks + '</span>' : '') +
-              '</div>');
-          }
-          boardEl.innerHTML = cells.join('');
-        }
-
-        function paintHand(finished) {
-          var handEl = api.stage.querySelector('#rdHand');
-          if (!handEl) return;
-          if (finished || ended) { handEl.innerHTML = ''; return; }
-          var isBotTurn = mode === 'bot' && turnIdx === 1;
-          var isRemoteTurn = mode === 'room' && turnIdx !== localIdx;
-          if (isRemoteTurn || !hand.length) {
-            handEl.innerHTML = '<div class="ag-rd2-wait">Waiting for rival\'s card…</div>';
-            return;
-          }
-          if (isBotTurn) {
-            handEl.innerHTML = hand.map(function () {
-              return '<div class="ag-rd2-card ag-rd2-card--back"><span>?</span></div>';
-            }).join('');
-            return;
-          }
-          var canClick = !busy && (mode !== 'room' || turnIdx === localIdx);
-          handEl.innerHTML = hand.map(function (card, i) {
-            var seed = (turnCount * 3 + i + (typeof card === 'number' ? card * 5 : 17)) % 24;
-            return '<button type="button" class="ag-rd2-card' + (typeof card === 'number' ? ' is-num' : ' is-special') +
-              '" data-rd-card="' + i + '"' + (canClick ? '' : ' disabled') + '>' +
-              '<span class="ag-rd2-card-artwrap">' + image(seed, 'ag-rd2-card-art', cardLabel(card)) + '</span>' +
-              '<span class="ag-rd2-card-icon">' + cardIcon(card) + '</span>' +
-              '<b class="ag-rd2-card-val">' + esc(cardLabel(card)) + '</b>' +
-              '<small class="ag-rd2-card-desc">' + esc(cardDesc(card)) + '</small>' +
-            '</button>';
-          }).join('');
-          Array.prototype.forEach.call(handEl.querySelectorAll('[data-rd-card]'), function (btn) {
-            btn.onclick = function () {
-              if (ended || busy) return;
-              if (mode === 'room' && turnIdx !== localIdx) return;
-              var i = Number(btn.getAttribute('data-rd-card'));
-              var chosen = hand[i];
-              if (chosen === undefined) return;
-              busy = true;
-              if (mode === 'room' && window.GameRooms && window.GameRooms.sendGameAction) {
-                window.GameRooms.sendGameAction({ gameKey: 'relicdash', turn: turnCount, card: chosen });
-              }
-              playCard(chosen);
-            };
-          });
-        }
-
-        function setFeed(msg) {
-          var feed = api.stage.querySelector('#rdFeed');
-          if (feed) feed.textContent = msg;
-        }
-
-        function playCard(card) {
-          if (ended) return;
-          var actor = turnIdx, rival = 1 - actor;
-          var pv = previewCard(card, positions[actor], positions[rival]);
-          positions[actor] = pv.myPos;
-          positions[rival] = pv.rivalPos;
-          if (hand.length) { discard = discard.concat(hand); hand = []; }
-          turnCount++;
-          setFeed((players[actor].name || 'Player') + ': ' + pv.text);
-          if (pv.win) {
-            busy = true;
-            paintInfo(); paintBoard(); paintHand(true);
-            scheduleMiniTimeout(function () { finishRelic(actor); }, 750);
-            return;
-          }
-          turnIdx = rival;
-          paintInfo(); paintBoard();
-          scheduleMiniTimeout(beginTurn, 520);
-        }
-
-        /* CPU evaluates all three cards: it takes a winning move, blocks a rival
-           near the goal with Send-Home, swaps when that moves it ahead, and
-           otherwise races for tiles and boost squares. */
-        function botChoose() {
-          if (ended || mode !== 'bot' || turnIdx !== 1 || busy || !hand.length) return;
-          var bestIdx = 0, bestScore = -Infinity;
-          for (var i = 0; i < hand.length; i++) {
-            var pv = previewCard(hand[i], positions[1], positions[0]);
-            var sc;
-            if (pv.win) sc = 100000;
-            else {
-              var gained = pv.myPos - positions[1];
-              var pushed = positions[0] - pv.rivalPos;
-              sc = pv.myPos * 1.0 - pv.rivalPos * 0.88;
-              sc += gained * 0.35 + pushed * 0.45;
-              if (pv.boosted) sc += 1.2;
-              if (pv.knocked) sc += 2.5;
-              if (pv.myPos >= 74) sc += 4;
-              if (positions[0] >= 70 && pushed > 0) sc += 5;
-              if (positions[0] - pv.rivalPos >= 10) sc += 2;
-            }
-            if (sc > bestScore) { bestScore = sc; bestIdx = i; }
-          }
-          busy = true;
-          var choice = hand[bestIdx];
-          setFeed('CPU is playing ' + cardLabel(choice) + '…');
-          playCard(choice);
-        }
-
-        function beginTurn() {
-          if (ended) return;
-          busy = false;
-          paintInfo(); paintBoard();
-          var roomRemote = mode === 'room' && turnIdx !== localIdx;
-          var botTurn = mode === 'bot' && turnIdx === 1;
-          hand = roomRemote ? [] : drawHand();
-          if (roomRemote || botTurn) {
-            paintHand();
-            if (roomRemote) {
-              setFeed('Waiting for ' + (players[1 - localIdx].name || 'rival') + ' to play a card…');
-            } else {
-              setFeed('CPU is choosing a card…');
-              botTimer = scheduleMiniTimeout(botChoose, 900);
-            }
-            return;
-          }
-          paintHand();
-          setFeed(mode === 'local'
-            ? (players[turnIdx].name || 'Player') + ' · pick a card'
-            : 'Your turn · pick a card');
-        }
-
-        function finishRelic(winnerIdx) {
-          if (ended) return;
-          ended = true;
-          if (botTimer) { clearTimeout(botTimer); botTimer = null; }
-          if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
-          roomGameAction = null;
-          var elapsed = Math.max(0, (Date.now() - startTime) / 1000);
-          var under30 = elapsed <= 30;
-          var winScore = 15 + (under30 ? 10 : 0);
-          var iWon = winnerIdx === localIdx;
-          var myScore = iWon ? winScore : 0;
-          var winner = players[winnerIdx];
-          if (mode === 'local') { match = null; player = primaryPlayer || player; }
-          recordHistory(api, {
-            question: 'Relic Dash (' + (mode === 'bot' ? 'vs CPU' : mode === 'room' ? 'Online duel' : 'Friend duel') + ')',
-            yourAnswer: (iWon ? 'Won' : 'Lost') + ' in ' + elapsed.toFixed(1) + 's',
-            correctAnswer: 'Reach tile 80 first · win 15 pts + 10 speed bonus under 30s',
-            correct: iWon, skipped: false
-          });
-          roundHead(api, 'Race complete');
-          var title = iWon
-            ? (mode === 'room' ? 'YOU WIN THE RACE!' : mode === 'bot' ? 'YOU BEAT THE CPU!' : (localP.name || 'Player 1') + ' WINS!')
-            : (winner.name || 'Rival') + ' WINS!';
-          api.stage.innerHTML =
-            '<div class="ag-playground ag-rd2 ag-rd2--done">' +
-              '<div class="ag-result-bubble">' + esc(title) + '</div>' +
-              '<div class="ag-rd2-result">' +
-                '<span class="ag-rd2-ava">' + avatarHtmlFor(winner, 'ag-rd2-ava-in') + '</span>' +
-                '<div class="ag-rd2-result-meta">' +
-                  '<b>' + esc(winner.name || 'Winner') + '</b>' +
-                  '<span>Reached tile 80 first</span>' +
-                  '<small>Finished in ' + elapsed.toFixed(1) + 's' + (under30 ? ' · ⚡ under 30s' : '') + '</small>' +
-                '</div>' +
-              '</div>' +
-              '<div class="ag-rd2-scorecard">' +
-                '<div class="ag-rd2-score-row"><span>Win bonus</span><b>+15</b></div>' +
-                '<div class="ag-rd2-score-row' + (under30 ? ' is-on' : ' is-off') + '"><span>Speed bonus (finish within 30s)</span><b>' + (under30 ? '+10' : '+0') + '</b></div>' +
-                '<div class="ag-rd2-score-total"><span>' + (iWon ? 'Your points' : 'Your points (race lost)') + '</span><b>' + myScore + ' / 25</b></div>' +
-              '</div>' +
-              '<p class="ag-start-note">Win 15 points, plus 10 more when you reach tile 80 within 30 seconds.</p>' +
-            '</div>';
-          scheduleMiniTimeout(function () {
-            api.score = myScore;
-            api.finish(myScore, 25);
-          }, 1100);
-        }
-
-        if (mode === 'room') {
-          roomGameAction = function (event) {
-            if (ended || !event || event.gameKey !== 'relicdash') return;
-            if (turnIdx === localIdx) return;
-            if (Number(event.turn) !== turnCount) return;
-            playCard(event.card);
-          };
-        } else roomGameAction = null;
-
-        clockTimer = scheduleMiniInterval(function () {
-          var clock = api.stage.querySelector('#rdClock');
-          if (clock) clock.textContent = '⏱ ' + formatClock((Date.now() - startTime) / 1000);
-        }, 250);
-        paintInfo(); paintBoard();
-        beginTurn();
-        return;
-      }
-
-      if (api.key === 'auraseal') {
-        var auraNames = ['Orb', 'Kunai', 'Scroll', 'Crystal', 'Bell'];
-        var auraColors = ['Red', 'Green', 'Blue', 'Yellow', 'White'];
-        var auraHex = { Red: '#ff4d6d', Green: '#22ff88', Blue: '#00e5ff', Yellow: '#ffd700', White: '#ffffff' };
-        var scoreA = 0, scoreB = 0;
-        function auraRound() {
-          roundHead(api, 'Aura Seal Reflex');
-          if (scoreA >= 10 || scoreB >= 10) { finish(scoreA, 10); return; }
-          var ids = shuffle([0,1,2,3,4]).slice(0, 2), first = ids[0], second = ids[1];
-          function cardColor(real) {
-            return Math.random() < 0.55 ? real : auraColors[(real + 1 + Math.floor(Math.random() * 4)) % 5];
-          }
-          var c1 = cardColor(first), c2 = cardColor(second), shown = [c1, c2];
-          var realOnCard = [];
-          if (c1 === auraColors[first]) realOnCard.push(first);
-          if (c2 === auraColors[second]) realOnCard.push(second);
-          var correct = realOnCard.length ? realOnCard[0] : -1;
-          if (correct < 0) {
-            for (var k = 0; k < 5; k++) if (shown.indexOf(auraColors[k]) === -1) { correct = k; break; }
-          }
-          api.stage.innerHTML = '<div class="ag-playground ag-aura-game">' +
-            '<div class="ag-mini-status">You ' + scoreA + ' - ' + scoreB + ' Rival</div>' +
-            '<div class="ag-aura-card"><span>' +
-              '<span class="ag-anime-image ag-aura-art" style="border-color:' + auraHex[c1] + ';box-shadow:0 0 22px ' + auraHex[c1] + '">' + animeAssetService.img(assetUrl(first), auraNames[first], '') + '</span>' +
-              '<span class="ag-anime-image ag-aura-art" style="border-color:' + auraHex[c2] + ';box-shadow:0 0 22px ' + auraHex[c2] + '">' + animeAssetService.img(assetUrl(second), auraNames[second], '') + '</span>' +
-            '</span><small>Card auras: ' + esc(c1) + ' + ' + esc(c2) + '</small></div>' +
-            '<div class="ag-aura-actions">' + auraNames.map(function (name, i) {
-              return '<button class="ag-aura-button" data-aura="' + i + '">' + image(i, 'ag-aura-thumb', name) +
-                '<b>' + name + '</b><small>' + auraColors[i] + '</small></button>';
-            }).join('') + '</div></div>';
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-aura]'), function (button) {
-            button.onclick = function () {
-              var picked = Number(button.getAttribute('data-aura'));
-              if (picked === correct) scoreA++; else scoreB++;
-              api.stage.querySelector('.ag-mini-status').textContent = 'You ' + scoreA + ' - ' + scoreB + ' Rival';
-              scheduleMiniTimeout(auraRound, 700);
-            };
-          });
-        }
-        auraRound(); return;
-      }
-
-      if (api.key === 'twinorb') {
-        /* ── Twin Orb: solo Common Item (5 rounds, 2 boxes × 7 items) ── */
-        api.stage.innerHTML = '<div class="ag-playground ag-twin2"><div class="ag-assets-loading"><div class="ag-assets-spinner"></div>Opening the relic vault…</div></div>';
-        var twinFallback = [
-          ['kunai', 'Kunai', 'Naruto'], ['shuriken', 'Shuriken', 'Naruto'],
-          ['forehead-protector', 'Forehead Protector', 'Naruto'], ['substitution-log', 'Substitution Log', 'Naruto'],
-          ['ninja-scroll', 'Ninja Scroll', 'Naruto'], ['explosive-tag', 'Explosive Tag', 'Naruto'],
-          ['senbon', 'Senbon', 'Naruto'], ['akatsuki-cloak', 'Akatsuki Cloak', 'Naruto'],
-          ['rinnegan-eye', 'Rinnegan Eye', 'Naruto'], ['byakugan-eye', 'Byakugan Eye', 'Naruto'],
-          ['straw-hat', 'Straw Hat', 'One Piece'], ['devil-fruit', 'Devil Fruit', 'One Piece'],
-          ['log-pose', 'Log Pose', 'One Piece'], ['transponder-snail', 'Transponder Snail', 'One Piece'],
-          ['poneglyph', 'Poneglyph', 'One Piece'], ['vivre-card', 'Vivre Card', 'One Piece'],
-          ['clima-tact', 'Clima-Tact', 'One Piece'], ['nichirin-sword', 'Nichirin Sword', 'Demon Slayer'],
-          ['hanafuda-earrings', 'Hanafuda Earrings', 'Demon Slayer'], ['bamboo-muzzle', 'Bamboo Muzzle', 'Demon Slayer'],
-          ['demon-slayer-uniform', 'Demon Slayer Uniform', 'Demon Slayer'], ['kasugai-crow', 'Kasugai Crow', 'Demon Slayer'],
-          ['odm-gear', 'ODM Gear', 'Attack on Titan'], ['survey-corps-cape', 'Survey Corps Cape', 'Attack on Titan'],
-          ['thunder-spear', 'Thunder Spear', 'Attack on Titan'], ['basement-key', 'Basement Key', 'Attack on Titan'],
-          ['hunter-license', 'Hunter License', 'Hunter x Hunter'], ['gon-fishing-rod', "Gon's Fishing Rod", 'Hunter x Hunter'],
-          ['killua-yoyo', "Killua's Yo-Yo", 'Hunter x Hunter'], ['dragon-ball', 'Dragon Ball', 'Dragon Ball'],
-          ['senzu-bean', 'Senzu Bean', 'Dragon Ball'], ['scouter', 'Scouter', 'Dragon Ball'],
-          ['philosophers-stone', "Philosopher's Stone", 'Fullmetal Alchemist'], ['death-note', 'Death Note', 'Death Note'],
-          ['zanpakuto', 'Zanpakuto', 'Bleach'], ['sharingan-eye', 'Sharingan Eye', 'Naruto'],
-          ['seal-scroll', 'Seal Scroll', 'Naruto']
-        ].map(function (row, i) {
-          return { id: row[0], key: 'fb' + i, name: row[1], anime: row[2], image: 'Assets/items/' + row[0] + '.webp', priority: true };
-        });
-        var twinManifestUrl = new URL('../Assets/items/manifest.json', SITE_BASE).href;
-        function twinAssetUrl(item) {
-          var p = String(item && item.image || '').replace(/^\.?\//, '');
-          if (!p) return '';
-          try { return new URL('../' + p, SITE_BASE).href; } catch (e) { return p; }
-        }
-        function twinNorm(list, markPriority) {
-          var seen = {}, out = [];
-          list.forEach(function (raw, i) {
-            if (!raw || !raw.image) return;
-            var id = String(raw.id || ('item-' + i));
-            if (seen[id]) return;
-            seen[id] = 1;
-            out.push({
-              id: id, key: 'tw' + out.length, name: raw.name || id, anime: raw.anime || '',
-              image: raw.image, src: twinAssetUrl(raw), remote: raw.source || '',
-              priority: markPriority && i < 40
-            });
-          });
-          return out;
-        }
-        fetch(twinManifestUrl, { cache: 'no-cache' })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(function (data) {
-            var list = twinNorm((data && Array.isArray(data.items)) ? data.items : [], true);
-            if (list.length < 13) throw new Error('manifest too small');
-            twinStartGame(list);
-          })
-          .catch(function () { twinStartGame(twinNorm(twinFallback, true)); });
-
-        function twinStartGame(items) {
-          var twinRounds = [], twinUsed = {};
-          for (var r = 0; r < 5; r++) {
-            var pool = items.filter(function (it) { return !twinUsed[it.key]; });
-            if (pool.length < 13) { twinUsed = {}; pool = items.slice(); }
-            var iconic = pool.filter(function (it) { return it.priority; });
-            var commonPool = iconic.length ? iconic : pool;
-            var common = commonPool[Math.floor(Math.random() * commonPool.length)];
-            twinUsed[common.key] = 1;
-            var rest = shuffle(pool.filter(function (it) { return it.key !== common.key; }));
-            var others = rest.slice(0, 12);
-            others.forEach(function (it) { twinUsed[it.key] = 1; });
-            var boxA = shuffle([common].concat(others.slice(0, 6)));
-            var boxB = shuffle([common].concat(others.slice(6, 12)));
-            twinRounds.push({ common: common, boxA: boxA, boxB: boxB, wrong: {} });
-          }
-
-          var twinRound = 0, twinMistakes = 0, twinDone = false, twinLocked = false;
-          var twinStart = Date.now(), twinClock = null;
-          api.round = 1; api.rounds = 5; api.score = 0;
-
-          function twinClockText(elapsed) {
-            var s = Math.max(0, Math.floor(elapsed));
-            var m = Math.floor(s / 60);
-            s = s % 60;
-            return m + ':' + (s < 10 ? '0' : '') + s;
-          }
-          function twinFeed(msg, tone) {
-            var f = api.stage.querySelector('#twinFeed');
-            if (!f) return;
-            f.textContent = msg;
-            f.className = 'ag-twin2-feed' + (tone ? ' is-' + tone : '');
-          }
-          function twinPaintHud(elapsedOverride) {
-            var rEl = api.stage.querySelector('#twinRound');
-            if (rEl) rEl.textContent = Math.min(twinRound + 1, 5) + ' / 5';
-            var mEl = api.stage.querySelector('#twinMist');
-            if (mEl) mEl.textContent = '−' + twinMistakes;
-            if (elapsedOverride !== undefined) {
-              var cEl = api.stage.querySelector('#twinClock');
-              if (cEl) cEl.textContent = twinClockText(elapsedOverride);
-            }
-          }
-          function twinWireImages() {
-            Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-twin2-imgwrap img'), function (img) {
-              img.addEventListener('error', function () {
-                var remote = img.getAttribute('data-remote');
-                if (remote && img.getAttribute('data-tried-remote') !== '1') {
-                  img.setAttribute('data-tried-remote', '1');
-                  img.src = remote;
-                  return;
-                }
-                var wrap = img.parentNode;
-                if (!wrap) return;
-                wrap.classList.add('is-failed');
-                img.style.display = 'none';
-                if (!wrap.querySelector('.ag-twin2-fallback')) {
-                  var sp = document.createElement('span');
-                  sp.className = 'ag-twin2-fallback';
-                  sp.textContent = '🎁';
-                  wrap.appendChild(sp);
-                }
-              });
-              var src = img.getAttribute('data-src');
-              if (src) img.src = src;
-            });
-          }
-          function twinTile(item, box, idx) {
-            return '<button type="button" class="ag-twin2-item" data-twin-box="' + box + '" data-twin-idx="' + idx +
-              '" data-item-key="' + esc(item.key) + '" aria-label="' + esc(item.name + (item.anime ? ' from ' + item.anime : '')) + '">' +
-              '<span class="ag-twin2-imgwrap"><img alt="' + esc(item.name) + '" data-src="' + esc(item.src) + '" data-remote="' + esc(item.remote) + '"></span>' +
-              '<span class="ag-twin2-name">' + esc(item.name) + '</span>' +
-              '<span class="ag-twin2-anime">' + esc(item.anime || '') + '</span>' +
-            '</button>';
-          }
-          function twinRenderRound() {
-            var round = twinRounds[twinRound];
-            var boxA = api.stage.querySelector('#twinBoxA');
-            var boxB = api.stage.querySelector('#twinBoxB');
-            if (!boxA || !boxB) return;
-            boxA.innerHTML = round.boxA.map(function (it, i) { return twinTile(it, 'A', i); }).join('');
-            boxB.innerHTML = round.boxB.map(function (it, i) { return twinTile(it, 'B', i); }).join('');
-            twinWireImages();
-            Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-twin2-item'), function (btn) {
-              btn.onclick = function () {
-                twinPick(btn.getAttribute('data-twin-box'), Number(btn.getAttribute('data-twin-idx')));
-              };
-            });
-            twinPaintHud();
-          }
-          function twinPick(box, idx) {
-            if (twinDone || twinLocked) return;
-            var round = twinRounds[twinRound];
-            var wkey = box + ':' + idx;
-            if (round.wrong[wkey]) return;
-            var item = box === 'A' ? round.boxA[idx] : round.boxB[idx];
-            if (!item) return;
-            var tile = api.stage.querySelector('[data-twin-box="' + box + '"][data-twin-idx="' + idx + '"]');
-            if (item.key === round.common.key) {
-              twinLocked = true;
-              round.wrong = round.wrong || {};
-              Array.prototype.forEach.call(api.stage.querySelectorAll('.ag-twin2-item'), function (btn) {
-                btn.disabled = true;
-                if (btn.getAttribute('data-item-key') === round.common.key) btn.classList.add('is-correct');
-                else btn.classList.add('is-dim');
-              });
-              twinFeed('✅ Match! ' + round.common.name + ' was hidden in both boxes.', 'ok');
-              if (twinRound >= 4) {
-                twinDone = true;
-                var elapsed = Math.max(0, (Date.now() - twinStart) / 1000);
-                if (twinClock) { clearInterval(twinClock); twinClock = null; }
-                twinPaintHud(elapsed);
-                scheduleMiniTimeout(function () { twinFinish(elapsed); }, 950);
-              } else {
-                twinRound++;
-                api.round = twinRound + 1;
-                roundHead(api, 'Twin Orb · Round ' + (twinRound + 1) + ' of 5');
-                scheduleMiniTimeout(function () {
-                  if (twinDone) return;
-                  twinLocked = false;
-                  twinRenderRound();
-                  twinFeed('Pick the common item to clear the round.');
-                }, 900);
-              }
-              return;
-            }
-            round.wrong[wkey] = 1;
-            twinMistakes++;
-            if (tile) {
-              tile.classList.add('is-wrong');
-              tile.disabled = true;
-              tile.setAttribute('aria-disabled', 'true');
-            }
-            twinPaintHud();
-            var mStat = api.stage.querySelector('.ag-twin2-stat--mistake');
-            if (mStat) {
-              mStat.classList.remove('is-bump');
-              void mStat.offsetWidth;
-              mStat.classList.add('is-bump');
-            }
-            twinFeed('❌ Not the common item — −1 point (mistakes: ' + twinMistakes + '). Keep looking!', 'bad');
-          }
-          function twinFinish(elapsed) {
-            var tier = elapsed <= 30 ? 10 : elapsed <= 45 ? 7 : 5;
-            var tierLabel = elapsed <= 30 ? '30s or less' : elapsed <= 45 ? '45s or less' : 'over 45s';
-            var finalScore = Math.max(0, tier - twinMistakes);
-            api.score = finalScore;
-            recordHistory(api, {
-              question: 'Twin Orb · Common Item (5 rounds)',
-              yourAnswer: elapsed.toFixed(1) + 's · ' + twinMistakes + ' mistake' + (twinMistakes === 1 ? '' : 's'),
-              correctAnswer: 'Base ' + tier + ' pts (' + tierLabel + ') · −1 per wrong pick',
-              correct: finalScore >= 7, skipped: false
-            });
-            roundHead(api, 'Vault cleared');
-            api.stage.innerHTML =
-              '<div class="ag-playground ag-twin2 ag-twin2--done">' +
-                '<div class="ag-result-bubble">' + (finalScore >= 7 ? 'VAULT CLEARED!' : 'ROUNDS COMPLETE') + '</div>' +
-                '<div class="ag-twin2-result">' +
-                  '<div class="ag-twin2-result-row"><span>Rounds cleared</span><b>✅ 5 / 5</b></div>' +
-                  '<div class="ag-twin2-result-row"><span>Total time</span><b>' + elapsed.toFixed(1) + 's</b></div>' +
-                  '<div class="ag-twin2-result-row"><span>Time tier · ' + tierLabel + '</span><b>+' + tier + '</b></div>' +
-                  '<div class="ag-twin2-result-row is-penalty"><span>Wrong picks · ' + twinMistakes + ' × −1</span><b>−' + twinMistakes + '</b></div>' +
-                  '<div class="ag-twin2-result-total"><span>Final score</span><b>' + finalScore + ' / 10</b></div>' +
-                '</div>' +
-                '<p class="ag-start-note">30s or less = 10 pts · 45s or less = 7 pts · over 45s = 5 pts · each wrong pick −1 (minimum 0).</p>' +
-              '</div>';
-            scheduleMiniTimeout(function () {
-              api.score = finalScore;
-              api.finish(finalScore, 10);
-            }, 1300);
-          }
-
-          roundHead(api, 'Twin Orb · Solo Relic Hunt');
-          api.stage.innerHTML =
-            '<div class="ag-playground ag-twin2">' +
-              '<div class="ag-twin2-head">' +
-                '<div class="ag-twin2-stat"><small>ROUND</small><b id="twinRound">1 / 5</b></div>' +
-                '<div class="ag-twin2-stat ag-twin2-stat--goal"><small>COMMON ITEM</small><b>Find the match</b></div>' +
-                '<div class="ag-twin2-stat ag-twin2-stat--mistake"><small>MISTAKES</small><b id="twinMist">−0</b></div>' +
-                '<div class="ag-twin2-stat"><small>TIME</small><b id="twinClock">0:00</b></div>' +
-              '</div>' +
-              '<p class="ag-twin2-lead">Two treasure boxes. <b>One item is hidden in both.</b> Tap that common item in either box.</p>' +
-              '<div class="ag-twin2-boxes">' +
-                '<section class="ag-twin2-box">' +
-                  '<header><span>📦</span><b>Box A</b><small>7 items</small></header>' +
-                  '<div class="ag-twin2-grid" id="twinBoxA"></div>' +
-                '</section>' +
-                '<section class="ag-twin2-box">' +
-                  '<header><span>🎁</span><b>Box B</b><small>7 items</small></header>' +
-                  '<div class="ag-twin2-grid" id="twinBoxB"></div>' +
-                '</section>' +
-              '</div>' +
-              '<div class="ag-twin2-feed" id="twinFeed">Pick the common item to clear the round.</div>' +
-              '<div class="ag-twin2-legend"><span>✅ Correct = next round</span><span>❌ Wrong pick = −1 point</span></div>' +
-            '</div>';
-          twinRenderRound();
-          twinClock = scheduleMiniInterval(function () {
-            if (twinDone) return;
-            var cEl = api.stage.querySelector('#twinClock');
-            if (cEl) cEl.textContent = twinClockText((Date.now() - twinStart) / 1000);
-          }, 200);
-        }
-        return;
-      }
 
       if (api.key === 'ciphergrid') {
         var solution = [
@@ -6393,242 +8364,9 @@
         drawCipher(); return;
       }
 
-      if (api.key === 'tenfold') {
-        var tenBoard = shuffle([1,1,2,3,4,5,5,6,7,8,8,9,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9,2]).slice(0,30);
-        var tenScore = 0, tenCharges = 5, tenSelected = null, TEN_COLS = 6;
-        function tenAdjacent(a, b) {
-          var ra = Math.floor(a / TEN_COLS), ca = a % TEN_COLS;
-          var rb = Math.floor(b / TEN_COLS), cb = b % TEN_COLS;
-          if (ra === rb) return Math.abs(ca - cb) === 1;
-          if (rb === ra + 1) {
-            return ca === cb || Math.abs(ca - cb) === 1 || (ca === TEN_COLS - 1 && cb === 0);
-          }
-          return false;
-        }
-        function tenMatch(a, b) {
-          return a !== b && tenBoard[a] && tenBoard[b] &&
-            (tenBoard[a] === tenBoard[b] || tenBoard[a] + tenBoard[b] === 10) && tenAdjacent(a, b);
-        }
-        function tenAnyPair() {
-          for (var i = 0; i < tenBoard.length; i++) {
-            for (var j = i + 1; j < tenBoard.length; j++) if (tenMatch(i, j)) return [i, j];
-          }
-          return null;
-        }
-        function drawTen() {
-          roundHead(api, 'Tenfold Pair Seal');
-          api.stage.innerHTML = '<div class="ag-playground ag-tenfold"><div class="ag-mini-status">Score ' + tenScore +
-            ' | Add charges ' + tenCharges + '/5</div><div class="ag-ten-board">' + tenBoard.map(function (n, i) {
-              return n ? '<button class="ag-ten-cell" data-ten="' + i + '">' + n + '</button>' : '';
-            }).join('') + '</div><div class="ag-ten-actions"><button class="ag-btn" id="agTenAdd">+ Add Numbers (' + tenCharges + ')</button><button class="ag-btn" id="agTenHint">Hint</button></div></div>';
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-ten]'), function (button) {
-            button.onclick = function () {
-              var index = Number(button.getAttribute('data-ten'));
-              if (tenSelected == null) { tenSelected = index; button.classList.add('selected'); return; }
-              var first = tenSelected;
-              if (first !== index && tenMatch(first, index)) {
-                tenBoard[first] = tenBoard[index] = 0; tenScore += 10; tenSelected = null;
-              } else tenSelected = null;
-              if (!tenBoard.some(Boolean)) { finish(tenScore, 300); return; }
-              if (!tenAnyPair() && tenCharges <= 0) { finish(tenScore, 300); return; }
-              drawTen();
-            };
-          });
-          api.stage.querySelector('#agTenAdd').onclick = function () {
-            if (tenCharges <= 0) return;
-            tenCharges--; tenBoard = tenBoard.concat(shuffle(tenBoard.filter(Boolean)).slice(0,5));
-            drawTen();
-          };
-          api.stage.querySelector('#agTenHint').onclick = function () {
-            var pair = tenAnyPair();
-            if (pair) {
-              api.stage.querySelector('[data-ten="' + pair[0] + '"]')?.classList.add('hint');
-              api.stage.querySelector('[data-ten="' + pair[1] + '"]')?.classList.add('hint');
-            }
-          };
-        }
-        drawTen(); return;
-      }
 
-      if (api.key === 'fatedice') {
-        var dice = [1,1,1,1,1], held = [false,false,false,false,false], rolls = 0;
-        var upper = 0, lower = 0, selectedCombo = null;
-        function counts(d) { var c = {}; d.forEach(function (n) { c[n] = (c[n] || 0) + 1; }); return c; }
-        var COMBOS = [
-          { n: '1s', g: 'u', e: 'Score the total of every die showing 1.', v: function (d) { return d.filter(function (n) { return n === 1; }).length; } },
-          { n: '2s', g: 'u', e: 'Score the total of every die showing 2.', v: function (d) { return d.filter(function (n) { return n === 2; }).length * 2; } },
-          { n: '3s', g: 'u', e: 'Score the total of every die showing 3.', v: function (d) { return d.filter(function (n) { return n === 3; }).length * 3; } },
-          { n: '4s', g: 'u', e: 'Score the total of every die showing 4.', v: function (d) { return d.filter(function (n) { return n === 4; }).length * 4; } },
-          { n: '5s', g: 'u', e: 'Score the total of every die showing 5.', v: function (d) { return d.filter(function (n) { return n === 5; }).length * 5; } },
-          { n: '6s', g: 'u', e: 'Score the total of every die showing 6.', v: function (d) { return d.filter(function (n) { return n === 6; }).length * 6; } },
-          { n: '3x', g: 'l', e: 'Three of a kind — score all dice when any value appears 3+ times.', v: function (d) { var c = counts(d); return Object.keys(c).some(function (k) { return c[k] >= 3; }) ? d.reduce(function (a, b) { return a + b; }, 0) : 0; } },
-          { n: '4x', g: 'l', e: 'Four of a kind — score all dice when any value appears 4+ times.', v: function (d) { var c = counts(d); return Object.keys(c).some(function (k) { return c[k] >= 4; }) ? d.reduce(function (a, b) { return a + b; }, 0) : 0; } },
-          { n: 'House', g: 'l', e: 'Full house (three of one value and two of another) scores 25.', v: function (d) { var v = Object.keys(counts(d)).map(function (k) { return counts(d)[k]; }); return v.indexOf(2) >= 0 && v.indexOf(3) >= 0 ? 25 : 0; } },
-          { n: 'Small', g: 'l', e: 'Four consecutive values in order scores 30.', v: function (d) { var s = Object.keys(counts(d)).sort().join(''); return /1234/.test(s) || /2345/.test(s) || /3456/.test(s) ? 30 : 0; } },
-          { n: 'Large', g: 'l', e: 'Five consecutive values in order scores 40.', v: function (d) { var s = Object.keys(counts(d)).sort().join(''); return s === '12345' || s === '23456' ? 40 : 0; } },
-          { n: 'Yazy', g: 'l', e: 'All five dice the same scores 50.', v: function (d) { return d.every(function (n) { return n === d[0]; }) ? 50 : 0; } },
-          { n: 'Chance', g: 'l', e: 'Score the total of all five dice, no conditions.', v: function (d) { return d.reduce(function (a, b) { return a + b; }, 0); } }
-        ];
-        var used = {};
-        function grandTotal() { return upper + lower + (upper >= 63 ? 35 : 0); }
-        function drawDice() {
-          roundHead(api, 'Fate Dice: Combo Scroll');
-          var sheet = function (group) {
-            return '<div class="ag-dice-group"><b>' + (group === 'u' ? '1–6 · bonus 63+ → +35' : 'Combos') + '</b><div class="ag-dice-sheet">' +
-              COMBOS.map(function (combo, i) {
-                if (combo.g !== group) return '';
-                var value = used[i] ? 'used' : combo.v(dice);
-                return '<button class="ag-dice-combo' + (selectedCombo === i ? ' selected' : '') + '" data-combo="' + i + '"' + (used[i] ? ' disabled' : '') +
-                  ' title="' + esc(combo.e) + '"><b>' + esc(combo.n) + '</b><span>' + value + '</span></button>';
-              }).join('') + '</div></div>';
-          };
-          api.stage.innerHTML = '<div class="ag-playground ag-dice"><div class="ag-mini-status">Total ' + grandTotal() +
-            ' | Upper ' + upper + '/63 | Rolls ' + rolls + '/3</div><div class="ag-dice-row">' + dice.map(function (n, i) {
-              return '<button class="ag-die' + (held[i] ? ' held' : '') + '" data-die="' + i + '">' +
-                image(i, 'ag-die-art', 'Relic die ' + (i + 1)) + '<b>' + n + '</b></button>';
-            }).join('') + '</div><div class="ag-dice-controls"><button class="ag-btn ag-btn--go" id="agRollDice" ' + (rolls >= 3 ? 'disabled' : '') + '>Roll</button>' +
-            '<button class="ag-btn ag-btn--go" id="agPlayCombo"' + (selectedCombo == null ? ' disabled' : '') + '>Play</button></div>' +
-            (selectedCombo == null ? '' : '<div class="ag-dice-explain">' + esc(COMBOS[selectedCombo].e) + '</div>') +
-            sheet('u') + sheet('l') + '</div>';
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-die]'), function (button) {
-            button.onclick = function () { var i = Number(button.getAttribute('data-die')); held[i] = !held[i]; drawDice(); };
-          });
-          var roll = api.stage.querySelector('#agRollDice');
-          if (roll) roll.onclick = function () {
-            if (rolls >= 3) return;
-            dice = dice.map(function (n, i) { return held[i] ? n : Math.ceil(Math.random() * 6); });
-            rolls++; drawDice();
-          };
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-combo]'), function (button) {
-            button.onclick = function () {
-              var i = Number(button.getAttribute('data-combo'));
-              if (used[i]) return;
-              selectedCombo = i;
-              drawDice();
-            };
-          });
-          var play = api.stage.querySelector('#agPlayCombo');
-          if (play) play.onclick = function () {
-            if (selectedCombo == null || used[selectedCombo]) return;
-            var value = COMBOS[selectedCombo].v(dice);
-            if (COMBOS[selectedCombo].g === 'u') upper += value; else lower += value;
-            used[selectedCombo] = true; selectedCombo = null;
-            rolls = 0; held = [false,false,false,false,false]; dice = [1,1,1,1,1];
-            if (Object.keys(used).length >= COMBOS.length) finish(grandTotal(), 400);
-            else drawDice();
-          };
-        }
-        drawDice(); return;
-      }
 
-      if (api.key === 'stampede') {
-        var stampHits = [0,0], stampRunning = true;
-        function stampRound() {
-          roundHead(api, 'Stampede Surge: Beast & Blade');
-          if (!stampRunning) return;
-          var hazards = [
-            { name: 'Beast Charge', need: 'jump', cue: 'FLOOR SHAKE — jump!' },
-            { name: 'Rogue Ninja / Boomerang', need: 'duck', cue: 'BANDIT — stay low, do not jump!' },
-            { name: 'Sky Falcon', need: 'jump', cue: 'SKY EAGLE — jump!' }
-          ];
-          var hazard = pick(hazards), jumped = false, resolved = false;
-          api.stage.innerHTML = '<div class="ag-playground ag-stampede">' +
-            '<div class="ag-mini-status">Hits: You ' + stampHits[0] + '/5 - Rival ' + stampHits[1] +
-            '/5</div><div class="ag-stampede-alert">' + esc(hazard.cue) + '</div><div class="ag-stampede-arena">' +
-            '<div class="ag-stampede-sky">' + image(0, 'ag-hazard eagle', 'Sky hazard', true) + '</div>' +
-            '<div class="ag-stampede-track">' + image(1, 'ag-hazard enemy', 'Rogue ninja') +
-            image(2, 'ag-hazard player', 'You') + image(3, 'ag-hazard rival', 'Rival') +
-            image(4, 'ag-hazard beast', 'Beast', true) + '</div></div>' +
-            '<button class="ag-btn ag-btn--go" id="agStampedeJump">JUMP</button></div>';
-          var jumpBtn = api.stage.querySelector('#agStampedeJump');
-          jumpBtn.onclick = function () {
-            if (resolved) return;
-            jumped = true;
-            jumpBtn.disabled = true;
-            jumpBtn.textContent = 'Jumped!';
-          };
-          scheduleMiniTimeout(function () {
-            if (resolved || !stampRunning) return;
-            resolved = true;
-            var playerSafe = hazard.need === 'jump' ? jumped : !jumped;
-            if (!playerSafe) stampHits[0]++;
-            if (!AgBot.choose(true, false, 0.72)) stampHits[1]++;
-            api.stage.querySelector('.ag-mini-status').textContent =
-              'Hits: You ' + stampHits[0] + '/5 - Rival ' + stampHits[1] + '/5';
-            if (stampHits[0] >= 5 || stampHits[1] >= 5) {
-              stampRunning = false; finish(stampHits[0] >= 5 ? 0 : 1, 1); return;
-            }
-            scheduleMiniTimeout(stampRound, 900);
-          }, AgBot.delay(900, 1600));
-        }
-        stampRound(); return;
-      }
 
-      if (api.key === 'tripleseal') {
-        var tripleScore = [0,0], claimed = false, tripleTick = null;
-        var traits = ['Red','Blue','Gold','White'];
-        var cards = [];
-        for (var c = 0; c < 8; c++) cards.push({color:traits[c%4], shape:c%3, number:(c%3)+1, fill:c%2});
-        function validTriple(a,b,c) {
-          return ['color','shape','number','fill'].every(function (trait) {
-            return (a[trait] === b[trait] && b[trait] === c[trait]) ||
-              (a[trait] !== b[trait] && b[trait] !== c[trait] && a[trait] !== c[trait]);
-          });
-        }
-        var tripleTint = { Red: '#ff4d6d', Blue: '#00e5ff', Gold: '#ffd700', White: '#ffffff' };
-        function drawTriple() {
-          roundHead(api, 'Triple Seal: Relic Triad');
-          if (tripleScore[0] >= 5 || tripleScore[1] >= 5) { finish(tripleScore[0], 5); return; }
-          api.stage.innerHTML = '<div class="ag-playground ag-triple"><div class="ag-mini-status">You ' +
-            tripleScore[0] + ' - ' + tripleScore[1] + ' Rival | Timer: ' + (claimed ? '08s' : '--') +
-            '</div><div class="ag-triple-grid">' + cards.map(function (card, i) {
-              var tint = tripleTint[card.color], radius = card.shape === 0 ? '50%' : card.shape === 1 ? '6px' : '16px';
-              var arts = '';
-              for (var n = 0; n < card.number; n++) arts += image(i, 'ag-triple-mini', card.color + ' relic');
-              return '<button class="ag-triple-card" data-triple="' + i + '">' +
-                '<b style="color:' + tint + '">' + esc(card.color) + '</b><span>' + esc(card.shape === 0 ? 'Circle' : card.shape === 1 ? 'Diamond' : 'Crest') +
-                '</span><span class="ag-triple-arts" style="border-color:' + tint + ';border-radius:' + radius + ';box-shadow:0 0 14px ' + tint + ';opacity:' + (card.fill ? '1' : '.62') + '">' + arts + '</span><small>' +
-                'Count ' + card.number + ' | ' + (card.fill ? 'Filled' : 'Outline') + '</small></button>';
-            }).join('') + '</div><button class="ag-btn ag-btn--go" id="agTripleClaim">TRIPLE / CLAIM</button></div>';
-          var selected = [];
-          Array.prototype.forEach.call(api.stage.querySelectorAll('[data-triple]'), function (button) {
-            button.onclick = function () {
-              if (!claimed) return;
-              var i = Number(button.getAttribute('data-triple'));
-              if (button.classList.toggle('selected')) selected.push(i); else selected.splice(selected.indexOf(i),1);
-              if (selected.length === 3) {
-                var valid = validTriple(cards[selected[0]], cards[selected[1]], cards[selected[2]]);
-                tripleScore[valid ? 0 : 1]++;
-                claimed = false;
-                if (tripleTick) { clearInterval(tripleTick); tripleTick = null; }
-                scheduleMiniTimeout(drawTriple, 650);
-              }
-            };
-          });
-          api.stage.querySelector('#agTripleClaim').onclick = function () {
-            if (claimed) return;
-            claimed = true;
-            var left = 8;
-            function paintTimer() {
-              var s = api.stage.querySelector('.ag-mini-status');
-              if (s) s.textContent = 'You ' + tripleScore[0] + ' - ' + tripleScore[1] +
-                ' Rival | Timer: 0' + Math.max(0, left) + 's';
-            }
-            paintTimer();
-            if (tripleTick) clearInterval(tripleTick);
-            tripleTick = setInterval(function () {
-              left--;
-              if (left <= 0) { clearInterval(tripleTick); tripleTick = null; return; }
-              paintTimer();
-            }, 1000);
-            scheduleMiniTimeout(function () {
-              if (tripleTick) { clearInterval(tripleTick); tripleTick = null; }
-              if (claimed) { claimed = false; tripleScore[1]++; drawTriple(); }
-            }, 8000);
-          };
-        }
-        drawTriple(); return;
-      }
 
       if (api.key === 'frameshift') {
         var frameSize = 3, frameMoves = 0, frameBest = 0, frameTiles = [];
@@ -7162,8 +8900,8 @@
           if (ship.r != null) return;
           var ok = false, tries = 0;
           while (!ok && tries++ < 900) {
-            var h = Math.random() < 0.5;
-            var r = Math.floor(Math.random() * N), c = Math.floor(Math.random() * N);
+            var h = rnd() < 0.5;
+            var r = Math.floor(rnd() * N), c = Math.floor(rnd() * N);
             if (canPlace(fleet, ship, r, c, h)) { setShipCells(ship, r, c, h); ok = true; }
           }
         });
@@ -8125,6 +9863,7 @@
   window.AnimeGames = {
     open: openGamesHub, close: closeGames, games: GAMES,
     roomGames: GAMES.filter(function (g) { return !!BUILDERS[g.key]; }),
+    twoPlayerGames: TWO_PLAYER_GAMES,
     saveScore: saveScore, topScores: topScores, overallBoard: overallBoard,
     boardHtml: boardHtml, readPlayer: readPlayer, buildDb: buildDb,
     openProfileSettings: openProfileSettings,
