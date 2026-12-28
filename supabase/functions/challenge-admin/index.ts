@@ -23,6 +23,10 @@
 //    RESEND_API_KEY              for the player reply / admin fallback mail
 //    ADMIN_EMAIL                 admin email (fallback when Telegram is off)
 //    TELEGRAM_WEBHOOK_SECRET     any long random string
+//    ADMIN_KEY                   Admin Key for Password & Security PIN changes
+//                                (aliases also accepted: ADMIN_SECRET_KEY,
+//                                 ADMIN_SECURITY_KEY, MY_FIRST_ANIME,
+//                                 MY_FIRST_ANIME_ADMIN_KEY)
 //  Optional:
 //    CHALLENGE_FROM              "Fardin Anime Hub <no-reply@your-domain.com>"
 //                                (falls back to OTP_FROM, then onboarding@resend.dev)
@@ -818,6 +822,78 @@ async function handleNewCard(body: any) {
   return json({ ok: true, count: done });
 }
 
+// ------------------------------------------------- 7. password & security (Admin Key via Supabase secrets)
+const SECURITY_DEFAULT_PINS: Record<string, string> = {
+  admin_pin: "114477",
+  hot_takes_pin: "112233",
+  game_pin: "112233",
+  login_pin: "114477",
+};
+
+function adminKeyOk(body: any): boolean {
+  // Supports the common secret names the admin may have saved in Supabase.
+  const expected =
+    env("ADMIN_KEY") ||
+    env("ADMIN_SECRET_KEY") ||
+    env("ADMIN_SECURITY_KEY") ||
+    env("MY_FIRST_ANIME") ||
+    env("MY_FIRST_ANIME_ADMIN_KEY") ||
+    "";
+  const supplied = String((body && body.adminKey) || "").trim();
+  return !!expected && supplied.length > 0 && supplied === expected;
+}
+
+async function getSecurityPin(type: string): Promise<string> {
+  const key = String(type || "").trim();
+  const fallback = SECURITY_DEFAULT_PINS[key];
+  if (!fallback) throw new Error("Unknown security option.");
+  const rows = await sbSafe(`site_security?key=eq.${encodeURIComponent(key)}&select=value`);
+  const stored = Array.isArray(rows) && rows[0] ? String(rows[0].value || "") : "";
+  return stored || fallback;
+}
+
+async function setSecurityPin(type: string, value: string): Promise<void> {
+  const key = String(type || "").trim();
+  if (!SECURITY_DEFAULT_PINS[key]) throw new Error("Unknown security option.");
+  await sb("site_security?on_conflict=key", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ key, value, updated_at: new Date().toISOString() }),
+  });
+}
+
+async function handleSecurityVerify(body: any, ip: string) {
+  if (!(await turnstileOk(String(body.turnstileToken || ""), ip))) {
+    return json({ ok: false, message: "The human check did not pass - please try again." }, 400);
+  }
+  if (!adminKeyOk(body)) return json({ ok: false, message: "Wrong Admin Key." }, 401);
+  const type = String(body.pinType || "").trim();
+  const current = String(body.currentPin || "").trim();
+  const expectedCurrent = await getSecurityPin(type);
+  if (current !== expectedCurrent) return json({ ok: false, message: "Current PIN is wrong." }, 401);
+  return json({ ok: true, message: "Admin Key verified." });
+}
+
+async function handleSecurityUpdate(body: any, ip: string) {
+  if (!(await turnstileOk(String(body.turnstileToken || ""), ip))) {
+    return json({ ok: false, message: "The human check did not pass - please try again." }, 400);
+  }
+  if (!adminKeyOk(body)) return json({ ok: false, message: "Wrong Admin Key." }, 401);
+  const type = String(body.pinType || "").trim();
+  const current = String(body.currentPin || "").trim();
+  const next = String(body.newPin || "").trim();
+  const confirm = String(body.confirmPin || "").trim();
+  if (!SECURITY_DEFAULT_PINS[type]) return json({ ok: false, message: "Unknown security option." }, 400);
+  if (!next || next.length < 4 || next.length > 12 || !/^[0-9]+$/.test(next)) {
+    return json({ ok: false, message: "New PIN must be 4-12 digits." }, 400);
+  }
+  if (next !== confirm) return json({ ok: false, message: "New PIN and Confirm PIN do not match." }, 400);
+  const expectedCurrent = await getSecurityPin(type);
+  if (current !== expectedCurrent) return json({ ok: false, message: "Current PIN is wrong." }, 401);
+  await setSecurityPin(type, next);
+  return json({ ok: true, message: "PIN updated." });
+}
+
 // --------------------------------------------------------------------- main
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -882,6 +958,18 @@ Deno.serve(async (req: Request) => {
     try { return await handleNewCard(body); } catch (e) {
       console.error("new-card action failed:", e);
       return json({ ok: false, message: "New-card alert failed." }, 502);
+    }
+  }
+  if (body.action === "security-verify") {
+    try { return await handleSecurityVerify(body, ip); } catch (e) {
+      console.error("security-verify failed:", e);
+      return json({ ok: false, message: "Verification failed." }, 502);
+    }
+  }
+  if (body.action === "security-update") {
+    try { return await handleSecurityUpdate(body, ip); } catch (e) {
+      console.error("security-update failed:", e);
+      return json({ ok: false, message: "PIN update failed." }, 502);
     }
   }
   return json({ ok: false, message: "unknown action" }, 400);

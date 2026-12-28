@@ -10848,3 +10848,51 @@ body.notif-drawer-open .chat-bubble { z-index: 10015 !important; }
 @media (prefers-reduced-motion: reduce) {
   .anime-footer .af-title { animation: none !important; }
 }
+
+/* Bug fix 1: game-themed Copy All Card Info button (no RGB glow border) */
+.copy-all-btn {
+  border: 1.5px solid #00ff41 !important;
+  border-radius: 6px !important;
+  background: #000 !important;
+  background-image: none !important;
+  animation: none !important;
+  color: #00ff41 !important;
+  box-shadow: 0 0 10px rgba(0, 255, 65, .22) !important;
+  letter-spacing: 1.2px;
+}
+.copy-all-btn::before { display: none !important; animation: none !important; }
+.copy-all-btn:hover, .copy-all-btn:focus-visible {
+  background: #061006 !important;
+  color: #7dffa8 !important;
+  box-shadow: 0 0 16px rgba(0, 255, 65, .4) !important;
+  transform: translateY(-2px) scale(1.02);
+}
+.copy-all-btn.is-copied { border-color: #39f59a !important; color: #9dffd6 !important; }
+.copy-all-btn.is-error { border-color: #ff3355 !important; color: #ff3355 !important; background: #100 !important; }
+
+/* Bug fix 12: offline guest notice under the games button */
+.offline-guest-notice {
+  margin: 6px 10px 2px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 51, 85, .45);
+  border-radius: 5px;
+  background: rgba(40, 0, 8, .45);
+  color: #ff3355;
+  font-family: monospace;
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+/* Bug fix 11: Wishlist page in game theme (#000 / neon green) */
+.wl-panel, .wl-chooser, .wn-card {
+  background: #000000 !important;
+  border: 1px solid #00ff41 !important;
+  box-shadow: 0 0 18px rgba(0, 255, 65, .25) !important;
+  color: #e8ffe8 !important;
+  font-family: monospace !important;
+}
+.wl-panel::before { background: linear-gradient(90deg, transparent, #00ff41, transparent) !important; }
+.wl-chrome, .wl-chooser-head { color: #00ff41 !important; border-color: rgba(0, 255, 65, .25) !important; }
+.wl-choice:hover { background: rgba(0, 255, 65, .1) !important; color: #fff !important; }
+.wl-choice.on { background: rgba(0, 255, 65, .14) !important; color: #00ff41 !important; }
+.wl-item { background: #080808 !important; border-color: rgba(0, 255, 65, .2) !important; color: #e8ffe8 !important; }

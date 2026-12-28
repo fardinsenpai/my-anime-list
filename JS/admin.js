@@ -1406,6 +1406,86 @@ function initNotifyTab() {
   };
 }
 
+/* ── PASSWORD & SECURITY (Admin Key verified by Supabase Edge Function) ── */
+var _secTurnToken = '';
+var _secTurnWidget = null;
+function openSecurityModal(pinType, label) {
+  var old = document.getElementById('securityModal');
+  if (old) old.remove();
+  _secTurnToken = '';
+  _secTurnWidget = null;
+  var m = document.createElement('div');
+  m.id = 'securityModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px;font-family:monospace;';
+  m.innerHTML =
+    '<div style="width:min(420px,94vw);max-height:90vh;overflow-y:auto;background:#000;border:1px solid #00ff41;border-radius:6px;padding:16px;box-shadow:0 0 22px rgba(0,255,65,.25);color:#fff;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+        '<b style="color:#00ff41;font-size:13px;">' + label + '</b>' +
+        '<button type="button" id="secCloseBtn" style="background:#000;border:1px solid #00ff41;color:#00ff41;border-radius:4px;cursor:pointer;">✕</button>' +
+      '</div>' +
+      '<label style="font-size:10px;color:#8f8;">Current PIN</label>' +
+      '<input id="secCurrentPin" type="password" inputmode="numeric" maxlength="12" style="width:100%;box-sizing:border-box;margin:4px 0 10px;padding:8px;background:#080808;border:1px solid rgba(0,255,65,.35);color:#fff;border-radius:4px;font-family:inherit;">' +
+      '<label style="font-size:10px;color:#8f8;">New PIN</label>' +
+      '<input id="secNewPin" type="password" inputmode="numeric" maxlength="12" style="width:100%;box-sizing:border-box;margin:4px 0 10px;padding:8px;background:#080808;border:1px solid rgba(0,255,65,.35);color:#fff;border-radius:4px;font-family:inherit;">' +
+      '<label style="font-size:10px;color:#8f8;">Confirm PIN</label>' +
+      '<input id="secConfirmPin" type="password" inputmode="numeric" maxlength="12" style="width:100%;box-sizing:border-box;margin:4px 0 10px;padding:8px;background:#080808;border:1px solid rgba(0,255,65,.35);color:#fff;border-radius:4px;font-family:inherit;">' +
+      '<label style="font-size:10px;color:#8f8;">Admin Key (secret, never changes with PIN)</label>' +
+      '<input id="secAdminKey" type="password" autocomplete="off" style="width:100%;box-sizing:border-box;margin:4px 0 10px;padding:8px;background:#080808;border:1px solid rgba(0,255,65,.35);color:#fff;border-radius:4px;font-family:inherit;">' +
+      '<div id="secTurnstile" style="margin:8px 0;min-height:65px;"></div>' +
+      '<div id="secStatus" style="font-size:10px;min-height:16px;margin:6px 0;color:#ffd166;"></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+        '<button type="button" id="secCancelBtn" style="padding:7px 12px;background:transparent;border:1px solid #00ff41;color:#00ff41;border-radius:4px;cursor:pointer;font-family:inherit;">Cancel</button>' +
+        '<button type="button" id="secSaveBtn" style="padding:7px 12px;background:#00ff41;border:1px solid #00ff41;color:#000;font-weight:700;border-radius:4px;cursor:pointer;font-family:inherit;">Update PIN</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(m);
+  function close() { m.remove(); }
+  document.getElementById('secCloseBtn').onclick = close;
+  document.getElementById('secCancelBtn').onclick = close;
+  if (window.turnstile) {
+    try {
+      _secTurnWidget = window.turnstile.render(document.getElementById('secTurnstile'), {
+        sitekey: (window.FardinBotCheck && window.FardinBotCheck.siteKey) || '0x4AAAAAAFdDwRBQYy3Tl_Od',
+        theme: 'dark',
+        callback: function (tok) { _secTurnToken = tok || ''; }
+      });
+    } catch (e) {}
+  }
+  document.getElementById('secSaveBtn').onclick = function () {
+    var status = document.getElementById('secStatus');
+    var cur = document.getElementById('secCurrentPin').value.trim();
+    var next = document.getElementById('secNewPin').value.trim();
+    var confirmPin = document.getElementById('secConfirmPin').value.trim();
+    var key = document.getElementById('secAdminKey').value.trim();
+    if (!cur || !next || !confirmPin || !key) { status.textContent = 'Fill every field.'; return; }
+    if (next !== confirmPin) { status.textContent = 'New PIN and Confirm PIN do not match.'; return; }
+    if (!/^[0-9]{4,12}$/.test(next)) { status.textContent = 'New PIN must be 4-12 digits.'; return; }
+    if (!_secTurnToken) { status.textContent = 'Pass the Cloudflare human check first.'; return; }
+    status.textContent = 'Verifying Admin Key…';
+    fetch(AD_SUPA_URL + '/functions/v1/challenge-admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: AD_SUPA_KEY, Authorization: 'Bearer ' + AD_SUPA_KEY },
+      body: JSON.stringify({
+        action: 'security-update', pinType: pinType, currentPin: cur,
+        newPin: next, confirmPin: confirmPin, adminKey: key, turnstileToken: _secTurnToken
+      })
+    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
+      if (j && j.ok) {
+        status.style.color = '#00ff41';
+        status.textContent = j.message || 'PIN updated.';
+        setTimeout(close, 900);
+      } else {
+        status.style.color = '#ff5d78';
+        status.textContent = (j && j.message) || 'Update failed.';
+        if (_secTurnWidget && window.turnstile) { try { window.turnstile.reset(_secTurnWidget); } catch (e) {} }
+        _secTurnToken = '';
+      }
+    }).catch(function () {
+      status.textContent = 'Network error. Check your connection and try again.';
+    });
+  };
+}
+
 /* ── season selects: Season-1 / Season-1,2 / Season-1,2,3 / Custom ── */
 function syncSeasonCustom(selId, customId) {
   var sel = document.getElementById(selId);
@@ -1991,12 +2071,32 @@ function loadTop5Form() {
   var form = document.getElementById('adminTop5Form');
   if (!form) return;
   form.innerHTML = '';
+  // Build a card lookup so every slot previews its poster + anime title.
+  var info = {};
+  document.querySelectorAll('#grid .card').forEach(function(c) {
+    var numEl = c.querySelector('.number');
+    var titleEl = c.querySelector('.title');
+    var img = c.querySelector('.poster-wrap img');
+    if (!numEl) return;
+    var id = parseInt(numEl.textContent.replace(/\D/g, ''));
+    if (!id) return;
+    info[id] = { title: titleEl ? titleEl.textContent.trim() : '', poster: img ? img.getAttribute('src') : '' };
+  });
   Object.keys(TOP_5_DATA).forEach(function(g) {
     var ids = TOP_5_DATA[g];
     var div = document.createElement('div');
     div.className = 'admin-g-group';
-    div.innerHTML = '<div class="admin-g-group-label">' + g + '</div><div class="admin-g-id-row">' +
-      ids.map(function(id, i) { return '<input type="number" class="admin-g-id-input" data-genre="' + g + '" data-idx="' + i + '" value="' + id + '">'; }).join('') +
+    div.innerHTML = '<div class="admin-g-group-label">' + g + '</div>' +
+      '<div class="admin-g-id-row" style="display:flex;flex-wrap:wrap;gap:6px;">' +
+      ids.map(function(id, i) {
+        var meta = info[parseInt(id, 10)] || { title: '(unknown)', poster: '' };
+        return '<div class="admin-g-top5-slot" data-genre="' + g + '" data-idx="' + i + '" style="display:flex;align-items:center;gap:4px;padding:3px 5px;border:1px solid rgba(0,255,65,.18);border-radius:4px;background:rgba(0,255,65,.03);max-width:100%;">' +
+          (meta.poster ? '<img src="' + meta.poster + '" alt="" style="width:28px;height:38px;object-fit:cover;border-radius:2px;flex-shrink:0;">' : '') +
+          '<span class="admin-g-top5-pos" style="font-size:9px;color:#00ff41;">#' + (i + 1) + '</span>' +
+          '<input type="number" class="admin-g-id-input" data-genre="' + g + '" data-idx="' + i + '" value="' + id + '" style="width:52px;">' +
+          '<span class="admin-g-top5-title" style="font-size:9px;color:#cfe;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + (meta.title || '').replace(/"/g, '&quot;') + '">' + (meta.title || '') + '</span>' +
+        '</div>';
+      }).join('') +
     '</div>';
     form.appendChild(div);
   });

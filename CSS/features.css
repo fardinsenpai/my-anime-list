@@ -1262,3 +1262,56 @@
 @media (prefers-reduced-motion: reduce) {
   .top-swing.ts-fun-entry .ts-rig { animation: none !important; }
 }
+
+/* Bug fix 2: compact horizontal unranked strip so it never hides the tier list */
+.tl2-pool-wrap {
+  flex: 0 0 auto !important;
+  max-height: 168px;
+  overflow: hidden;
+}
+.tl2-pool {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
+  width: 100%;
+  max-height: 132px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 2px 2px 8px !important;
+  border-bottom: 1px solid rgba(0, 240, 255, .22);
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+.tl2-pool .tl2-chip {
+  flex: 0 0 58px !important;
+  width: 58px !important;
+  max-width: 58px !important;
+  min-width: 58px !important;
+  height: 94px;
+  padding: 3px !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.tl2-pool .tl2-chip > img {
+  width: 100% !important;
+  height: 70px !important;
+  aspect-ratio: auto !important;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.tl2-pool .tl2-chip-title,
+.tl2-pool .tl2-chip-name {
+  font-size: 7px !important;
+  line-height: 1.1 !important;
+  max-height: 20px;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .tl2-pool-wrap { max-height: 154px; }
+  .tl2-pool { max-height: 118px !important; }
+  .tl2-pool .tl2-chip { flex-basis: 54px !important; width: 54px !important; max-width: 54px !important; min-width: 54px !important; height: 90px; }
+  .tl2-pool .tl2-chip > img { height: 66px !important; }
+}

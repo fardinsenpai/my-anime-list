@@ -341,7 +341,7 @@
     cv.width = W * S; cv.height = H * S;
     var ctx = cv.getContext('2d');
     ctx.scale(S, S);
-    var logoImg = await loadImage(SITE_BASE + 'Assets/logo-2.png');
+    var logoImg = await loadImage(SITE_BASE + 'Assets/logo.png');
 
     var bg = ctx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, '#1a0a24');
@@ -469,10 +469,29 @@
           ctx.fillRect(cx, cy, 46, 62);
         }
         ctx.fillStyle = col;
-        ctx.font = '600 22px "Rajdhani", "Segoe UI", sans-serif';
-        var txt = String(c.title || '');
-        if (txt.length > 26) txt = txt.slice(0, 25) + '…';
-        ctx.fillText(txt, cx + 56, cy + 28);
+        var fullTitle = String(c.title || '').trim();
+        var maxTextW = 242;
+        /* Fit on up to two rows; shrink only if a single word is too long. */
+        var twoLines = [];
+        var words = fullTitle.split(/\s+/);
+        var line1 = '';
+        var idx = 0;
+        while (idx < words.length) {
+          var candidate = line1 ? (line1 + ' ' + words[idx]) : words[idx];
+          ctx.font = '600 22px "Rajdhani", "Segoe UI", sans-serif';
+          if (ctx.measureText(candidate).width <= maxTextW || !line1) { line1 = candidate; idx++; }
+          else break;
+        }
+        var line2 = words.slice(idx).join(' ');
+        if (ctx.measureText(line1).width > maxTextW) {
+          while (line1.length > 1 && ctx.measureText(line1).width > maxTextW) line1 = line1.slice(0, -1);
+        }
+        if (ctx.measureText(line2).width > maxTextW) {
+          while (line2.length > 1 && ctx.measureText(line2).width > maxTextW) line2 = line2.slice(0, -1);
+        }
+        ctx.font = '600 20px "Rajdhani", "Segoe UI", sans-serif';
+        ctx.fillText(line1, cx + 56, cy + 24);
+        if (line2) ctx.fillText(line2, cx + 56, cy + 46);
       });
       if (!items.length) {
         ctx.fillStyle = 'rgba(255,255,255,.22)';
@@ -504,6 +523,7 @@
           '<div class="tl2-brand">✦ TIER LIST MAKER</div>' +
           '<div class="tl2-tools">' +
             '<button type="button" data-act="undo" title="Undo">↶ Undo</button>' +
+            '<button type="button" data-act="clear" title="Clear all tier items">🗑 Clear list</button>' +
             '<button type="button" data-act="export" title="Download Tier" class="tl2-download">⬇ Download Tier</button>' +
             '<button type="button" data-act="add" title="Add your own anime">＋ Anime</button>' +
             '<button type="button" data-act="close" title="Close">✕</button>' +
@@ -547,6 +567,13 @@
         var a = act.getAttribute('data-act');
         if (a === 'close') close();
         else if (a === 'undo') undo();
+        else if (a === 'clear') {
+          if (readOnly) return;
+          pushUndo();
+          state.order.forEach(function (t) { state.tiers[t] = []; });
+          save(); render();
+          toast('Tier list cleared');
+        }
         else if (a === 'export') exportPng();
         else if (a === 'export2') exportPng('fardin-anime-tier-list.png');
         else if (a === 'addtier') addTier();

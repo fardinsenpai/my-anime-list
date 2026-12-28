@@ -1372,7 +1372,20 @@
     }
     readSession().then(function (session) {
       var user = session && session.user;
-      if (!user || !user.id) { showLoginRequired(); return; }
+      if (!user || !user.id) {
+        /* Offline guest fallback: playable without login while offline, and a
+           default "Stranger" player for signed-out visitors. */
+        var off = (typeof navigator !== 'undefined' && navigator.onLine === false);
+        player = {
+          id: off ? 'offline' : 'guest',
+          uid: '',
+          name: off ? 'offline' : 'Stranger',
+          avatar: off ? 'Assets/logo.png' : '',
+          offline: true
+        };
+        if (typeof cb === 'function') cb();
+        return;
+      }
       var saved = readPlayer();
       if (saved && saved.id === user.id) {
         player = saved;

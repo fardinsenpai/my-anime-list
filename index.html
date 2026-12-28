@@ -213,6 +213,7 @@
     <span>Anime Web Games</span>
     <span class="ad-group-tag">HUB</span>
   </a>
+  <div id="offlineGuestNotice" class="offline-guest-notice" hidden>Ohh! You are in offline, also not signed in, so Admin give you a permission to play all games but remember do not forget to sign in to play games in online.</div>
 </li>
 
 <li class="ad-group-item side-game-item">
@@ -1443,7 +1444,7 @@
       <span class="copy-all-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5 15V6.2A2.2 2.2 0 0 1 7.2 4H16"/><path d="M12.5 14.5h4M12.5 11.5h4"/></svg>
       </span>
-      <span class="copy-all-txt">Copy All Card</span>
+      <span class="copy-all-txt">Copy All Card Info</span>
       <span class="copy-all-tag" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10M7 12h10M7 17h10"/></svg>
       </span>
@@ -2084,6 +2085,7 @@
         <button class="admin-g-tab" data-tab="add" onclick="switchAdminTab('add')">➕ ADD</button>
         <button class="admin-g-tab" data-tab="ai" onclick="switchAdminTab('ai')">🤖 AI</button>
         <button class="admin-g-tab" data-tab="notify" onclick="switchAdminTab('notify')">🔔 NOTIFY</button>
+        <button class="admin-g-tab" data-tab="security" onclick="switchAdminTab('security')">🔐 PASSWORD &amp; SECURITY</button>
       </div>
 
       <!-- TAB: Watch -->
@@ -2329,6 +2331,18 @@
           <span id="notifyBotCheckStatus" style="flex:1;font-size:10px;color:rgba(0,255,65,0.5);"></span>
         </div>
         <div id="notifySentStatus" style="font-size:10px;color:rgba(0,255,65,0.5);margin-top:6px;display:none;"></div>
+      </div>
+
+      <!-- TAB: Password & Security -->
+      <div class="admin-g-content" id="tabSecurity">
+        <div style="font-size:10px;color:rgba(0,255,65,0.7);font-family:monospace;margin-bottom:8px;">// PASSWORD &amp; SECURITY //</div>
+        <div style="font-size:11px;color:#fff;margin-bottom:10px;line-height:1.6;">Choose a PIN to change. The Admin Key is verified by Supabase Secrets and is never stored in the browser.</div>
+        <div id="securityPinList" style="display:flex;flex-direction:column;gap:7px;">
+          <button class="admin-g-btn" type="button" onclick="openSecurityModal('admin_pin','Admin Panel Password')">Admin Panel Password</button>
+          <button class="admin-g-btn" type="button" onclick="openSecurityModal('hot_takes_pin','Hot Takes Password')">Hot Takes Password</button>
+          <button class="admin-g-btn" type="button" onclick="openSecurityModal('game_pin','Game Password')">Game Password</button>
+          <button class="admin-g-btn" type="button" onclick="openSecurityModal('login_pin','Login Password')">Login Password</button>
+        </div>
       </div>
 
       <!-- PAT display -->

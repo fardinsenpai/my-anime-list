@@ -249,8 +249,8 @@
         '</div>';
     }
     html += '<div class="notif-actions">' +
-      (canReply(n) ? '<button class="notif-reply" type="button" data-act="reply">💬 Reply</button>' : '') +
-      '<button class="notif-delete" type="button" data-act="delete">🗑 Delete</button>' +
+      (canReply(n) ? '<button class="notif-reply" type="button" data-act="reply">Reply</button>' : '') +
+      '<button class="notif-delete" type="button" data-act="delete" aria-label="Delete notification" title="Delete notification">Delete</button>' +
       '</div>' +
       '<div class="notif-reply-box" hidden>' +
       '  <textarea class="notif-reply-input" rows="2" maxlength="1000" placeholder="Write your reply to Fardin/Admin…"></textarea>' +
@@ -490,6 +490,9 @@
       ensureDrawer();
       ensureToastHost();
       this.setupTopBarBell();
+      this.updateOfflineGuestNotice();
+      window.addEventListener('online', function () { api.updateOfflineGuestNotice(); });
+      window.addEventListener('offline', function () { api.updateOfflineGuestNotice(); });
       startPolling();
       window.fardinNotificationCenter = api;
       var self = this;
@@ -517,6 +520,14 @@
         api.toggleDrawer();
       };
       bell.setAttribute('aria-haspopup', 'dialog');
+    },
+    updateOfflineGuestNotice: function () {
+      var el = document.getElementById('offlineGuestNotice');
+      if (!el) return;
+      var offline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+      var signedIn = !!(state.user && state.user.id);
+      el.hidden = !(offline || (!signedIn && false));
+      el.style.display = (offline && !signedIn) ? '' : 'none';
     },
     toggleDrawer: function () {
       var d = document.getElementById(DRAWER_ID);
