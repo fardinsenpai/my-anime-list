@@ -1442,15 +1442,32 @@ function openSecurityModal(pinType, label) {
   function close() { m.remove(); }
   document.getElementById('secCloseBtn').onclick = close;
   document.getElementById('secCancelBtn').onclick = close;
-  if (window.turnstile) {
+  var secTurnHost = document.getElementById('secTurnstile');
+  var secStatusEl = document.getElementById('secStatus');
+  loadNotifyTurnstile(function () {
+    if (!window.turnstile) {
+      if (secStatusEl) secStatusEl.textContent = 'Human check script did not load. Check your connection and reopen this window.';
+      return;
+    }
+    if (!document.body.contains(secTurnHost)) return;
     try {
-      _secTurnWidget = window.turnstile.render(document.getElementById('secTurnstile'), {
+      _secTurnWidget = window.turnstile.render(secTurnHost, {
         sitekey: (window.FardinBotCheck && window.FardinBotCheck.siteKey) || '0x4AAAAAAFdDwRBQYy3Tl_Od',
         theme: 'dark',
-        callback: function (tok) { _secTurnToken = tok || ''; }
+        callback: function (tok) { _secTurnToken = tok || ''; },
+        'expired-callback': function () {
+          _secTurnToken = '';
+          if (secStatusEl) secStatusEl.textContent = 'Human check expired. Please retry it.';
+        },
+        'error-callback': function () {
+          _secTurnToken = '';
+          if (secStatusEl) secStatusEl.textContent = 'Human check failed. Please retry it.';
+        }
       });
-    } catch (e) {}
-  }
+    } catch (e) {
+      if (secStatusEl) secStatusEl.textContent = 'Human check could not start. Reload the page.';
+    }
+  });
   document.getElementById('secSaveBtn').onclick = function () {
     var status = document.getElementById('secStatus');
     var cur = document.getElementById('secCurrentPin').value.trim();

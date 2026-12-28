@@ -132,7 +132,13 @@ async function mailCode(to: string, code: string, first: string): Promise<void> 
 </div>`;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      // Resend sits behind Cloudflare: a direct fetch with no User-Agent can
+      // get 403 code 1010 (Access denied). Always send one.
+      "User-Agent": "Fardin-Anime-Hub/1.0",
+    },
     body: JSON.stringify({
       from,
       to: [to],

@@ -115,6 +115,7 @@
         <button class="admin-g-tab" data-tab="reply"   onclick="switchAdminTab('reply'); renderReplyTab()"><b>💬</b> REPLY<span>avatar &amp; badge</span></button>
         <button class="admin-g-tab" data-tab="history" onclick="switchAdminTab('history'); renderHistoryTab()"><b>🕓</b> HISTORY<span>last 10 commits</span></button>
         <button class="admin-g-tab" data-tab="notify" onclick="switchAdminTab('notify')"><b>🔔</b> NOTIFY<span>broadcast to users</span></button>
+        <button class="admin-g-tab" data-tab="security" onclick="switchAdminTab('security')"><b>🔐</b> SECURITY<span>passwords &amp; admin key</span></button>
       </nav>
       </div>
 
@@ -775,6 +776,22 @@
         <div id="notifySentStatus" class="ad-status" style="margin-top:6px;display:none;"></div>
         <div class="ad-note" style="margin-top:14px;">
           <b>How the loop works:</b> a user taps <b>Reply</b> under a notification → it is saved in Supabase → the Telegram bot <b>@fardin_anime_hub_bot</b> posts it to you with <b>Read and Like</b> / <b>Read and Dislike</b> buttons → your tap sends a notification back to that user.
+        </div>
+      </section>
+
+      <!-- PASSWORD & SECURITY -->
+      <section class="admin-g-content" id="tabSecurity">
+        <h2 class="ad-h">// PASSWORD &amp; SECURITY //</h2>
+        <div class="ad-note">
+          Choose a PIN to change. The <b>Admin Key</b> is checked by the Supabase Edge Function
+          against Supabase Secrets and is never stored in this browser or in the repository.
+          It never changes when you update a PIN.
+        </div>
+        <div class="ad-row wrap" style="margin-top:14px;gap:10px;">
+          <button class="admin-g-btn" type="button" onclick="openSecurityModal('admin_pin','Admin Panel Password')">Admin Panel Password</button>
+          <button class="admin-g-btn" type="button" onclick="openSecurityModal('hot_takes_pin','Hot Takes Password')">Hot Takes Password</button>
+          <button class="admin-g-btn" type="button" onclick="openSecurityModal('game_pin','Game Password')">Game Password</button>
+          <button class="admin-g-btn" type="button" onclick="openSecurityModal('login_pin','Login Password')">Login Password</button>
         </div>
       </section>
 

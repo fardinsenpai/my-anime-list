@@ -11,7 +11,7 @@
    - API calls (AI chat, Supabase, AniList) always go live; when offline the
      existing local fallbacks keep the site usable.
    ========================================================================== */
-var VERSION = 'fardin-hub-v168';
+var VERSION = 'fardin-hub-v169';
 var IMG_VERSION = 'fardin-img-v1';
 var CORE = [
   './',
@@ -79,7 +79,10 @@ var CORE = [
   './Assets/items/manifest.json',
   './JS/login-otp.js',
   './HTML/privacy.html',
-  './HTML/terms.html'
+  './HTML/terms.html',
+  './HTML/admin.html',
+  './CSS/admin.css',
+  './JS/admin.js'
 ];
 
 /* Versioned URLs (script.js?v=...) must still find the unversioned copy
@@ -203,6 +206,26 @@ self.addEventListener('fetch', function (e) {
       return res;
     });
     e.waitUntil(navNet.catch(function () { }));
+    /* Only the main app is an SPA. Standalone pages such as /HTML/admin.html
+       must NEVER fall back to the main index.html shell, otherwise the admin
+       page can render the main site's raw markup. */
+    var isStandalonePage = /\/HTML\//i.test(url.pathname) || /\.html?$/i.test(url.pathname);
+    if (isStandalonePage) {
+      e.respondWith(
+        cacheMatch(req).then(function (cached) {
+          return navNet.then(function (res) {
+            return (res && res.ok) ? res : (cached || res);
+          }).catch(function () {
+            if (cached) return cached;
+            return new Response('<!doctype html><meta charset="utf-8"><title>Offline</title>' +
+              '<body style="background:#080810;color:#fff;font-family:sans-serif;padding:40px">' +
+              '<h1>Offline</h1><p>This page has not been saved yet. Reconnect once to cache it.</p></body>',
+              { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+          });
+        })
+      );
+      return;
+    }
     e.respondWith(
       cacheMatch(req).then(function (hit) { return hit || cacheMatch('./'); }).then(function (cached) {
         if (cached) return cached;

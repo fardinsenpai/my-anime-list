@@ -226,7 +226,13 @@ async function sendMail(to: string, subject: string, html: string, replyTo?: str
   if (replyTo) payload.reply_to = [replyTo];
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      // Resend sits behind Cloudflare: a direct fetch with no User-Agent can
+      // get 403 code 1010 (Access denied). Always send one.
+      "User-Agent": "Fardin-Anime-Hub/1.0",
+    },
     body: JSON.stringify(payload),
   });
   if (!r.ok) {
@@ -237,7 +243,13 @@ async function sendMail(to: string, subject: string, html: string, replyTo?: str
       e.ownerOnly = true;
       throw e;
     }
-    throw new Error("mail could not be sent");
+    if (r.status === 403 && /(not verified|verify a domain)/i.test(t)) {
+      throw new Error("from domain is not verified in Resend");
+    }
+    if (r.status === 401 || r.status === 403) {
+      throw new Error(`Resend refused the mail (${r.status}) - check RESEND_API_KEY`);
+    }
+    throw new Error(`mail could not be sent (${r.status})`);
   }
 }
 
@@ -558,6 +570,7 @@ async function handleTelegram(update: any) {
   }
 
   let mailOk = false;
+  let mailErr = "";
   try {
     if (status === "accepted") {
       const html = mailShell(
@@ -583,8 +596,9 @@ async function handleTelegram(update: any) {
       await sendMail(row.user_email, `Your challenge — ${gameName}`, html);
     }
     mailOk = true;
-  } catch (e) {
+  } catch (e: any) {
     console.error("player reply mail failed:", e);
+    mailErr = (e && (e.ownerOnly ? "Resend test sender can only mail the account owner - verify a domain and set CHALLENGE_FROM" : e.message)) || "";
   }
 
   if (mailOk) {
@@ -608,7 +622,7 @@ async function handleTelegram(update: any) {
   }
 
   const label = status === "accepted" ? "Accepted" : "Declined";
-  await answer(mailOk ? `${label} — the player got an email.` : `${label} — the player email failed.`);
+  await answer(mailOk ? `${label} — the player got an email.` : `${label} — the player email failed${mailErr ? ": " + mailErr : ""}.`);
   return json({ ok: true });
 }
 
