@@ -10142,9 +10142,12 @@ body.ag-playing .site-footer { display: none !important; }
   filter: drop-shadow(0 0 10px rgba(0,229,255,.85));
 }
 
-/* ═══ Sign-in modal: game-section theme (Sakura theme removed) ═══ */
+/* ═══ Sign-in modal: game theme — black + neon green (#00ff41) ═══ */
 .lg-overlay {
-  background: rgba(5,5,12,.94) !important;
+  background:
+    radial-gradient(700px 420px at 50% 0%, rgba(0,255,65,.07), transparent 65%),
+    radial-gradient(600px 420px at 50% 100%, rgba(0,255,65,.05), transparent 65%),
+    rgba(0,0,0,.95) !important;
   -webkit-backdrop-filter: blur(8px) !important;
   backdrop-filter: blur(8px) !important;
   overflow-x: hidden !important;
@@ -10154,30 +10157,108 @@ body.ag-playing .site-footer { display: none !important; }
   display: none !important;
 }
 .lg-card {
-  border: 1px solid rgba(0,242,254,.34) !important;
+  border: 1px solid #00ff41 !important;
   background:
-    radial-gradient(600px 280px at 15% -10%, rgba(0,242,254,.12), transparent 60%),
-    radial-gradient(600px 280px at 85% 110%, rgba(138,92,255,.14), transparent 60%),
-    linear-gradient(170deg, #12142a, #080810) !important;
-  box-shadow: 0 30px 80px -30px rgba(0,0,0,.95), 0 0 34px -14px rgba(0,242,254,.55) !important;
+    radial-gradient(600px 280px at 15% -10%, rgba(0,255,65,.12), transparent 60%),
+    radial-gradient(600px 280px at 85% 110%, rgba(0,255,65,.07), transparent 60%),
+    linear-gradient(170deg, #041006, #000000) !important;
+  box-shadow:
+    0 30px 80px -30px rgba(0,0,0,.98),
+    0 0 36px -12px rgba(0,255,65,.55),
+    inset 0 0 42px -30px rgba(0,255,65,.35) !important;
   overflow: hidden !important;
   font-family: 'Exo 2', sans-serif !important;
 }
-.lg-brand { color: #00f2fe !important; text-shadow: 0 0 14px rgba(0,242,254,.4) !important; }
-.lg-title { color: #fff !important; text-shadow: none !important; }
-.lg-sub, .lg-note { color: rgba(220,240,255,.66) !important; }
-.lg-tab { border-color: rgba(0,242,254,.22) !important; color: rgba(220,240,255,.7) !important; background: rgba(0,242,254,.05) !important; }
-.lg-tab.on { color: #04121a !important; background: linear-gradient(135deg, #00f2fe, #0a8cff) !important; border-color: transparent !important; }
-.lg-lab { color: #9fe8ff !important; }
-.lg-field input { border-color: rgba(0,242,254,.3) !important; background: rgba(0,242,254,.06) !important; color: #eaffff !important; }
-.lg-field input:focus { border-color: #00f2fe !important; box-shadow: 0 0 0 3px rgba(0,242,254,.12) !important; }
-.lg-field input::placeholder { color: rgba(180,220,240,.45) !important; }
-.lg-submit { background: linear-gradient(135deg, #00f2fe, #0a8cff) !important; color: #04121a !important; box-shadow: 0 12px 30px -14px rgba(0,242,254,.9) !important; }
-.lg-submit:hover { filter: brightness(1.12) !important; }
-.lg-google { border-color: rgba(138,92,255,.45) !important; background: rgba(138,92,255,.1) !important; color: #e9e0ff !important; }
-.lg-x { border-color: rgba(0,242,254,.28) !important; color: #9fe8ff !important; }
-.lg-msg.bad { border-color: rgba(255,45,120,.5) !important; color: #ffb3cc !important; }
-.lg-msg.good { border-color: rgba(34,255,136,.5) !important; color: #a8ffd0 !important; }
+.lg-brand {
+  color: #00ff41 !important;
+  text-shadow: 0 0 14px rgba(0,255,65,.55) !important;
+  letter-spacing: 3px !important;
+}
+.lg-title { color: #fff !important; text-shadow: 0 0 20px rgba(0,255,65,.25) !important; }
+.lg-sub, .lg-note { color: rgba(190,255,215,.68) !important; }
+.lg-tabs {
+  background: rgba(0,255,65,.04) !important;
+  border-color: rgba(0,255,65,.22) !important;
+}
+.lg-tab {
+  border-color: rgba(0,255,65,.22) !important;
+  color: rgba(190,255,215,.72) !important;
+  background: rgba(0,255,65,.04) !important;
+}
+.lg-tab:hover { color: #fff !important; border-color: rgba(0,255,65,.5) !important; }
+.lg-tab.on {
+  color: #001a08 !important;
+  background: linear-gradient(135deg, #00ff41, #00c832) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 18px -4px rgba(0,255,65,.7) !important;
+}
+.lg-lab { color: #7dffa3 !important; }
+.lg-field input {
+  border-color: rgba(0,255,65,.28) !important;
+  background: rgba(0,255,65,.05) !important;
+  color: #eaffef !important;
+}
+.lg-field input:focus {
+  border-color: #00ff41 !important;
+  box-shadow: 0 0 0 3px rgba(0,255,65,.12), 0 0 18px rgba(0,255,65,.14) !important;
+}
+.lg-field input::placeholder { color: rgba(160,230,180,.42) !important; }
+.lg-eye { color: #6fe890 !important; }
+.lg-eye:hover { color: #00ff41 !important; }
+.lg-submit {
+  background: linear-gradient(135deg, #00ff41, #00c832) !important;
+  border-color: #00ff41 !important;
+  color: #001a08 !important;
+  box-shadow: 0 12px 30px -14px rgba(0,255,65,.9) !important;
+}
+.lg-submit:hover { filter: brightness(1.1) !important; }
+.lg-google, .lg-github {
+  border-color: rgba(0,255,65,.32) !important;
+  background: rgba(0,255,65,.06) !important;
+  color: #d9ffe5 !important;
+}
+.lg-google:hover, .lg-github:hover {
+  border-color: #00ff41 !important;
+  background: rgba(0,255,65,.12) !important;
+}
+.lg-x {
+  background: rgba(0,255,65,.06) !important;
+  border-color: rgba(0,255,65,.3) !important;
+  color: #7dffa3 !important;
+}
+.lg-x:hover { background: rgba(0,255,65,.16) !important; color: #fff !important; }
+.lg-or { color: #7dffa3 !important; }
+.lg-or::before, .lg-or::after {
+  background: linear-gradient(90deg, transparent, rgba(0,255,65,.35), transparent) !important;
+}
+.lg-msg {
+  background: rgba(0,255,65,.06) !important;
+  color: #c9ffd8 !important;
+}
+.lg-msg.bad {
+  background: rgba(255,45,90,.12) !important;
+  border-color: rgba(255,45,90,.5) !important;
+  color: #ffb3b3 !important;
+}
+.lg-msg.good {
+  background: rgba(0,255,65,.12) !important;
+  border-color: rgba(0,255,65,.5) !important;
+  color: #a8ffd0 !important;
+}
+.lg-otp-box {
+  background: rgba(0,255,65,.04) !important;
+  border-color: rgba(0,255,65,.3) !important;
+  color: #eaffef !important;
+}
+.lg-otp-box:focus {
+  border-color: #00ff41 !important;
+  box-shadow: 0 0 0 3px rgba(0,255,65,.14), 0 0 18px rgba(0,255,65,.25) !important;
+}
+.lg-otp-link { color: #00ff41 !important; }
+.lg-otp-link:hover:not(:disabled) { color: #8dffae !important; }
+.lg-otp-note { color: rgba(190,255,215,.65) !important; }
+.lg-otp-note b { color: #00ff41 !important; }
+.lg-otp-captcha { border-color: rgba(0,255,65,.28) !important; color: #b7ffd0 !important; }
 
 /* ═══ Premium polish — neutral depth only, no color/background changes ═══ */
 :where(.card-front, .card-back, .ag-gate-box, .ag-howto, .ag-board,
