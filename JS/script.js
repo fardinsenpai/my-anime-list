@@ -1160,6 +1160,7 @@ function copyEmail() {
     // the now-strip stays visible while a genre filter is on
     // block the END dock button while a genre filter is active
     window.__genreFilterActive = (name !== 'All');
+    if (typeof window.__syncQuoteVisibility === 'function') window.__syncQuoteVisibility();
     if (typeof window.__repaintScrollDock === 'function') window.__repaintScrollDock();
   }
 
@@ -1910,7 +1911,20 @@ window.addEventListener("scroll", function() {
 });
 window.addEventListener("load", showCardsOnScroll);
 
+    /* The quote bar is a home-page-only decoration: hide it while the visitor
+       is searching or using a genre filter. */
+    function syncQuoteVisibility() {
+      var wrap = document.querySelector('.quote-wrap');
+      if (!wrap) return;
+      var box = document.getElementById('searchBox');
+      var searching = !!(box && box.value.trim().length);
+      var filtering = !!window.__genreFilterActive;
+      wrap.style.display = (searching || filtering) ? 'none' : '';
+    }
+    window.__syncQuoteVisibility = syncQuoteVisibility;
+
     function filterCards(){
+      syncQuoteVisibility();
       var q = document.getElementById('searchBox').value.toLowerCase().trim();
       var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
       var msg = document.getElementById('noResultMsg');
@@ -9005,7 +9019,7 @@ document.addEventListener('click', function(e) {
     el.style.opacity = '0';
     if (quoteFadeTimer) clearTimeout(quoteFadeTimer);
     quoteFadeTimer = setTimeout(function() {
-      el.innerHTML = q.replace(/\(([^)]+)\)/g, '<span style="color:#ADFF2F;font-weight:600">($1)</span>');
+      el.innerHTML = q.replace(/\(([^)]+)\)/g, '<span style="color:#00ff41;font-weight:700">($1)</span>');
       el.style.opacity = '1';
     }, 240);
   }
