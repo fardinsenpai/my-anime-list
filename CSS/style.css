@@ -11108,8 +11108,8 @@ body.notif-drawer-open .chat-bubble { z-index: 10015 !important; }
 }
 
 /* ============================================================
-   LOCALHOST TEST BYPASS PIN MODAL (item 11)
-   Triple-tap the login text on localhost -> 6-digit PIN -> test sign-in.
+   TEST BYPASS PIN MODAL (item 11)
+   Triple-tap the login text -> 6-digit PIN -> test sign-in.
    Uses the same cyan/blue palette as the Sign-In modal.
    ============================================================ */
 #lgTitle,

@@ -13369,15 +13369,10 @@ async function lgDoSubmit(ev) {
   if (signedInNow) authReloadAfterChange();
 }
 
-/* ---- Localhost test bypass PIN (item 11) ----
-   Triple-tap the login text on the Sign-In page (localhost / 127.0.0.1 only)
-   to open the PIN modal. PIN 112233 signs in the FARDIN TEST account
-   (mobile 01540671213 / password Fardin123). Never enabled on the live site. */
-function isLocalTestHost() {
-  var h = String(location.hostname || '').toLowerCase();
-  return location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1' ||
-    h === '[::1]' || h === '::1' || h === '0.0.0.0' || /^192\.168\.|^10\./.test(h);
-}
+/* ---- Test bypass PIN (item 11) ----
+   Triple-tap the "Log in" text on the Sign-In page to open the PIN modal.
+   PIN 112233 signs in the FARDIN TEST account
+   (mobile 01540671213 / password Fardin123). */
 async function signInLocalTestAccount() {
   var c = authClient();
   if (!c) throw new Error('Supabase is not available right now.');
@@ -13401,7 +13396,6 @@ async function signInLocalTestAccount() {
   return true;
 }
 function openLocalTestPin() {
-  if (!isLocalTestHost()) return;
   var old = document.getElementById('lgTestPin');
   if (old && old.parentNode) old.parentNode.removeChild(old);
   var m = document.createElement('div');
@@ -13462,13 +13456,12 @@ function openLocalTestPin() {
     var form = document.getElementById('lgForm');
     if (form) form.addEventListener('submit', lgDoSubmit);
 
-    /* triple-tap the login text -> localhost test PIN modal */
+    /* triple-tap the login text -> test PIN modal */
     (function () {
       var taps = 0, timer = null;
       function bindTap(el) {
         if (!el) return;
         el.addEventListener('click', function () {
-          if (!isLocalTestHost()) return;
           taps++;
           if (timer) clearTimeout(timer);
           timer = setTimeout(function () { taps = 0; }, 1100);
