@@ -3,6 +3,24 @@
 <head>
   <meta charset="UTF-8"/>
   <script>
+    /* SPA Base Path Handler */
+    (function () {
+      var h = location.hostname;
+      var p = location.pathname;
+      var isLocal = h === 'localhost' || h === '127.0.0.1' || !h;
+      var base = '/';
+      
+      if (p.indexOf('/my-anime-list/') !== -1) {
+        base = p.substring(0, p.indexOf('/my-anime-list/') + 15);
+      } else if (!isLocal) {
+        // Fallback for production if not already in path
+        base = '/my-anime-list/';
+      }
+      
+      document.write('<base href="' + base + '">');
+    })();
+  </script>
+  <script>
     /* ── OAuth return catcher — must stay first ──────────────────────────
        A redirect login (GitHub now) comes back as ?code=… (PKCE), or as
        #access_token=… . This page's router rewrites the address bar the
@@ -1968,12 +1986,12 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="JS/rooms-system.js?v=202612270001"></script>
+<script src="JS/rooms-system.js?v=202612280009"></script>
   <script src="JS/anime-fetch.js?v=202612150009"></script>
 <script src="JS/site-knowledge.js?v=202612150009"></script>
 <script src="JS/anime-data.js?v=202612150009"></script>
 <script src="JS/watch-links.js?v=202612150009"></script>
-<script src="JS/script.js?v=202612280006"></script>
+<script src="JS/script.js?v=202612280007"></script>
 <script src="JS/login-otp.js?v=202612150009"></script>
 <script src="JS/wishlist.js?v=202612150009"></script>
 <script src="JS/chat-cloud.js?v=202612150009"></script>
@@ -2398,7 +2416,7 @@
     </div>
   </div>
 
-  <script src="JS/tierlist.js?v=202612150009"></script>
+  <script src="JS/tierlist.js?v=202612280008"></script>
   <script src="JS/shortcuts.js"></script>
   <script src="JS/perf-guard.js"></script>
   <script src="JS/stickmen.js?v=202612270001"></script>

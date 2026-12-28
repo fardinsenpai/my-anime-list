@@ -544,9 +544,6 @@
           '</section>' +
           '<section class="tl2-tiers"></section>' +
         '</div>' +
-        '<footer class="tl2-foot">Drag a title into a tier — or tap it and choose a tier. Tap a tier name to rename it.' +
-          '<button type="button" data-act="export2" class="tl2-download tl2-download--end">⬇ Download Tier List PNG</button>' +
-        '</footer>' +
       '</div>';
     document.body.appendChild(el);
     overlay = el;

@@ -2444,7 +2444,14 @@
     agGameKey = key;
     greenStickColor = pick(GREEN_STICK_COLORS);
     document.body.classList.add('ag-playing');
-    try { history.pushState({game:key}, '', '/my-anime-list/games/' + encodeURIComponent(key)); } catch (e) {}
+    try {
+      var route = 'games/' + encodeURIComponent(key);
+      if (typeof window.getAppRoute === 'function') {
+        history.pushState({game:key}, '', window.getAppRoute(route));
+      } else {
+        history.pushState({game:key}, '', route);
+      }
+    } catch (e) {}
     /* scroll to top so game starts at the top - instant, no inherited offset */
     jumpScroll(0);
     /* the two permanent stickmen below replace the wandering crowd here */
@@ -2764,7 +2771,7 @@
         '<p class="ag-challenge-sub">Ask the admin for a match in this game. He gets your note and answers you by email.</p>' +
         '<label class="ag-challenge-label" for="agChEmail">Your email</label>' +
         '<input class="ag-challenge-input" id="agChEmail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="you@example.com" spellcheck="false">' +
-        '<div class="ag-challenge-lock" id="agChLock" hidden>Using the email of your signed-in account</div>' +
+        '<div class="ag-challenge-lock" id="agChLock" hidden>Using the email of your signed-in account. You can change it.</div>' +
         '<label class="ag-challenge-label" for="agChNote">Note for the admin <span>(optional)</span></label>' +
         '<textarea class="ag-challenge-input ag-challenge-note" id="agChNote" maxlength="200" rows="2" placeholder="Short message to the admin"></textarea>' +
         '<div class="ag-challenge-turn" id="agChTurn"></div>' +
@@ -2793,7 +2800,7 @@
       return String(n || '').trim();
     }
 
-    /* an email login fills and locks the field; a phone or guest login types it */
+    /* an email login fills the field, but the player can still change it */
     readSession().then(function (session) {
       var user = session && session.user;
       var mail = user && user.email ? String(user.email) : '';
@@ -2803,8 +2810,6 @@
       if (/@phone\.fardinanimehub\.com$/i.test(mail)) mail = '';
       if (mail) {
         emailInput.value = mail;
-        emailInput.readOnly = true;
-        emailInput.classList.add('is-locked');
         lockHint.hidden = false;
       }
       if (!playerName) {
@@ -8858,9 +8863,14 @@
         var id = entry[0];
         if (!itemCache[id]) {
           var meta = manifestById[id] || {};
+          var urlPath = '../Assets/items/' + id + '.webp';
+          if (typeof window.getAppRoute === 'function') {
+            // getAppRoute handles root vs subfolder
+            urlPath = window.getAppRoute('Assets/items/' + id + '.webp');
+          }
           itemCache[id] = {
             id: id, name: meta.name || entry[1], anime: meta.anime || entry[2] || 'Anime',
-            img: new URL('../Assets/items/' + id + '.webp', SITE_BASE).href,
+            img: new URL(urlPath, location.origin).href,
             remote: meta.source || ''
           };
         }
@@ -9556,7 +9566,13 @@
       } else roomGameAction = null;
       render();
       var relicManifestUrl;
-      try { relicManifestUrl = new URL('../Assets/items/manifest.json', SITE_BASE).href; }
+      try { 
+        var path = '../Assets/items/manifest.json';
+        if (typeof window.getAppRoute === 'function') {
+           path = window.getAppRoute('Assets/items/manifest.json');
+        }
+        relicManifestUrl = new URL(path, location.origin).href; 
+      }
       catch (e) { relicManifestUrl = '../Assets/items/manifest.json'; }
       fetch(relicManifestUrl, { cache: 'no-cache' })
         .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })

@@ -782,6 +782,7 @@
     chatLog = [];
     ov.onClose = function () {
       if (pendingRequestTimer) clearInterval(pendingRequestTimer);
+      if (renderRetry) { clearTimeout(renderRetry); renderRetry = null; }
     };
     function options(list, sel) {
       return list.map(function (g) {
@@ -925,6 +926,22 @@
               showJoinRequest(request);
             });
           }).catch(function (error) { console.error('Room join requests could not be loaded:', error); });
+    }
+    /* a host dropdown (Room mode, Next game, Players…) is a native option
+       popup. The 5-second room poll must not rebuild the lobby while it is
+       open, or the popup closes before the host can pick. Hold the render
+       until the select loses focus, then paint the newest room state. */
+    var renderRetry = null;
+    function selectPopupOpen() {
+      var active = document.activeElement;
+      return !!(active && active.tagName === 'SELECT' && ov.node.contains(active));
+    }
+    function scheduleRender() {
+      if (selectPopupOpen()) {
+        if (!renderRetry) renderRetry = setTimeout(function () { renderRetry = null; scheduleRender(); }, 350);
+        return;
+      }
+      render();
     }
     function render() {
       var isHost = myRole === 'host';
@@ -1441,7 +1458,7 @@
             var savedPlan = readPlan(row.id);
             if (savedPlan) applyPlan(row, savedPlan);
           }
-          render();
+          scheduleRender();
           if (row.status === 'playing' && myRole === 'guest') {
             stopCountdown();
             unsubscribe(); ov.close(); startMatch(row); return;
@@ -1452,7 +1469,7 @@
           return;
         }
         if (ev.type === 'join') {
-          row.guest_uid = ev.uid; row.guest_name = ev.name; row.guest_avatar = ev.avatar || ''; render(); return;
+          row.guest_uid = ev.uid; row.guest_name = ev.name; row.guest_avatar = ev.avatar || ''; scheduleRender(); return;
         }
         if (ev.type === 'leave' && ev.uid === row.guest_uid) {
           row.guest_uid = null; row.guest_name = ''; row.guest_avatar = ''; row.guest_ready = false;
