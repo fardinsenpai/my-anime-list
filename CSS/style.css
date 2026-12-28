@@ -11106,3 +11106,138 @@ body.notif-drawer-open .chat-bubble { z-index: 10015 !important; }
 @media (prefers-reduced-motion: reduce) {
   .anime-quote { animation: none !important; }
 }
+
+/* ============================================================
+   LOCALHOST TEST BYPASS PIN MODAL (item 11)
+   Triple-tap the login text on localhost -> 6-digit PIN -> test sign-in.
+   Uses the same cyan/blue palette as the Sign-In modal.
+   ============================================================ */
+#lgTitle,
+.lg-brand {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.lg-pin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(5, 5, 12, .94);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: lgPinFade .18s ease;
+}
+@keyframes lgPinFade { from { opacity: 0; } to { opacity: 1; } }
+.lg-pin-card {
+  position: relative;
+  width: min(340px, 100%);
+  box-sizing: border-box;
+  padding: 22px 20px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(0, 242, 254, .34);
+  background:
+    radial-gradient(600px 280px at 15% -10%, rgba(0, 242, 254, .12), transparent 60%),
+    radial-gradient(600px 280px at 85% 110%, rgba(138, 92, 255, .14), transparent 60%),
+    linear-gradient(170deg, #12142a, #080810);
+  box-shadow:
+    0 30px 80px -30px rgba(0, 0, 0, .95),
+    0 0 34px -14px rgba(0, 242, 254, .55);
+  color: #eaffff;
+  font-family: 'Exo 2', sans-serif;
+  animation: lgPinIn .22s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes lgPinIn {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+.lg-pin-title {
+  font-family: 'Orbitron', 'Exo 2', sans-serif;
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  color: #00f2fe;
+  text-shadow: 0 0 14px rgba(0, 242, 254, .45);
+  margin-bottom: 6px;
+}
+.lg-pin-sub {
+  margin: 0 0 14px;
+  color: rgba(220, 240, 255, .7);
+  font-family: 'Rajdhani', 'Exo 2', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .3px;
+  line-height: 1.45;
+}
+.lg-pin-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 242, 254, .35);
+  background: rgba(0, 242, 254, .06);
+  color: #eaffff;
+  font-family: 'Orbitron', 'Rajdhani', monospace;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 6px;
+  text-align: center;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.lg-pin-input::placeholder { color: rgba(180, 220, 240, .32); letter-spacing: 4px; }
+.lg-pin-input:focus {
+  border-color: #00f2fe;
+  box-shadow: 0 0 0 3px rgba(0, 242, 254, .14), 0 0 18px -4px rgba(0, 242, 254, .5);
+}
+.lg-pin-msg {
+  min-height: 17px;
+  margin-top: 9px;
+  color: #9fe8ff;
+  font-family: 'Rajdhani', 'Exo 2', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .4px;
+  line-height: 1.35;
+  text-align: center;
+}
+.lg-pin-msg.is-bad { color: #ff8aa8; }
+.lg-pin-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.lg-pin-go,
+.lg-pin-cancel {
+  flex: 1;
+  padding: 11px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: 'Rajdhani', 'Exo 2', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  transition: filter .18s, background .18s, border-color .18s, transform .12s;
+}
+.lg-pin-go {
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, #00f2fe, #0a8cff);
+  color: #04121a;
+  box-shadow: 0 12px 30px -14px rgba(0, 242, 254, .9);
+}
+.lg-pin-go:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.lg-pin-go:disabled { opacity: .55; cursor: default; transform: none; }
+.lg-pin-cancel {
+  border: 1px solid rgba(0, 242, 254, .3);
+  background: rgba(0, 242, 254, .05);
+  color: #9fe8ff;
+}
+.lg-pin-cancel:hover { background: rgba(0, 242, 254, .13); border-color: rgba(0, 242, 254, .6); }
+@media (max-width: 480px) {
+  .lg-pin-card { padding: 18px 16px 15px; border-radius: 14px; }
+  .lg-pin-title { font-size: .92rem; }
+  .lg-pin-input { font-size: 18px; letter-spacing: 5px; }
+}
