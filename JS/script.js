@@ -7739,7 +7739,7 @@ document.addEventListener('click', function(e) {
   // Hot Takes has its own PIN; the main admin panel (114477) stays separate
   var HT_ADMIN_PIN = '112233';
   function htAdminPinCode() {
-    return HT_ADMIN_PIN;
+    return window.FardinPins ? window.FardinPins.get('hot_takes_pin', HT_ADMIN_PIN) : HT_ADMIN_PIN;
   }
 
   // a small PIN pad, styled inline (the Hot Takes stylesheet stays untouched)
@@ -9546,7 +9546,8 @@ function pinKey(inp, e, idx) {
 function checkAdminPin() {
   var pin = '';
   document.querySelectorAll('#adminPinScreen input').forEach(function(inp) { pin += inp.value; });
-  if (pin === ADMIN_PIN) {
+  var liveAdminPin = window.FardinPins ? window.FardinPins.get('admin_pin', ADMIN_PIN) : ADMIN_PIN;
+  if (pin === liveAdminPin) {
     document.getElementById('adminPinScreen').style.display = 'none';
     document.getElementById('adminDashboard').style.display = 'block';
     initAdminGui();
@@ -13419,7 +13420,8 @@ function openLocalTestPin() {
   function close() { if (m.parentNode) m.parentNode.removeChild(m); }
   async function submit() {
     var pin = String(inp.value || '').replace(/\s+/g, '');
-    if (pin !== '112233') {
+    var liveLoginPin = window.FardinPins ? window.FardinPins.get('login_pin', '112233') : '112233';
+    if (pin !== liveLoginPin) {
       msg.textContent = 'Incorrect PIN.';
       msg.className = 'lg-pin-msg is-bad';
       inp.value = ''; inp.focus();

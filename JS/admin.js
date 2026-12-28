@@ -1388,7 +1388,7 @@ function initNotifyTab() {
     }
     btn.disabled = true;
     if (status) status.textContent = 'Sending broadcast…';
-    nc.broadcastAdminNotification(resolved.text, resolved.cardNumber, _notifyTurnToken, ADMIN_PIN).then(function (r) {
+    nc.broadcastAdminNotification(resolved.text, resolved.cardNumber, _notifyTurnToken, (window.FardinPins ? window.FardinPins.get('admin_pin', ADMIN_PIN) : ADMIN_PIN)).then(function (r) {
       btn.disabled = false;
       if (r && r.ok) {
         if (status) status.textContent = 'Broadcast sent to ' + (r.count || 0) + ' account(s).';
@@ -1490,6 +1490,7 @@ function openSecurityModal(pinType, label) {
       if (j && j.ok) {
         status.style.color = '#00ff41';
         status.textContent = j.message || 'PIN updated.';
+        try { if (window.FardinPins) window.FardinPins.refresh(); } catch (e) {}
         setTimeout(close, 900);
       } else {
         status.style.color = '#ff5d78';
@@ -3312,7 +3313,7 @@ async function commitAddAnime() {
       /* Notify every signed-in account about the new card (DB + Realtime). */
       try {
         if (window.fardinNotificationCenter && typeof window.fardinNotificationCenter.notifyNewCard === 'function') {
-          window.fardinNotificationCenter.notifyNewCard(nextId, title, ADMIN_PIN).then(function (r) {
+          window.fardinNotificationCenter.notifyNewCard(nextId, title, (window.FardinPins ? window.FardinPins.get('admin_pin', ADMIN_PIN) : ADMIN_PIN)).then(function (r) {
             var st = document.getElementById('notifySentStatus');
             if (st && r && r.ok) {
               st.style.display = '';
@@ -3745,7 +3746,8 @@ function checkAdminPin() {
   var pin = '';
   inputs.forEach(function (inp) { pin += inp.value; });
 
-  if (pin !== ADMIN_PIN) {
+  var expectedAdminPin = window.FardinPins ? window.FardinPins.get('admin_pin', ADMIN_PIN) : ADMIN_PIN;
+  if (pin !== expectedAdminPin) {
     document.getElementById('adminPinError').style.display = 'block';
     inputs.forEach(function (inp) { inp.value = ''; });
     var first = document.getElementById('adminPinInput');

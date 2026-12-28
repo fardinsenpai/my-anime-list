@@ -13,6 +13,41 @@
   var FN = 'https://ldzlefdklcgvqcbqibtt.supabase.co/functions/v1/challenge-admin';
   var SUPABASE_URL = 'https://ldzlefdklcgvqcbqibtt.supabase.co';
   var SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxkemxlZmRrbGNndnFjYnFpYnR0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwMzk1OTAsImV4cCI6MjA5NjYxNTU5MH0.X3TGuLIpjrnPXMgCv4ZKIIjB6pItPgkdebf4JPdhuYs';
+  /* Current site PINs: changed in Admin -> SECURITY and stored in site_security.
+     The Edge Function action "security-pins" returns the live values.
+     Every PIN gate reads window.FardinPins.get(type, fallback). */
+  var PINS_KEY = 'fardin_site_pins_v1';
+  var PIN_DEFAULTS = { admin_pin: '114477', hot_takes_pin: '112233', game_pin: '112233', login_pin: '112233' };
+  var pinsCache = (function () {
+    var c = {};
+    for (var k in PIN_DEFAULTS) c[k] = PIN_DEFAULTS[k];
+    try {
+      var saved = JSON.parse(localStorage.getItem(PINS_KEY) || '{}') || {};
+      for (var s in saved) if (saved[s]) c[s] = String(saved[s]);
+    } catch (e) {}
+    return c;
+  })();
+  window.FardinPins = {
+    get: function (type, fallback) {
+      var v = pinsCache[type];
+      return v ? String(v) : String(fallback || PIN_DEFAULTS[type] || '');
+    },
+    refresh: function () {
+      return fetch(FN, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + SUPABASE_ANON },
+        body: JSON.stringify({ action: 'security-pins' })
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok && j.pins) {
+          for (var k in PIN_DEFAULTS) if (j.pins[k]) pinsCache[k] = String(j.pins[k]);
+          try { localStorage.setItem(PINS_KEY, JSON.stringify(pinsCache)); } catch (e) {}
+        }
+        return pinsCache;
+      }).catch(function () { return pinsCache; });
+    }
+  };
+  window.FardinPins.refresh();
+
   var DRAWER_ID = 'notificationDrawer';
   var LIST_ID = 'notifList';
   var BADGE_ID = 'topNotifBadge';

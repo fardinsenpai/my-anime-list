@@ -1576,7 +1576,8 @@
     }
     function submit() {
       var v = collect();
-      if (v === AG_ADMIN_PIN) {
+      var liveGamePin = window.FardinPins ? window.FardinPins.get('game_pin', AG_ADMIN_PIN) : AG_ADMIN_PIN;
+      if (v === liveGamePin) {
         close();
         try { onOk(); } catch (e) { if (window.console) console.error('board keeper:', e); }
         return;

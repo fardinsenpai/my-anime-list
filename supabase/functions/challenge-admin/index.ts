@@ -137,9 +137,16 @@ async function findAuthUserByEmail(email: string): Promise<any | null> {
   return users.find((u) => String(u.email || "").toLowerCase() === want) || null;
 }
 
-function adminPinOk(body: any): boolean {
+async function adminPinOk(body: any): Promise<boolean> {
+  const supplied = String((body && body.pin) || "");
+  if (!supplied) return false;
+  try {
+    if (supplied === (await getSecurityPin("admin_pin"))) return true;
+  } catch (e) {
+    console.error("admin pin lookup failed:", e);
+  }
   const expected = env("ADMIN_PANEL_PIN") || "114477";
-  return String((body && body.pin) || "") === expected;
+  return supplied === expected;
 }
 
 async function insertNotifications(rows: any[]): Promise<number> {
@@ -761,7 +768,7 @@ async function handleReply(body: any, req: Request) {
 
 // ------------------------------------------------- 5. admin broadcast (all users)
 async function handleBroadcast(body: any, ip: string) {
-  if (!adminPinOk(body)) return json({ ok: false, message: "Wrong admin PIN." }, 401);
+  if (!(await adminPinOk(body))) return json({ ok: false, message: "Wrong admin PIN." }, 401);
   if (!(await turnstileOk(String(body.turnstileToken || ""), ip))) {
     return json({ ok: false, message: "The human check did not pass - please try again." }, 400);
   }
@@ -795,7 +802,7 @@ async function handleBroadcast(body: any, ip: string) {
 
 // ------------------------------------------------- 6. new anime card alert
 async function handleNewCard(body: any) {
-  if (!adminPinOk(body)) return json({ ok: false, message: "Wrong admin PIN." }, 401);
+  if (!(await adminPinOk(body))) return json({ ok: false, message: "Wrong admin PIN." }, 401);
   const n = String(body.card_number || "").replace(/\D/g, "");
   if (!n) return json({ ok: false, message: "Card number missing." }, 400);
   const animeName = String(body.anime_name || "").trim().slice(0, 160);
@@ -823,17 +830,17 @@ const SECURITY_DEFAULT_PINS: Record<string, string> = {
   admin_pin: "114477",
   hot_takes_pin: "112233",
   game_pin: "112233",
-  login_pin: "114477",
+  login_pin: "112233",
 };
 
 function adminKeyOk(body: any): boolean {
   // Supports the common secret names the admin may have saved in Supabase.
   const expected =
+    env("MY_FIRST_ANIME") ||
+    env("MY_FIRST_ANIME_ADMIN_KEY") ||
     env("ADMIN_KEY") ||
     env("ADMIN_SECRET_KEY") ||
     env("ADMIN_SECURITY_KEY") ||
-    env("MY_FIRST_ANIME") ||
-    env("MY_FIRST_ANIME_ADMIN_KEY") ||
     "";
   const supplied = String((body && body.adminKey) || "").trim();
   return !!expected && supplied.length > 0 && supplied === expected;
@@ -888,6 +895,19 @@ async function handleSecurityUpdate(body: any, ip: string) {
   if (current !== expectedCurrent) return json({ ok: false, message: "Current PIN is wrong." }, 401);
   await setSecurityPin(type, next);
   return json({ ok: true, message: "PIN updated." });
+}
+
+// public: current PIN values, so the site gates follow what the admin saved
+async function handleSecurityPins() {
+  const pins: Record<string, string> = {};
+  for (const type of Object.keys(SECURITY_DEFAULT_PINS)) {
+    try {
+      pins[type] = await getSecurityPin(type);
+    } catch {
+      pins[type] = SECURITY_DEFAULT_PINS[type];
+    }
+  }
+  return json({ ok: true, pins });
 }
 
 // --------------------------------------------------------------------- main
@@ -954,6 +974,12 @@ Deno.serve(async (req: Request) => {
     try { return await handleNewCard(body); } catch (e) {
       console.error("new-card action failed:", e);
       return json({ ok: false, message: "New-card alert failed." }, 502);
+    }
+  }
+  if (body.action === "security-pins") {
+    try { return await handleSecurityPins(); } catch (e) {
+      console.error("security-pins failed:", e);
+      return json({ ok: false, pins: SECURITY_DEFAULT_PINS }, 502);
     }
   }
   if (body.action === "security-verify") {
