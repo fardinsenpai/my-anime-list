@@ -429,9 +429,12 @@
     return getToken().then(function (token) {
       if (!token) return;
       return callFn('session', {}, token).then(function (res) {
-        if (res.ok && res.body && (res.body.type === 'welcome' || res.body.type === 'welcome_back')) {
+        if (res.ok && res.body && res.body.type === 'welcome') {
           // Realtime may not be enabled yet, so refresh the feed once.
           setTimeout(function () { if (state.uid === uid) api.loadNotifications(); }, 400);
+        } else if (res.ok && state.uid === uid) {
+          // Existing users: clear any stale welcome-back notification from the feed.
+          api.loadNotifications();
         }
       });
     });

@@ -63,8 +63,6 @@ const adminName = () => env("ADMIN_DISPLAY_NAME") || "Fardin";
 const welcomeTitle = (name: string) => `Welcome! ${name}`;
 const welcomeBody = (name: string) =>
   `Welcome to Fardin Anime Hub, ${name}! Enjoy the website. Do not forget to check all sidebar Option & Anime Web games!`;
-const welcomeBackBody = (name: string) =>
-  `Welcome Back, ${name}! Happy to see you came back again. Many changes done with the website. Do not forget to check them all.`;
 const newCardText = (n: number | string, name: string) =>
   `New Anime #${n} Added on list. ${name} Let's Check it.`;
 // Clean, editable challenge answer texts.
@@ -626,7 +624,7 @@ async function handleTelegram(update: any) {
   return json({ ok: true });
 }
 
-// ------------------------------------------------ 3. welcome / welcome-back
+// ------------------------------------------------ 3. first-time welcome only
 async function handleSession(req: Request) {
   const user = await verifyJwt(req);
   if (!user) return json({ ok: false, message: "Sign in required." }, 401);
@@ -652,29 +650,13 @@ async function handleSession(req: Request) {
       });
       return json({ ok: true, type: "welcome" });
     }
-    // welcome-back: once per sign-in. Supabase updates last_sign_in_at on
-    // every real sign-in, not on a simple page refresh.
-    const lastSignIn = user.last_sign_in_at ? new Date(user.last_sign_in_at).toISOString() : "";
-    if (lastSignIn) {
-      const backs = await sb(
-        `user_notifications?user_auth_id=eq.${uid}&type=eq.welcome_back&created_at=gte.${encodeURIComponent(lastSignIn)}&select=id&limit=1`,
-      );
-      if (Array.isArray(backs) && backs.length > 0) return json({ ok: true, type: "none" });
-    }
-    await sb("user_notifications", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        user_auth_id: uid,
-        type: "welcome_back",
-        title: `Welcome Back, ${name}!`,
-        body: welcomeBackBody(name),
-        data: { user_name: name },
-        is_read: false,
-        allow_reply: true,
-      }),
-    });
-    return json({ ok: true, type: "welcome_back" });
+    // Existing users: no "Welcome Back" notification. Also clean up any old
+    // welcome_back rows that were previously created for this account.
+    await sbSafe(
+      `user_notifications?user_auth_id=eq.${uid}&type=eq.welcome_back`,
+      { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    );
+    return json({ ok: true, type: "none" });
   } catch (e) {
     console.error("session welcome failed:", e);
     return json({ ok: false, message: "Could not save the welcome message." }, 500);
