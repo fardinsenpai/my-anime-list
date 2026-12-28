@@ -6437,6 +6437,15 @@ document.addEventListener('click', function(e) {
     document.body.appendChild(highlight);
     document.body.appendChild(tooltip);
 
+    /* Clicking anywhere outside the popup closes the tour. The overlay covers
+       the rest of the page while the tour is open, so the click does not also
+       trigger whatever is underneath. */
+    overlay.addEventListener('click', function () {
+      if (!tourActive) return;
+      clearInterval(autoCloseTimer);
+      endTour();
+    });
+
     closeBtn = tooltip.querySelector('.tour-close-btn');
     titleEl = tooltip.querySelector('.tour-title');
     descEl = tooltip.querySelector('.tour-desc');
@@ -6550,6 +6559,7 @@ document.addEventListener('click', function(e) {
         'left:' + rect.left + 'px;top:' + rect.top + 'px;' +
         'width:' + rect.width + 'px;height:' + rect.height + 'px';
       overlay.style.display = 'block';
+      overlay.style.pointerEvents = 'auto';
 
       var side = step.popover && step.popover.side || 'bottom';
       var align = step.popover && step.popover.align || 'center';
@@ -6752,6 +6762,7 @@ document.addEventListener('click', function(e) {
     tourActive = false;
     clearAutoStep();
     overlay.style.display = 'none';
+    overlay.style.pointerEvents = 'none';
     highlight.style.display = 'none';
     tooltip.style.display = 'none';
     tooltip.classList.remove('tour-tooltip--mascot');
