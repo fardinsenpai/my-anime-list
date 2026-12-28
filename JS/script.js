@@ -9037,7 +9037,7 @@ document.addEventListener('click', function(e) {
     el.style.opacity = '0';
     if (quoteFadeTimer) clearTimeout(quoteFadeTimer);
     quoteFadeTimer = setTimeout(function() {
-      el.innerHTML = q.replace(/\(([^)]+)\)/g, '<span style="color:#00ff41;font-weight:700">($1)</span>');
+      el.innerHTML = q.replace(/\(([^)]+)\)/g, '<span style="color:#ADFF2F;font-weight:600">($1)</span>');
       el.style.opacity = '1';
     }, 240);
   }
