@@ -2646,5 +2646,21 @@
                         "Comedy"
                 ],
                 "storyRating": 8.4
+        },
+        "294": {
+                "malScore": 6.35,
+                "characters": 6.5,
+                "animRating": 6.5,
+                "animePlanet": 3.2,
+                "anilist": 62,
+                "title": "My Instant Death Ability is Overpowered",
+                "genres": [
+                        "Action",
+                        "Adventure",
+                        "Comedy",
+                        "Isekai",
+                        "Overpowered"
+                ],
+                "storyRating": 6.5
         }
 }
