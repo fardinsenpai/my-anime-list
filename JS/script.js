@@ -303,9 +303,27 @@ const TOP_5_DATA = {
       122,
       48
     ],
-    "Magical": [5, 1, 7, 6, 17],
-    "Sad": [251, 223, 14, 38, 11],
-    "Overpowered": [999, 32, 105, 201, 195]
+    "Magical": [
+      5,
+      1,
+      7,
+      6,
+      17
+    ],
+    "Sad": [
+      251,
+      223,
+      14,
+      38,
+      11
+    ],
+    "Overpowered": [
+      293,
+      32,
+      105,
+      201,
+      195
+    ]
   };
 
 // === 🏆 CRUNCHYROLL ANIME OF THE YEAR WINNERS ===
