@@ -10,11 +10,15 @@
       var isLocal = h === 'localhost' || h === '127.0.0.1' || !h;
       var base = '/';
       
-      if (p.indexOf('/my-anime-list/') !== -1) {
-        base = p.substring(0, p.indexOf('/my-anime-list/') + 15);
-      } else if (!isLocal) {
-        // Fallback for production if not already in path
+      if (p === '/my-anime-list' || p.indexOf('/my-anime-list/') === 0) {
         base = '/my-anime-list/';
+      } else if (!isLocal) {
+        /* GitHub Pages project site: keep the first folder of the URL as the
+           base (works for any repo name). A custom domain at the root gets '/'. */
+        if (/\.github\.io$/i.test(h)) {
+          var m = p.match(/^\/([^\/]+)/);
+          if (m) base = '/' + m[1] + '/';
+        }
       }
       
       document.write('<base href="' + base + '">');
@@ -1991,7 +1995,7 @@
 <script src="JS/site-knowledge.js?v=202612150009"></script>
 <script src="JS/anime-data.js?v=202612150009"></script>
 <script src="JS/watch-links.js?v=202612150009"></script>
-<script src="JS/script.js?v=202612280007"></script>
+<script src="JS/script.js?v=202612280010"></script>
 <script src="JS/login-otp.js?v=202612150009"></script>
 <script src="JS/wishlist.js?v=202612150009"></script>
 <script src="JS/chat-cloud.js?v=202612150009"></script>
@@ -2362,11 +2366,9 @@
         <div style="font-size:10px;color:rgba(0,255,65,0.7);font-family:monospace;margin-bottom:8px;">// PASSWORD &amp; SECURITY //</div>
         <div style="font-size:11px;color:#fff;margin-bottom:10px;line-height:1.6;">Choose a PIN to change. The Admin Key is verified by Supabase Secrets and is never stored in the browser.</div>
         <div id="securityPinList" style="display:flex;flex-direction:column;gap:7px;">
-          <button class="admin-g-btn" type="button" onclick="openSecurityModal('admin_pin','Admin Panel Password')">Admin Panel Password</button>
-          <button class="admin-g-btn" type="button" onclick="openSecurityModal('hot_takes_pin','Hot Takes Password')">Hot Takes Password</button>
-          <button class="admin-g-btn" type="button" onclick="openSecurityModal('game_pin','Game Password')">Game Password</button>
-          <button class="admin-g-btn" type="button" onclick="openSecurityModal('login_pin','Login Password')">Login Password</button>
+          <button class="admin-g-btn" type="button" onclick="window.open('HTML/admin.html','fardinAdmin')">Open Admin Panel → Password &amp; Security</button>
         </div>
+        <div style="font-size:10px;color:rgba(0,255,65,0.55);margin-top:8px;">The PIN popup lives on the Admin Panel page (HTML/admin.html).</div>
       </div>
 
       <!-- PAT display -->
@@ -2420,7 +2422,7 @@
   <script src="JS/shortcuts.js"></script>
   <script src="JS/perf-guard.js"></script>
   <script src="JS/stickmen.js?v=202612270001"></script>
-  <script src="JS/notification-center.js?v=202612280002"></script>
+  <script src="JS/notification-center.js?v=202612280003"></script>
 
   <!-- Notification drawer + duel toast placeholder (game theme) -->
   <div id="notificationToastContainer" class="notification-toast-container"></div>

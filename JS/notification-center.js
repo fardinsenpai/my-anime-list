@@ -14,23 +14,35 @@
   var SUPABASE_URL = 'https://ldzlefdklcgvqcbqibtt.supabase.co';
   var SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxkemxlZmRrbGNndnFjYnFpYnR0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwMzk1OTAsImV4cCI6MjA5NjYxNTU5MH0.X3TGuLIpjrnPXMgCv4ZKIIjB6pItPgkdebf4JPdhuYs';
   /* Current site PINs: changed in Admin -> SECURITY and stored in site_security.
-     The Edge Function action "security-pins" returns the live values.
+     The Edge Function action "security-pins" returns the live values of the
+     three game-side gates. The Admin Panel PIN is NOT published: the Edge
+     Function checks it with "admin-pin-check" and the site only gets ok/not.
      Every PIN gate reads window.FardinPins.get(type, fallback). */
   var PINS_KEY = 'fardin_site_pins_v1';
-  var PIN_DEFAULTS = { admin_pin: '114477', hot_takes_pin: '112233', game_pin: '112233', login_pin: '112233' };
+  var PIN_DEFAULTS = { hot_takes_pin: '112233', game_pin: '112233', login_pin: '112233' };
   var pinsCache = (function () {
     var c = {};
     for (var k in PIN_DEFAULTS) c[k] = PIN_DEFAULTS[k];
     try {
       var saved = JSON.parse(localStorage.getItem(PINS_KEY) || '{}') || {};
-      for (var s in saved) if (saved[s]) c[s] = String(saved[s]);
+      /* only the public gates; drop anything else an older version saved */
+      for (var s in saved) if (PIN_DEFAULTS[s] && saved[s]) c[s] = String(saved[s]);
     } catch (e) {}
     return c;
   })();
   window.FardinPins = {
     get: function (type, fallback) {
+      if (!PIN_DEFAULTS[type]) return String(fallback || '');
       var v = pinsCache[type];
       return v ? String(v) : String(fallback || PIN_DEFAULTS[type] || '');
+    },
+    /* Admin Panel PIN is checked on the server, never in client code. */
+    verifyAdmin: function (pin) {
+      return fetch(FN, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + SUPABASE_ANON },
+        body: JSON.stringify({ action: 'admin-pin-check', pin: String(pin || '') })
+      }).then(function (r) { return r.json(); }).then(function (j) { return !!(j && j.ok); });
     },
     refresh: function () {
       return fetch(FN, {

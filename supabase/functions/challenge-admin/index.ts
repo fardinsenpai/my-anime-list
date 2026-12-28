@@ -141,12 +141,37 @@ async function adminPinOk(body: any): Promise<boolean> {
   const supplied = String((body && body.pin) || "");
   if (!supplied) return false;
   try {
-    if (supplied === (await getSecurityPin("admin_pin"))) return true;
+    /* the saved PIN is the only valid one; when no row exists yet the
+       fallback is SECURITY_DEFAULT_PINS.admin_pin (114477) */
+    return supplied === (await getSecurityPin("admin_pin"));
   } catch (e) {
     console.error("admin pin lookup failed:", e);
   }
-  const expected = env("ADMIN_PANEL_PIN") || "114477";
+  const expected = env("ADMIN_PANEL_PIN") || SECURITY_DEFAULT_PINS.admin_pin;
   return supplied === expected;
+}
+
+/* public gate check for the Admin Panel: yes/no only, the PIN is never sent
+   back. A small per-IP limit stops a simple brute-force loop. */
+const ADMIN_PIN_TRY_LIMIT = 12;
+const ADMIN_PIN_TRY_WINDOW = 10 * 60 * 1000;
+const adminPinTries: Record<string, { count: number; since: number }> = {};
+async function handleAdminPinCheck(body: any, ip: string) {
+  const key = ip || "unknown";
+  const now = Date.now();
+  const rec = adminPinTries[key];
+  if (rec && now - rec.since < ADMIN_PIN_TRY_WINDOW && rec.count >= ADMIN_PIN_TRY_LIMIT) {
+    return json({ ok: false, message: "Too many tries. Wait a few minutes." }, 429);
+  }
+  const ok = await adminPinOk(body);
+  if (ok) {
+    delete adminPinTries[key];
+    return json({ ok: true });
+  }
+  const next = rec && now - rec.since < ADMIN_PIN_TRY_WINDOW ? rec : { count: 0, since: now };
+  next.count++;
+  adminPinTries[key] = next;
+  return json({ ok: false, message: "Wrong admin PIN." }, 401);
 }
 
 async function insertNotifications(rows: any[]): Promise<number> {
@@ -852,6 +877,12 @@ async function getSecurityPin(type: string): Promise<string> {
   if (!fallback) throw new Error("Unknown security option.");
   const rows = await sbSafe(`site_security?key=eq.${encodeURIComponent(key)}&select=value`);
   const stored = Array.isArray(rows) && rows[0] ? String(rows[0].value || "") : "";
+  /* the old SQL seed saved the login PIN as 114477; the real test PIN is
+     112233, so move that old default once and use 112233 from now on */
+  if (key === "login_pin" && stored === "114477" && fallback === "112233") {
+    try { await setSecurityPin(key, fallback); } catch (e) { console.error("login_pin repair failed:", e); }
+    return fallback;
+  }
   return stored || fallback;
 }
 
@@ -897,10 +928,12 @@ async function handleSecurityUpdate(body: any, ip: string) {
   return json({ ok: true, message: "PIN updated." });
 }
 
-// public: current PIN values, so the site gates follow what the admin saved
+// public: the three game-side PINs, so those gates follow what the admin
+// saved. The Admin Panel PIN is a secret and is never returned here.
+const PUBLIC_PIN_TYPES = ["hot_takes_pin", "game_pin", "login_pin"];
 async function handleSecurityPins() {
   const pins: Record<string, string> = {};
-  for (const type of Object.keys(SECURITY_DEFAULT_PINS)) {
+  for (const type of PUBLIC_PIN_TYPES) {
     try {
       pins[type] = await getSecurityPin(type);
     } catch {
@@ -976,10 +1009,16 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, message: "New-card alert failed." }, 502);
     }
   }
+  if (body.action === "admin-pin-check") {
+    try { return await handleAdminPinCheck(body, ip); } catch (e) {
+      console.error("admin-pin-check failed:", e);
+      return json({ ok: false, message: "Could not check the PIN." }, 502);
+    }
+  }
   if (body.action === "security-pins") {
     try { return await handleSecurityPins(); } catch (e) {
       console.error("security-pins failed:", e);
-      return json({ ok: false, pins: SECURITY_DEFAULT_PINS }, 502);
+      return json({ ok: false }, 502);
     }
   }
   if (body.action === "security-verify") {

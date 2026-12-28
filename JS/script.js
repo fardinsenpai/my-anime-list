@@ -9543,17 +9543,37 @@ function pinKey(inp, e, idx) {
   }
 }
 
+var _legacyPinChecking = false;
 function checkAdminPin() {
+  if (_legacyPinChecking) return;
   var pin = '';
-  document.querySelectorAll('#adminPinScreen input').forEach(function(inp) { pin += inp.value; });
-  var liveAdminPin = window.FardinPins ? window.FardinPins.get('admin_pin', ADMIN_PIN) : ADMIN_PIN;
-  if (pin === liveAdminPin) {
+  var inputs = document.querySelectorAll('#adminPinScreen input');
+  inputs.forEach(function(inp) { pin += inp.value; });
+  var errBox = document.getElementById('adminPinError');
+  function deny(text) {
+    if (errBox) { errBox.textContent = text || '✕ ACCESS DENIED'; errBox.style.display = 'block'; }
+    inputs.forEach(function(inp) { inp.value = ''; });
+    var first = document.getElementById('adminPinInput');
+    if (first) first.focus();
+  }
+  if (pin.length < 4) { deny(); return; }
+  /* the Admin Panel PIN is checked by the Edge Function, never here */
+  if (!window.FardinPins || typeof window.FardinPins.verifyAdmin !== 'function') {
+    deny('✕ Could not check the PIN. Reload the page.');
+    return;
+  }
+  _legacyPinChecking = true;
+  window.FardinPins.verifyAdmin(pin).then(function (ok) {
+    _legacyPinChecking = false;
+    if (!ok) { deny(); return; }
+    if (errBox) errBox.style.display = 'none';
     document.getElementById('adminPinScreen').style.display = 'none';
     document.getElementById('adminDashboard').style.display = 'block';
     initAdminGui();
-  } else {
-    document.getElementById('adminPinError').style.display = 'block';
-  }
+  }).catch(function () {
+    _legacyPinChecking = false;
+    deny('✕ Could not check the PIN. Check your connection.');
+  });
 }
 
 // === GUI ADMIN ===
@@ -13396,7 +13416,15 @@ async function signInLocalTestAccount() {
   } catch (e) {}
   return true;
 }
+/* the test-account PIN box exists only on this computer (localhost / LAN).
+   It must never open on the public site. */
+function isLocalTestHost() {
+  var h = String(location.hostname || '').toLowerCase();
+  return location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1' ||
+    h === '[::1]' || h === '::1' || h === '0.0.0.0' || /^192\.168\.|^10\./.test(h);
+}
 function openLocalTestPin() {
+  if (!isLocalTestHost()) return;
   var old = document.getElementById('lgTestPin');
   if (old && old.parentNode) old.parentNode.removeChild(old);
   var m = document.createElement('div');
@@ -13464,6 +13492,7 @@ function openLocalTestPin() {
       function bindTap(el) {
         if (!el) return;
         el.addEventListener('click', function () {
+          if (!isLocalTestHost()) return;
           taps++;
           if (timer) clearTimeout(timer);
           timer = setTimeout(function () { taps = 0; }, 1100);

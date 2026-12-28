@@ -924,7 +924,25 @@ async function pickCharacter(btn, id) {
 }
 
 // === ADMIN PANEL ===
-const ADMIN_PIN = '114477';
+/* The Admin Panel PIN is checked by the Edge Function (admin-pin-check);
+   it is not stored in this file or fetched from the server. After a good
+   check the PIN stays in this tab (and in localStorage only when
+   "Remember this device" is on), because broadcast / new-card send it back
+   to the Edge Function as the admin proof. */
+var ADMIN_SESSION_PIN = '';
+try {
+  ADMIN_SESSION_PIN = sessionStorage.getItem('fardin_admin_pin') || localStorage.getItem('admin_pin_saved') || '';
+} catch (e) {}
+function saveAdminSessionPin(pin, remember) {
+  ADMIN_SESSION_PIN = String(pin || '');
+  try {
+    if (ADMIN_SESSION_PIN) sessionStorage.setItem('fardin_admin_pin', ADMIN_SESSION_PIN);
+    else sessionStorage.removeItem('fardin_admin_pin');
+    if (remember && ADMIN_SESSION_PIN) localStorage.setItem('admin_pin_saved', ADMIN_SESSION_PIN);
+    else localStorage.removeItem('admin_pin_saved');
+  } catch (e) {}
+}
+function adminPinValue() { return ADMIN_SESSION_PIN || ''; }
 const GITHUB_OWNER = 'fardinsenpai';
 const GITHUB_REPO = 'my-anime-list';
 const GITHUB_BRANCH = 'main';
@@ -950,10 +968,10 @@ function openAdmin() {
   var o = document.getElementById('adminOverlay');
   if (o) {
     o.classList.add('open');
-    // Skip PIN screen if remembered and PAT is saved
+    // Skip PIN screen if remembered and PAT is saved and the PIN was kept
     var remembered = false;
     try { remembered = localStorage.getItem('admin_pin_remembered') === 'true'; } catch (e) {}
-    if (remembered && getPat()) {
+    if (remembered && getPat() && ADMIN_SESSION_PIN) {
       document.getElementById('adminPinScreen').style.display = 'none';
       document.getElementById('adminPinError').style.display = 'none';
       document.getElementById('adminDashboard').style.display = 'block';
@@ -1388,7 +1406,7 @@ function initNotifyTab() {
     }
     btn.disabled = true;
     if (status) status.textContent = 'Sending broadcast…';
-    nc.broadcastAdminNotification(resolved.text, resolved.cardNumber, _notifyTurnToken, (window.FardinPins ? window.FardinPins.get('admin_pin', ADMIN_PIN) : ADMIN_PIN)).then(function (r) {
+    nc.broadcastAdminNotification(resolved.text, resolved.cardNumber, _notifyTurnToken, adminPinValue()).then(function (r) {
       btn.disabled = false;
       if (r && r.ok) {
         if (status) status.textContent = 'Broadcast sent to ' + (r.count || 0) + ' account(s).';
@@ -1490,6 +1508,11 @@ function openSecurityModal(pinType, label) {
       if (j && j.ok) {
         status.style.color = '#00ff41';
         status.textContent = j.message || 'PIN updated.';
+        if (pinType === 'admin_pin') {
+          var rememberPin = false;
+          try { rememberPin = localStorage.getItem('admin_pin_remembered') === 'true'; } catch (e) {}
+          saveAdminSessionPin(next, rememberPin);
+        }
         try { if (window.FardinPins) window.FardinPins.refresh(); } catch (e) {}
         setTimeout(close, 900);
       } else {
@@ -3313,7 +3336,7 @@ async function commitAddAnime() {
       /* Notify every signed-in account about the new card (DB + Realtime). */
       try {
         if (window.fardinNotificationCenter && typeof window.fardinNotificationCenter.notifyNewCard === 'function') {
-          window.fardinNotificationCenter.notifyNewCard(nextId, title, (window.FardinPins ? window.FardinPins.get('admin_pin', ADMIN_PIN) : ADMIN_PIN)).then(function (r) {
+          window.fardinNotificationCenter.notifyNewCard(nextId, title, adminPinValue()).then(function (r) {
             var st = document.getElementById('notifySentStatus');
             if (st && r && r.ok) {
               st.style.display = '';
@@ -3741,36 +3764,52 @@ function renderNotesTab() {
    BOOT — the PIN gate. The PIN sits on a full-screen gate, so a correct
    PIN has to hide the gate as well as the PIN screen.
    ══════════════════════════════════════════════════════════════════════ */
+var _adminPinChecking = false;
 function checkAdminPin() {
+  if (_adminPinChecking) return;
   var inputs = document.querySelectorAll('#adminPinScreen input');
   var pin = '';
   inputs.forEach(function (inp) { pin += inp.value; });
-
-  var expectedAdminPin = window.FardinPins ? window.FardinPins.get('admin_pin', ADMIN_PIN) : ADMIN_PIN;
-  if (pin !== expectedAdminPin) {
-    document.getElementById('adminPinError').style.display = 'block';
+  var errBox = document.getElementById('adminPinError');
+  function resetInputs(text) {
+    if (errBox) { errBox.textContent = text || '✕ ACCESS DENIED'; errBox.style.display = 'block'; }
     inputs.forEach(function (inp) { inp.value = ''; });
     var first = document.getElementById('adminPinInput');
     if (first) first.focus();
+  }
+  if (pin.length < 4) { resetInputs(); return; }
+  if (!window.FardinPins || typeof window.FardinPins.verifyAdmin !== 'function') {
+    resetInputs('✕ Could not check the PIN. Reload the page.');
     return;
   }
-
-  document.getElementById('adminPinError').style.display = 'none';
-  try {
+  _adminPinChecking = true;
+  if (errBox) { errBox.textContent = '▸ CHECKING…'; errBox.style.display = 'block'; }
+  window.FardinPins.verifyAdmin(pin).then(function (ok) {
+    _adminPinChecking = false;
+    if (!ok) { resetInputs(); return; }
+    if (errBox) errBox.style.display = 'none';
     var rememberChk = document.getElementById('adminRememberPin');
-    if (rememberChk && rememberChk.checked) localStorage.setItem('admin_pin_remembered', 'true');
-    else localStorage.removeItem('admin_pin_remembered');
-  } catch (e) {}
-  document.getElementById('pinGate').style.display = 'none';
-  document.getElementById('adminDashboard').style.display = 'block';
-  paintPatStatus();
-  initAdminGui();
+    var remember = !!(rememberChk && rememberChk.checked);
+    try {
+      if (remember) localStorage.setItem('admin_pin_remembered', 'true');
+      else localStorage.removeItem('admin_pin_remembered');
+    } catch (e) {}
+    saveAdminSessionPin(pin, remember);
+    document.getElementById('pinGate').style.display = 'none';
+    document.getElementById('adminDashboard').style.display = 'block';
+    paintPatStatus();
+    initAdminGui();
+  }).catch(function () {
+    _adminPinChecking = false;
+    resetInputs('✕ Could not check the PIN. Check your connection.');
+  });
 }
 
 // the ⏻ LOCK button: forget the "remember me" flag first, otherwise the
 // reload would skip the PIN gate again
 function lockAdmin() {
   try { localStorage.removeItem('admin_pin_remembered'); } catch (e) {}
+  saveAdminSessionPin('', false);
   location.reload();
 }
 
@@ -4473,7 +4512,7 @@ AD_REPLY = adReplyLoad();
     if (!ok) { if (retry) retry.style.display = 'inline-block'; return; }
     var remembered = false;
     try { remembered = localStorage.getItem('admin_pin_remembered') === 'true'; } catch (e) {}
-    if (remembered && getPat()) { skipPin(); return; }
+    if (remembered && getPat() && ADMIN_SESSION_PIN) { skipPin(); return; }
     revealPin();
   });
 
@@ -4483,7 +4522,7 @@ AD_REPLY = adReplyLoad();
       if (!ok) { retry.style.display = 'inline-block'; return; }
       var remembered = false;
       try { remembered = localStorage.getItem('admin_pin_remembered') === 'true'; } catch (e) {}
-      if (remembered && getPat()) { skipPin(); return; }
+      if (remembered && getPat() && ADMIN_SESSION_PIN) { skipPin(); return; }
       revealPin();
     });
   });
