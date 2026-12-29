@@ -1025,6 +1025,28 @@ async function handleSecurityPins() {
   return json({ ok: true, pins });
 }
 
+// ------------------------------------------------- 9. sync telegram webhook
+// Re-registers the bot webhook with the secret and allowed updates
+// ["callback_query", "message"]. Without "message", Telegram does not send the
+// admin's Reply messages to this function, so chat replies never arrive.
+async function handleWebhookSync(body: any) {
+  if (!(await adminPinOk(body))) return json({ ok: false, message: "Wrong admin PIN." }, 401);
+  const token = env("TELEGRAM_BOT_TOKEN");
+  if (!token) return json({ ok: false, message: "TELEGRAM_BOT_TOKEN is not set." }, 503);
+  const base = env("SUPABASE_URL").replace(/\/+$/, "");
+  const url = `${base}/functions/v1/challenge-admin`;
+  const secret = env("TELEGRAM_WEBHOOK_SECRET");
+  const payload: Record<string, unknown> = {
+    url,
+    allowed_updates: ["callback_query", "message"],
+    drop_pending_updates: false,
+  };
+  if (secret) payload.secret_token = secret;
+  const set = await tgCall("setWebhook", payload);
+  const info = await tgCall("getWebhookInfo", {});
+  return json({ ok: !!(set && set.ok), set, info: info && info.result ? info.result : info });
+}
+
 // --------------------------------------------------------------------- main
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -1107,6 +1129,12 @@ Deno.serve(async (req: Request) => {
     try { return await handleSecurityVerify(body, ip); } catch (e) {
       console.error("security-verify failed:", e);
       return json({ ok: false, message: "Verification failed." }, 502);
+    }
+  }
+  if (body.action === "webhook-sync") {
+    try { return await handleWebhookSync(body); } catch (e) {
+      console.error("webhook-sync failed:", e);
+      return json({ ok: false, message: "Webhook sync failed." }, 502);
     }
   }
   if (body.action === "security-update") {

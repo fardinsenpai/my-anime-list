@@ -69,7 +69,7 @@ values above:
 curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
   -d "url=https://ldzlefdklcgvqcbqibtt.supabase.co/functions/v1/challenge-admin" \
   -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>" \
-  -d "allowed_updates=[\"callback_query\"]"
+  -d "allowed_updates=[\"callback_query\",\"message\"]"
 ```
 
 Check it with:
