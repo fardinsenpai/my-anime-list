@@ -1,0 +1,58 @@
+/* ============================================================
+   FARDIN PIN PAD — shared numeric keypad + Show PIN toggle
+   Works with single-field PIN inputs and 6 single-digit cells.
+   ============================================================ */
+.pinpad-ui {
+  --pp-accent: #00f2fe;
+  width: 100%;
+  margin: 10px 0 12px;
+  font-family: 'Orbitron', 'Rajdhani', monospace;
+  box-sizing: border-box;
+}
+.pinpad-ui.pp-green { --pp-accent: #00ff41; }
+.pinpad-ui.pp-gold { --pp-accent: #ffd700; }
+.pinpad-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+.pinpad-show {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--pp-accent);
+  background: rgba(0, 0, 0, .45);
+  color: var(--pp-accent);
+  font: 700 10px 'Orbitron', sans-serif; letter-spacing: .8px;
+  opacity: .82;
+  transition: opacity .15s ease, background .15s ease;
+}
+.pinpad-show:hover, .pinpad-show[aria-pressed="true"] { opacity: 1; background: rgba(0, 0, 0, .7); }
+.pinpad-show .pp-eye { font-size: 12px; line-height: 1; }
+.pinpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-width: 260px;
+  margin: 0 auto;
+  touch-action: manipulation;
+  user-select: none;
+}
+.pinpad-key {
+  min-height: 44px;
+  padding: 8px 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02));
+  color: #f2fcff;
+  font: 800 17px 'Orbitron', sans-serif;
+  cursor: pointer;
+  transition: transform .1s ease, border-color .15s ease, background .15s ease;
+}
+.pinpad-key:hover { border-color: var(--pp-accent); }
+.pinpad-key:active { transform: scale(.94); background: rgba(0, 0, 0, .5); }
+.pinpad-key.pp-fn { font-size: 12px; color: var(--pp-accent); }
+.pinpad-key.pp-zero { grid-column: auto; }
+@media (max-width: 420px) {
+  .pinpad-key { min-height: 40px; font-size: 16px; }
+  .pinpad-grid { max-width: 100%; }
+}

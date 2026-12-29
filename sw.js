@@ -11,7 +11,7 @@
    - API calls (AI chat, Supabase, AniList) always go live; when offline the
      existing local fallbacks keep the site usable.
    ========================================================================== */
-var VERSION = 'fardin-hub-v184';
+var VERSION = 'fardin-hub-v185';
 var IMG_VERSION = 'fardin-img-v1';
 var CORE = [
   './',
@@ -82,7 +82,17 @@ var CORE = [
   './HTML/terms.html',
   './HTML/admin.html',
   './CSS/admin.css',
-  './JS/admin.js'
+  './JS/admin.js',
+  './CSS/pin-pad.css',
+  './JS/pin-pad.js',
+  './JS/howto-anim.js',
+  './CSS/journey.css',
+  './JS/journey.js',
+  './HTML/start-journey.html',
+  './Data/journey-anime.json',
+  './CSS/chat-admin.css',
+  './JS/chat-admin.js',
+  './HTML/chat-admin.html'
 ];
 
 /* Versioned URLs (script.js?v=...) must still find the unversioned copy

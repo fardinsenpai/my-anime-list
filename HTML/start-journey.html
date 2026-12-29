@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <script>
+    /* SPA Base Path Handler (same rule as index.html) */
+    (function () {
+      var h = location.hostname;
+      var p = location.pathname;
+      var isLocal = h === 'localhost' || h === '127.0.0.1' || !h;
+      var base = '/';
+      if (p === '/my-anime-list' || p.indexOf('/my-anime-list/') === 0) {
+        base = '/my-anime-list/';
+      } else if (!isLocal) {
+        if (/\.github\.io$/i.test(h)) {
+          var m = p.match(/^\/([^\/]+)/);
+          if (m) base = '/' + m[1] + '/';
+        }
+      }
+      document.write('<base href="' + base + '">');
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Start Your Anime Journey · Fardin's Anime Hub</title>
+  <link rel="icon" type="image/png" href="Assets/logo-2.png"/>
+  <meta name="theme-color" content="#04060a"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="CSS/journey.css?v=202612290001"/>
+</head>
+<body class="jr-body">
+  <header class="jr-top">
+    <img class="jr-top-logo" src="Assets/logo.png" alt="Fardin's Anime Hub logo"/>
+    <div class="jr-top-title">START YOUR <span>ANIME JOURNEY</span></div>
+    <a class="jr-back" href="index.html">← Home</a>
+  </header>
+
+  <main class="jr-main">
+    <div class="jr-progress" id="jrProgress" hidden>
+      <span class="jr-dot" data-dot="1">1</span>
+      <span class="jr-dot-line"></span>
+      <span class="jr-dot" data-dot="2">2</span>
+      <span class="jr-dot-line"></span>
+      <span class="jr-dot" data-dot="3">3</span>
+    </div>
+
+    <!-- INTRO -->
+    <section class="jr-panel on" id="jrPanelIntro">
+      <div class="jr-intro">
+        <span class="jr-kicker">PERSONAL ANIME FINDER</span>
+        <h1 class="jr-hero">Start Your Anime Journey</h1>
+        <p class="jr-hero-sub">
+          Not sure what to watch next? Answer two small questions and we will find
+          the anime that fits your taste. We look at your favourite genre and how
+          long a story you want, then show your best matches from Fardin's list.
+        </p>
+        <button type="button" class="jr-cta" id="jrStart">▶ Start</button>
+        <div class="jr-intro-points">
+          <div class="jr-intro-point"><b>1 · GENRE</b><span>Pick the genre you like most. See why it fits you and what it covers.</span></div>
+          <div class="jr-intro-point"><b>2 · LENGTH</b><span>Choose Big, Medium or Short. You decide how long the journey is.</span></div>
+          <div class="jr-intro-point"><b>3 · MATCHES</b><span>Get your matches, filter them, and press Watch Now on any card.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 1 · GENRE -->
+    <section class="jr-panel" id="jrPanelGenre">
+      <div class="jr-step-head">
+        <div class="jr-step-no">STEP 1 OF 3</div>
+        <h2 class="jr-step-title">What kind genre you like most?</h2>
+        <p class="jr-step-sub">Tap one genre to see why it fits you and the kind of anime it covers.</p>
+      </div>
+      <div class="jr-genres" id="jrGenres"></div>
+      <div class="jr-genre-detail" id="jrGenreDetail"></div>
+      <div class="jr-actions">
+        <button type="button" class="jr-btn jr-btn--ghost" id="jrBackIntro">← Back</button>
+        <button type="button" class="jr-btn jr-btn--go" id="jrGenreNext" disabled>Next: Length →</button>
+      </div>
+    </section>
+
+    <!-- STEP 2 · LENGTH -->
+    <section class="jr-panel" id="jrPanelLength">
+      <div class="jr-step-head">
+        <div class="jr-step-no">STEP 2 OF 3</div>
+        <h2 class="jr-step-title">How long should your anime be?</h2>
+        <p class="jr-step-sub">Pick a size. You can change the filter again on the result page.</p>
+      </div>
+      <div class="jr-lengths" id="jrLengths"></div>
+      <div class="jr-actions">
+        <button type="button" class="jr-btn jr-btn--ghost" id="jrBackGenre">← Back</button>
+        <button type="button" class="jr-btn jr-btn--go" id="jrLengthNext" disabled>Show my matches →</button>
+      </div>
+    </section>
+
+    <!-- STEP 3 · MATCHES -->
+    <section class="jr-panel" id="jrPanelResult">
+      <div class="jr-step-head">
+        <div class="jr-step-no">STEP 3 OF 3</div>
+        <h2 class="jr-step-title">Your anime matches</h2>
+        <p class="jr-step-sub">Filter by genre or length. Press Watch Now to pick a streaming site.</p>
+      </div>
+      <div class="jr-result-head">
+        <div class="jr-summary" id="jrSummary"></div>
+        <button type="button" class="jr-btn jr-btn--ghost" id="jrRestart">↻ Start over</button>
+      </div>
+      <div class="jr-filters" id="jrFilters">
+        <div class="jr-filter-row" id="jrFilterGenres"></div>
+        <div class="jr-filter-row" id="jrFilterLengths"></div>
+      </div>
+      <div class="jr-grid" id="jrGrid"></div>
+      <div class="jr-actions">
+        <button type="button" class="jr-btn jr-btn--ghost" id="jrBackLength">← Change length</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Watch Now modal -->
+  <div class="jr-modal" id="jrWatchModal" aria-hidden="true">
+    <div class="jr-modal-box" role="dialog" aria-modal="true" aria-labelledby="jrWatchTitle">
+      <div class="jr-modal-head">
+        <b>SELECT A SERVER</b>
+        <button type="button" class="jr-modal-x" id="jrWatchClose" aria-label="Close">✕</button>
+      </div>
+      <div class="jr-modal-title" id="jrWatchTitle"></div>
+      <div class="jr-sites" id="jrSites"></div>
+    </div>
+  </div>
+
+  <script src="JS/watch-links.js?v=202612290001"></script>
+  <script src="JS/journey.js?v=202612290001"></script>
+</body>
+</html>

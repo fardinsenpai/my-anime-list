@@ -793,6 +793,86 @@
       var game = games().find(function (g) { return g.key === key; });
       return game ? game.title : key;
     }
+    /* ---------- themed game picker (logo + game name, neon dark) ---------- */
+    function gameByKey(key) {
+      return games().find(function (g) { return g.key === key; }) || null;
+    }
+    function gameLogo(g, cls) {
+      return '<span class="ag-gp-logo ' + (cls || '') + '" aria-hidden="true">' + ((g && (g.svg || '')) || '') + '</span>';
+    }
+    function ensurePickerDocClose() {
+      if (window.__agGpDocClose) return;
+      window.__agGpDocClose = true;
+      document.addEventListener('click', function () {
+        Array.prototype.forEach.call(document.querySelectorAll('.ag-gp.is-open'), function (el) {
+          el.classList.remove('is-open');
+          var p = el.querySelector('.ag-gp-pop'); if (p) p.hidden = true;
+          var b = el.querySelector('.ag-gp-btn'); if (b) b.setAttribute('aria-expanded', 'false');
+        });
+      });
+    }
+    function gamePickerHtml(attrs, selectedKey) {
+      ensurePickerDocClose();
+      var list = games();
+      var cur = gameByKey(selectedKey) || list[0] || { key: selectedKey || 'card', title: 'Game' };
+      var disabled = /data-disabled="1"/.test(attrs || '');
+      return '<div class="ag-gp' + (disabled ? ' is-disabled' : '') + '" ' + (attrs || '') +
+          ' data-value="' + esc(cur.key) + '" data-title="' + esc(cur.title) + '">' +
+        '<button type="button" class="ag-gp-btn" aria-haspopup="listbox" aria-expanded="false"' + (disabled ? ' disabled' : '') + '>' +
+          gameLogo(cur) +
+          '<span class="ag-gp-name">' + esc(cur.title) + '</span>' +
+          '<span class="ag-gp-caret">▾</span>' +
+        '</button>' +
+        '<div class="ag-gp-pop" role="listbox" hidden>' +
+          '<div class="ag-gp-pop-head">PICK A GAME</div>' +
+          list.map(function (g) {
+            return '<button type="button" class="ag-gp-opt' + (g.key === cur.key ? ' on' : '') + '" data-key="' + esc(g.key) + '" role="option">' +
+              gameLogo(g) +
+              '<span class="ag-gp-txt"><b>' + esc(g.title) + '</b><small>' + esc(g.tag || '') + '</small></span>' +
+              '<span class="ag-gp-tick">✓</span>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+    }
+    function pickerValue(el) {
+      return el ? String(el.getAttribute('data-value') || '') : '';
+    }
+    function bindGamePicker(el, onChange) {
+      if (!el) return;
+      ensurePickerDocClose();
+      var btn = el.querySelector('.ag-gp-btn');
+      var pop = el.querySelector('.ag-gp-pop');
+      if (!btn || !pop) return;
+      btn.onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        if (el.classList.contains('is-disabled')) return;
+        Array.prototype.forEach.call(document.querySelectorAll('.ag-gp.is-open'), function (o) {
+          if (o === el) return;
+          o.classList.remove('is-open');
+          var p = o.querySelector('.ag-gp-pop'); if (p) p.hidden = true;
+          var b = o.querySelector('.ag-gp-btn'); if (b) b.setAttribute('aria-expanded', 'false');
+        });
+        var open = pop.hidden;
+        pop.hidden = !open;
+        el.classList.toggle('is-open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+      Array.prototype.forEach.call(el.querySelectorAll('.ag-gp-opt'), function (opt) {
+        opt.onclick = function (e) {
+          e.preventDefault(); e.stopPropagation();
+          var key = opt.getAttribute('data-key');
+          var g = gameByKey(key);
+          el.setAttribute('data-value', key);
+          el.setAttribute('data-title', g ? g.title : key);
+          var nameEl = el.querySelector('.ag-gp-name'); if (nameEl) nameEl.textContent = g ? g.title : key;
+          var logoEl = el.querySelector('.ag-gp-btn .ag-gp-logo'); if (logoEl && g) logoEl.innerHTML = g.svg || '';
+          Array.prototype.forEach.call(el.querySelectorAll('.ag-gp-opt'), function (o) { o.classList.toggle('on', o === opt); });
+          pop.hidden = true; el.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false');
+          if (typeof onChange === 'function') onChange(key);
+        };
+      });
+    }
     function orderReadout() {
       var keys = roomGameKeys(row);
       var mode = row.room_mode || 'single';
@@ -842,7 +922,7 @@
             : 'Extra players beyond the player count join as Spectators.') +
         '</div>';
       if (mode === 'single') {
-        return html + '<label class="ag-room-label">Next game<select id="agRoomGame">' + options(games(), row.game_key) + '</select></label>';
+        return html + '<div class="ag-room-label">Next game' + gamePickerHtml('id="agRoomGame"', row.game_key) + '</div>';
       }
       if (mode === 'series') {
         return html +
@@ -852,19 +932,17 @@
           '</select></label>' +
           '<div class="ag-room-mode-readout">Select exactly ' + esc(String(size)) + ' games; they play in listed order.</div>' +
           '<div class="ag-room-game-picks">' + games().map(function (g) {
-            return '<label><input type="checkbox" data-room-game="' + esc(g.key) + '"' +
-              (keys.indexOf(g.key) !== -1 ? ' checked' : '') + '> ' + esc(g.title) + '</label>';
+            return '<label class="ag-room-game-pick"><input type="checkbox" data-room-game="' + esc(g.key) + '"' +
+              (keys.indexOf(g.key) !== -1 ? ' checked' : '') + '>' +
+              gameLogo(g) + '<span class="ag-gp-pick-name">' + esc(g.title) + '</span></label>';
           }).join('') + '</div>';
       }
       var auto = row.tournament_auto !== false;
       var slotHtml = '';
       for (var slot = 0; slot < size; slot++) {
         var selected = keys[slot] || ((games()[slot % Math.max(1, games().length)] || {}).key || '');
-        slotHtml += '<label class="ag-room-label">Game ' + (slot + 1) +
-          '<select data-room-slot="' + slot + '"' + (auto ? ' disabled' : '') + '>' +
-          games().map(function (g) {
-            return '<option value="' + esc(g.key) + '"' + (g.key === selected ? ' selected' : '') + '>' + esc(g.title) + '</option>';
-          }).join('') + '</select></label>';
+        slotHtml += '<div class="ag-room-label">Game ' + (slot + 1) +
+          gamePickerHtml('data-room-slot="' + slot + '"' + (auto ? ' data-disabled="1"' : ''), selected) + '</div>';
       }
       return html +
         '<label class="ag-room-label">Tournament length<select id="agRoomSeriesSize">' +
@@ -934,7 +1012,10 @@
     var renderRetry = null;
     function selectPopupOpen() {
       var active = document.activeElement;
-      return !!(active && active.tagName === 'SELECT' && ov.node.contains(active));
+      if (active && active.tagName === 'SELECT' && ov.node.contains(active)) return true;
+      /* themed game picker open: hold the poll so the list stays open */
+      if (ov.node.querySelector && ov.node.querySelector('.ag-gp.is-open')) return true;
+      return false;
     }
     function scheduleRender() {
       if (selectPopupOpen()) {
@@ -1027,12 +1108,13 @@
         };
       });
       var sel = ov.node.querySelector('#agRoomGame');
-      if (sel) sel.onchange = function () {
-        row.game_key = sel.value;
+      if (sel) bindGamePicker(sel, function (val) {
+        if (!val) return;
+        row.game_key = val;
         row.game_keys = [row.game_key];
         persistLobby({ game_key: row.game_key, game_keys: row.game_keys });
         broadcast({ type: 'state', room: publicRoom(row) });
-      };
+      });
       var mode = ov.node.querySelector('#agRoomMode');
       if (mode) mode.onchange = function () {
         row.room_mode = mode.value;
@@ -1110,9 +1192,9 @@
         broadcast({ type: 'state', room: publicRoom(row) });
         render();
       };
-      Array.prototype.forEach.call(ov.node.querySelectorAll('[data-room-slot]'), function (select) {
-        select.onchange = function () {
-          var picks = Array.prototype.map.call(ov.node.querySelectorAll('[data-room-slot]'), function (el) { return el.value; });
+      Array.prototype.forEach.call(ov.node.querySelectorAll('[data-room-slot]'), function (slotEl) {
+        bindGamePicker(slotEl, function () {
+          var picks = Array.prototype.map.call(ov.node.querySelectorAll('[data-room-slot]'), function (el) { return pickerValue(el); });
           row.tournament_auto = false;
           row.game_keys = picks;
           row.game_key = picks[0] || row.game_key;
@@ -1121,7 +1203,7 @@
           persistLobby({ tournament_auto: false, game_keys: picks, game_key: row.game_key });
           broadcast({ type: 'state', room: publicRoom(row) });
           render();
-        };
+        });
       });
       Array.prototype.forEach.call(ov.node.querySelectorAll('[data-room-game]'), function (checkbox) {
         checkbox.onchange = function () {

@@ -980,6 +980,9 @@ function openAdmin() {
       document.querySelectorAll('#adminPinScreen input').forEach(function(inp) { inp.value = ''; });
       document.getElementById('adminPinError').style.display = 'none';
       document.getElementById('adminPinScreen').style.display = 'block';
+      var pinRow = document.querySelector('#adminPinScreen > div');
+      var pinPad = pinRow && pinRow.nextElementSibling;
+      if (pinPad && pinPad.classList && pinPad.classList.contains('pinpad-ui')) pinPad.style.display = '';
       document.getElementById('adminDashboard').style.display = 'none';
       var first = document.getElementById('adminPinInput');
       if (first) setTimeout(function() { first.focus(); }, 100);
@@ -1461,6 +1464,15 @@ function openSecurityModal(pinType, label) {
   document.getElementById('secCloseBtn').onclick = close;
   document.getElementById('secCancelBtn').onclick = close;
   var secTurnHost = document.getElementById('secTurnstile');
+  if (window.FardinPinPad) {
+    try {
+      var secBox = m.firstElementChild;
+      window.FardinPinPad.enhance(
+        [document.getElementById('secCurrentPin'), document.getElementById('secNewPin'), document.getElementById('secConfirmPin')],
+        { mount: secBox, before: secTurnHost, accent: 'green' }
+      );
+    } catch (e) {}
+  }
   var secStatusEl = document.getElementById('secStatus');
   loadNotifyTurnstile(function () {
     if (!window.turnstile) {
@@ -4496,6 +4508,8 @@ AD_REPLY = adReplyLoad();
     if (chk) chk.checked = remembered;
     var screen = document.getElementById('adminPinScreen');
     if (screen) screen.style.display = 'flex';
+    var pinUi = screen && screen.nextElementSibling;
+    if (pinUi && pinUi.classList && pinUi.classList.contains('pinpad-ui')) pinUi.style.display = '';
     var first = document.getElementById('adminPinInput');
     if (first) first.focus();
   }

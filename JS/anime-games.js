@@ -669,7 +669,10 @@
   };
 
   var GAME_BY_KEY = {};
-  GAMES.forEach(function (g) { GAME_BY_KEY[g.key] = g; });
+  GAMES.forEach(function (g) {
+    g.svg = GAME_ICONS[g.key] || '';
+    GAME_BY_KEY[g.key] = g;
+  });
   /* These need a second player. Everything else can be played alone, so its
      primary button is labelled Solo Play instead of Play with Bot. */
   var TWO_PLAYER_GAMES = {
@@ -1235,6 +1238,31 @@
     showStep(0);
   }
 
+  /* ── score normalization: inflated point scales -> 10-point scale ──
+     Audit result: Rune Grid & Tenfold Pair Seal scored up to 500, Fate Dice
+     up to 450 and Stampede Surge up to 1000 points per run. They now finish
+     on a 10-point scale. Cloud rows and hooks stay the same: old rows are
+     converted on read by their legacy max, new rows are saved as x/10. */
+  var SCORE_TEN_SCALE = { stampede: 1000, runegrid: 500, tenfold: 500, fatedice: 450 };
+  function toTenScale(key, score, max) {
+    var legacy = SCORE_TEN_SCALE[key];
+    if (!legacy) return { score: Number(score) || 0, max: Number(max) || 5 };
+    var s = Math.max(0, Number(score) || 0);
+    var m = Number(max) || 0;
+    /* already on the 10-point scale */
+    if (m <= 10) return { score: Math.round(Math.min(10, s) * 10) / 10, max: 10 };
+    return { score: Math.round(Math.max(0, Math.min(1, s / m)) * 100) / 10, max: 10 };
+  }
+  function normRowScore(r) {
+    if (!r) return 0;
+    var key = r.game_key, legacy = SCORE_TEN_SCALE[key];
+    var s = Math.max(0, Number(r.score) || 0);
+    if (!legacy) return s;
+    var oldMax = Number(r.max_score) || 0;
+    if (s <= 10 && oldMax && oldMax <= 10) return s;   /* new row: already x/10 */
+    return toTenScale(key, s, oldMax > 10 ? oldMax : legacy).score;
+  }
+
   /* the board of one game */
   function topScores(gameKey, limit) {
     var n = limit || 3;
@@ -1253,6 +1281,14 @@
             seen[key] = true;
             return true;
           });
+          if (SCORE_TEN_SCALE[gameKey]) {
+            unique = unique.map(function (r) {
+              var c = Object.assign({}, r);
+              c.score = normRowScore(c);
+              c.max_score = 10;
+              return c;
+            }).sort(function (a, b) { return b.score - a.score; });
+          }
           return unique.slice(0, n);
         });
       });
@@ -1281,7 +1317,18 @@
   }
   function allScores() {
     return sb(SCORES + '?select=*&order=score.desc&limit=1000', { method: 'GET' })
-      .then(function (res) { return res.ok ? res.json() : []; }).catch(function () { return []; });
+      .then(function (res) { return res.ok ? res.json() : []; }).catch(function () { return []; })
+      .then(function (rows) {
+        return (rows || []).map(function (r) {
+          if (r && SCORE_TEN_SCALE[r.game_key]) {
+            var c = Object.assign({}, r);
+            c.score = normRowScore(r);
+            c.max_score = 10;
+            return c;
+          }
+          return r;
+        });
+      });
   }
   function overallBoard() {
     return readRemoved().then(function (rm) {
@@ -1912,11 +1959,7 @@
       '</header>' +
       '<div class="ag-howto ag-howto--hub" id="agHowtoBlock" hidden>' +
         '<div class="ag-howto-title">HOW TO PLAY</div>' +
-        '<ol class="ag-howto-list">' +
-          '<li>Sign in to unlock game play.</li>' +
-          '<li>Pick a game - every one of them explains itself before you start.</li>' +
-          '<li>Only a score that breaks into the top three is saved to the cloud.</li>' +
-        '</ol>' +
+        '<div class="ag-howto-anim" id="agHubHowtoAnim"></div>' +
         '<div class="ag-howto-duel"><span class="ag-duel-vs">VS</span><span class="ag-duel-text"><b>Duel games</b> \u2014 play against the bot or invite your friends. The same board works for all of them.</span></div>' +
         '<div class="ag-howto-challenge"><button type="button" class="ag-btn ag-btn--challenge" id="agHubChallengeBtn">\u2694 CHALLENGE ADMIN</button></div>' +
       '</div>' +
@@ -1972,6 +2015,18 @@
       howtoBtn.onclick = function() {
         howtoBlock.hidden = !howtoBlock.hidden;
         howtoBtn.classList.toggle('active', !howtoBlock.hidden);
+        if (!howtoBlock.hidden) {
+          var hubAnim = wrap.querySelector('#agHubHowtoAnim');
+          if (hubAnim && window.FardinHowTo) {
+            window.FardinHowTo.mount(hubAnim, 'hub', { captions: [
+              'Sign in to unlock game play.',
+              'Pick a game - every one of them explains itself before you start.',
+              'Only a score that breaks into the top three is saved to the cloud.'
+            ] });
+          }
+        } else if (window.FardinHowTo) {
+          window.FardinHowTo.stop(howtoBlock);
+        }
       };
     }
     /* one Settings button on the main games page - opens the game-themed profile popup */
@@ -2708,7 +2763,7 @@
       '<div class="ag-howto-modal-box" role="dialog" aria-modal="true" aria-label="How to play ' + esc(g.title) + '">' +
         '<button class="ag-howto-modal-close" aria-label="Close">✕</button>' +
         '<div class="ag-howto-modal-title">HOW TO PLAY · ' + esc(g.title) + '</div>' +
-        '<ol class="ag-howto-modal-list">' + steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+        '<div class="ag-howto-anim ag-howto-anim--modal" id="agHowtoModalAnim"></div>' +
         '<div class="ag-howto-modal-modes"><b>PLAY MODES</b>' +
           '<span>Bot — play against the house AI</span>' +
           '<span>Friend — local two-player pass-and-play</span>' +
@@ -2717,7 +2772,12 @@
         '</div>' +
       '</div>';
     document.body.appendChild(m);
-    function close() { if (m.parentNode) m.parentNode.removeChild(m); }
+    var animHost = m.querySelector('#agHowtoModalAnim');
+    if (animHost && window.FardinHowTo) window.FardinHowTo.mount(animHost, key, { captions: steps });
+    function close() {
+      if (window.FardinHowTo) window.FardinHowTo.stop(m);
+      if (m.parentNode) m.parentNode.removeChild(m);
+    }
     m.querySelector('.ag-howto-modal-close').onclick = close;
     m.addEventListener('click', function (e) { if (e.target === m) close(); });
   }
@@ -2725,7 +2785,7 @@
     var steps = HOWTO[key] || [];
     return '<div class="ag-howto">' +
       '<div class="ag-howto-title">HOW TO PLAY</div>' +
-      '<ol class="ag-howto-list">' + steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+      '<div class="ag-howto-anim" data-howto-anim="' + esc(key) + '"></div>' +
       '<div class="ag-howto-duel"><span class="ag-duel-vs">VS</span><span class="ag-duel-text"><b>Duel games</b> \u2014 play against the bot or invite your friends. The same board works for all of them.</span></div>' +
       '<div class="ag-howto-challenge"><button type="button" class="ag-btn ag-btn--challenge" id="agChallengeAdminBtn">🏆 CHALLENGE ADMIN</button></div>' +
     '</div>';
@@ -2966,6 +3026,10 @@
         modesHtml +
         howToBlock(key) +
       '</div>';
+    var howtoAnimHost = api.stage.querySelector('.ag-howto-anim');
+    if (howtoAnimHost && window.FardinHowTo) {
+      window.FardinHowTo.mount(howtoAnimHost, key, { captions: HOWTO[key] || [] });
+    }
     function playAction(fn) {
       jumpScroll(0);
       askPlayerName(function () { fn(); });
@@ -4674,6 +4738,9 @@
     clearMiniGameTimers();
     var g = GAME_BY_KEY[key];
     max = max || 5;
+    /* every big-scale game reports on the 10-point scale */
+    var ten = toTenScale(key, score, max);
+    score = ten.score; max = ten.max;
     if (roomSeries && roomSeries.currentKey === key) {
       finishRoomSeries(key, score, wrap, max, history);
       return;
@@ -4712,6 +4779,9 @@
     var best = '–';
     try {
       var raw = JSON.parse(localStorage.getItem('ag_best_' + key) || 'null');
+      if (raw && SCORE_TEN_SCALE[key] && Number(raw.score) > 10) {
+        raw.score = toTenScale(key, raw.score, SCORE_TEN_SCALE[key]).score;
+      }
       if (!raw || score > raw.score) {
         raw = { score: score, name: player ? player.name : '' };
         localStorage.setItem('ag_best_' + key, JSON.stringify(raw));
@@ -7143,10 +7213,11 @@
         });
       }
       function renderHud() {
+        var shown = toTenScale('runegrid', score, MAX_SCORE).score;
         var s = body.querySelector('#runeScore');
-        if (s) s.textContent = String(score);
+        if (s) s.textContent = String(shown);
         var st = body.querySelector('#runeStatus');
-        if (st) st.textContent = 'Score ' + score + ' · Streak ' + streak + ' · Place all 3 rune pieces';
+        if (st) st.textContent = 'Score ' + shown + ' · Streak ' + streak + ' · Place all 3 rune pieces';
       }
       function measure() {
         if (!boardEl) return;
@@ -7288,7 +7359,7 @@
           '<div class="ag-pk-banner">' +
             '<div class="ag-pk-banner-title">NO MOVES LEFT</div>' +
             '<div class="ag-pk-banner-sub">No remaining rune piece fits the 9×9 board.</div>' +
-            '<div class="ag-pk-banner-score">' + score + ' / ' + MAX_SCORE + '</div>' +
+            '<div class="ag-pk-banner-score">' + toTenScale('runegrid', score, MAX_SCORE).score + ' / 10</div>' +
           '</div>';
         ctx.later(function () { ctx.finish(score, MAX_SCORE); }, 900);
       }
@@ -7394,7 +7465,7 @@
         var grid = body.querySelector('#tenBoard');
         if (grid) grid.innerHTML = cells;
         var st = body.querySelector('.ag-pk-status');
-        if (st) st.textContent = 'Score ' + score + ' · Add Numbers ' + charges + '/5' + (hintPair ? ' · Hint: two glowing tiles match' : '');
+        if (st) st.textContent = 'Score ' + toTenScale('tenfold', score, MAX_SCORE).score + ' · Add Numbers ' + charges + '/5' + (hintPair ? ' · Hint: two glowing tiles match' : '');
         var addBtn = body.querySelector('#tenAdd');
         if (addBtn) {
           addBtn.disabled = charges <= 0;
@@ -7485,7 +7556,7 @@
           '<div class="ag-pk-banner">' +
             '<div class="ag-pk-banner-title">' + (cleared ? 'BOARD CLEARED!' : 'NO PAIRS LEFT') + '</div>' +
             '<div class="ag-pk-banner-sub">' + (cleared ? 'Every seal has been matched.' : remaining + ' tiles remain and no Add Row charge is left.') + '</div>' +
-            '<div class="ag-pk-banner-score">' + api.score + ' / ' + MAX_SCORE + '</div>' +
+            '<div class="ag-pk-banner-score">' + toTenScale('tenfold', api.score, MAX_SCORE).score + ' / 10</div>' +
           '</div>';
         ctx.later(function () { ctx.finish(api.score, MAX_SCORE); }, 900);
       }
@@ -7660,7 +7731,7 @@
           '<div class="ag-pk-banner">' +
             '<div class="ag-pk-banner-title">SCROLL COMPLETE</div>' +
             '<div class="ag-pk-banner-sub">Upper ' + upper + (upper >= 63 ? ' (+35 bonus)' : '') + ' · Lower ' + lower + '</div>' +
-            '<div class="ag-pk-banner-score">' + api.score + ' / ' + MAX_SCORE + '</div>' +
+            '<div class="ag-pk-banner-score">' + toTenScale('fatedice', api.score, MAX_SCORE).score + ' / 10</div>' +
           '</div>';
         ctx.later(function () { ctx.finish(api.score, MAX_SCORE); }, 950);
       }
@@ -7722,7 +7793,7 @@
         var elHud = body.querySelector('#stampStatus');
         if (elHud) elHud.textContent = msg;
         var sc = body.querySelector('#stampScore');
-        if (sc) sc.textContent = String(score);
+        if (sc) sc.textContent = String(toTenScale('stampede', score, 1000).score);
         var lv = body.querySelector('#stampLives');
         if (lv) lv.textContent = '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives));
       }
@@ -7829,7 +7900,7 @@
       }
       function setHudStatusValue() {
         var sc = body.querySelector('#stampScore');
-        if (sc) sc.textContent = String(score);
+        if (sc) sc.textContent = String(toTenScale('stampede', score, 1000).score);
         var lv = body.querySelector('#stampLives');
         if (lv) lv.textContent = '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives));
         var rs = body.querySelector('#stampRival');
@@ -7962,12 +8033,12 @@
         ended = true;
         state = 'ENDED';
         stopLoop();
-        api.score = Math.max(0, Math.min(1000, score));
+        api.score = toTenScale('stampede', score, 1000).score;
         ctx.history({
           question: 'Stampede Surge: Beast & Blade',
-          yourAnswer: 'Distance ' + Math.floor(distance) + ' m · Score ' + api.score + ' · ' + (3 - lives) + ' hits',
-          correctAnswer: 'Dodge beasts, shuriken and eagles. Score = distance + relic pickups.',
-          correct: api.score >= 80, skipped: false
+          yourAnswer: 'Distance ' + Math.floor(distance) + ' m · Score ' + api.score + '/10 · ' + (3 - lives) + ' hits',
+          correctAnswer: 'Dodge beasts, shuriken and eagles. Score = distance + relic pickups, on a 10-point scale.',
+          correct: api.score >= 0.8, skipped: false
         });
         body.innerHTML =
           '<div class="ag-pk-banner">' +
@@ -7978,9 +8049,9 @@
             '</div>' +
             '<div class="ag-pk-banner-title">STAMPEDE OVER</div>' +
             '<div class="ag-pk-banner-sub">Distance ' + Math.floor(distance) + ' m · Rival ' + Math.floor(distance / 10 * 0.82) + '</div>' +
-            '<div class="ag-pk-banner-score">' + api.score + ' / 1000</div>' +
+            '<div class="ag-pk-banner-score">' + api.score + ' / 10</div>' +
           '</div>';
-        ctx.later(function () { ctx.finish(api.score, 1000); }, 1000);
+        ctx.later(function () { ctx.finish(api.score, 10); }, 1000);
       }
       function bindControls() {
         if (!canvas) return;
@@ -9259,11 +9330,14 @@
         m.innerHTML = '<div class="ag-sb-modal-box" role="dialog" aria-modal="true" aria-labelledby="agSbRulesTitle">' +
           '<button type="button" class="ag-sb-modal-x" id="agSbRulesX" aria-label="Close rules">✕</button>' +
           '<div class="ag-sb-modal-title" id="agSbRulesTitle">HOW TO PLAY</div>' +
-          '<ol class="ag-sb-modal-list">' + rules.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ol>' +
+          '<div class="ag-howto-anim ag-howto-anim--modal" id="agSbRulesAnim"></div>' +
           '<button type="button" class="ag-btn ag-btn--go ag-sb-modal-ok" id="agSbRulesOk">GOT IT</button>' +
         '</div>';
         document.body.appendChild(m);
+        var sbAnimHost = m.querySelector('#agSbRulesAnim');
+        if (sbAnimHost && window.FardinHowTo) window.FardinHowTo.mount(sbAnimHost, 'relic', { captions: HOWTO.relic || rules });
         function close() {
+          if (window.FardinHowTo) window.FardinHowTo.stop(m);
           document.removeEventListener('keydown', onKey);
           if (m.parentNode) m.parentNode.removeChild(m);
         }

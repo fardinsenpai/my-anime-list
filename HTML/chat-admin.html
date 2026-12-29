@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <script>
+    /* SPA Base Path Handler (same rule as index.html) */
+    (function () {
+      var h = location.hostname;
+      var p = location.pathname;
+      var isLocal = h === 'localhost' || h === '127.0.0.1' || !h;
+      var base = '/';
+      if (p === '/my-anime-list' || p.indexOf('/my-anime-list/') === 0) {
+        base = '/my-anime-list/';
+      } else if (!isLocal) {
+        if (/\.github\.io$/i.test(h)) {
+          var m = p.match(/^\/([^\/]+)/);
+          if (m) base = '/' + m[1] + '/';
+        }
+      }
+      document.write('<base href="' + base + '">');
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Chat to Admin · Fardin's Anime Hub</title>
+  <link rel="icon" type="image/png" href="Assets/logo-2.png"/>
+  <meta name="theme-color" content="#04060a"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="CSS/chat-admin.css?v=202612290001"/>
+</head>
+<body class="ca-body">
+  <header class="ca-top">
+    <img class="ca-top-logo" src="Assets/logo.png" alt="Fardin's Anime Hub logo"/>
+    <div class="ca-top-title">CHAT TO <span>ADMIN</span></div>
+    <a class="ca-back" href="index.html">← Home</a>
+  </header>
+
+  <main class="ca-main">
+    <div class="ca-card">
+      <span class="ca-kicker">DIRECT LINE · FARDIN</span>
+      <h1 class="ca-title">Chat to Admin</h1>
+      <p class="ca-sub">Write a message for Fardin. It goes straight to his Telegram bot with your name and account, so he can track it and reply.</p>
+
+      <!-- loading -->
+      <div class="ca-state on" id="caLoading">
+        <div class="ca-center">
+          <div class="ca-center-icon">⏳</div>
+          <h2>Checking your login…</h2>
+          <p>One moment.</p>
+        </div>
+      </div>
+
+      <!-- not logged in -->
+      <div class="ca-state" id="caLogin">
+        <div class="ca-center">
+          <div class="ca-center-icon">🔒</div>
+          <h2>Log in first</h2>
+          <p>The chat is for logged-in users only, so the admin knows who wrote the message. Log in on the main site, then come back here.</p>
+          <a class="ca-btn ca-btn--go" href="index.html">← Go to home and log in</a>
+        </div>
+      </div>
+
+      <!-- chat form -->
+      <div class="ca-state" id="caChat">
+        <div class="ca-user">
+          <span class="ca-ava" id="caAva">?</span>
+          <span class="ca-user-txt">
+            <span class="ca-user-name" id="caName">Player</span>
+            <span class="ca-user-mail" id="caMail"></span>
+          </span>
+          <span class="ca-user-badge">LOGGED IN</span>
+        </div>
+
+        <div class="ca-log" id="caLog" aria-live="polite"></div>
+
+        <div class="ca-form">
+          <label class="ca-label" for="caMessage">YOUR MESSAGE</label>
+          <textarea class="ca-input" id="caMessage" maxlength="1500" placeholder="Write your message here…" spellcheck="true"></textarea>
+          <div class="ca-row">
+            <span class="ca-count" id="caCount">0 / 1500</span>
+            <button type="button" class="ca-btn ca-btn--go" id="caSend">SEND MESSAGE ▸</button>
+          </div>
+          <div class="ca-status" id="caStatus" aria-live="polite"></div>
+        </div>
+
+        <div class="ca-note">
+          Your message is sent from your account. Fardin sees your name, email and user id with the message,
+          so he can reply to the right person. Keep it short and clear. Do not send passwords.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="JS/chat-admin.js?v=202612290001"></script>
+</body>
+</html>

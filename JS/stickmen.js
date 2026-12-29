@@ -1423,10 +1423,11 @@
     el.style.setProperty('--ts-drop-x', ((Math.random() * 70) - 35).toFixed(0) + 'px');
     el.innerHTML =
       '<div class="ts-rig">' +
-        '<svg class="ts-svg" viewBox="-40 -180 80 240" xmlns="http://www.w3.org/2000/svg">' +
-          '<line x1="-15" y1="-170" x2="-15" y2="-6" stroke="#9fe8ff" stroke-width="1.6" stroke-dasharray="4 4" opacity=".8"/>' +
-          '<line x1="15" y1="-170" x2="15" y2="-6" stroke="#9fe8ff" stroke-width="1.6" stroke-dasharray="4 4" opacity=".8"/>' +
-          '<circle cx="-15" cy="-170" r="3" fill="#9fe8ff"/><circle cx="15" cy="-170" r="3" fill="#9fe8ff"/>' +
+        /* compact swing: short rope and a tight frame so it hangs low and small */
+        '<svg class="ts-svg" viewBox="-34 -112 68 132" xmlns="http://www.w3.org/2000/svg">' +
+          '<line x1="-12" y1="-102" x2="-12" y2="-6" stroke="#9fe8ff" stroke-width="1.8" stroke-dasharray="4 4" opacity=".8"/>' +
+          '<line x1="12" y1="-102" x2="12" y2="-6" stroke="#9fe8ff" stroke-width="1.8" stroke-dasharray="4 4" opacity=".8"/>' +
+          '<circle cx="-12" cy="-102" r="3" fill="#9fe8ff"/><circle cx="12" cy="-102" r="3" fill="#9fe8ff"/>' +
           '<rect x="-21" y="-10" width="42" height="7" rx="3" fill="#8b5a2b" stroke="#c98f52" stroke-width="1"/>' +
           '<g class="ts-body">' +
             '<circle cx="0" cy="-46" r="9" fill="var(--ts-color)"/>' +

@@ -48,7 +48,8 @@ var GAMES_SCRIPTS = [
   'JS/game-data-facts.js?v=202612150009',
   'JS/game-data-new.js?v=202612250001',
   'JS/uid-system.js?v=202612240005',
-  'JS/anime-games.js?v=202612280007'
+  'JS/howto-anim.js?v=202612290001',
+  'JS/anime-games.js?v=202612290001'
 ];
 function loadQuestScripts() {
   if (typeof QUEST_ANIME_LIST !== 'undefined' && typeof QUEST_BANK !== 'undefined') return Promise.resolve();
@@ -7768,6 +7769,11 @@ document.addEventListener('click', function(e) {
 
     var inp = box.querySelector('#htPinInput');
     var err = box.querySelector('#htPinErr');
+    if (window.FardinPinPad) {
+      try {
+        window.FardinPinPad.enhance([inp], { mount: box, before: err, accent: 'gold' });
+      } catch (e) {}
+    }
     var closed = false;
 
     function onKey(e) {
@@ -13444,6 +13450,11 @@ function openLocalTestPin() {
   document.body.appendChild(m);
   var inp = m.querySelector('#lgTestPinInput');
   var msg = m.querySelector('#lgTestPinMsg');
+  if (window.FardinPinPad) {
+    try {
+      window.FardinPinPad.enhance([inp], { mount: m.querySelector('.lg-pin-card'), before: msg });
+    } catch (e) {}
+  }
   var go = m.querySelector('#lgTestPinGo');
   function close() { if (m.parentNode) m.parentNode.removeChild(m); }
   async function submit() {
