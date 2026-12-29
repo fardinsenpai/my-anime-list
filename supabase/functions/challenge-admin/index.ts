@@ -421,8 +421,90 @@ async function handleSend(body: any, ip: string) {
   return json({ ok: false, fallback: true, message: "The challenge could not be sent right now." }, 502);
 }
 
+// ------------------------------------------- 1b. admin reply -> chat user
+// The admin answers a "CHAT TO ADMIN" message with Telegram's Reply. The reply
+// is saved on the matching admin_chat_messages row; the site shows it there.
+async function handleAdminChatReply(msg: any) {
+  const adminChat = env("TELEGRAM_ADMIN_CHAT_ID");
+  const chatId = msg && msg.chat && msg.chat.id;
+  if (!adminChat || String(chatId) !== String(adminChat)) return json({ ok: true });
+  const text = String(msg.text || msg.caption || "").trim();
+  if (!text) return json({ ok: true });
+  const replyTo = msg.reply_to_message;
+  const replyToId = replyTo && replyTo.message_id;
+  if (!replyToId) {
+    await tgCall("sendMessage", {
+      chat_id: chatId,
+      text: "To answer a user, use Reply on a CHAT TO ADMIN message.",
+      reply_to_message_id: msg.message_id,
+    });
+    return json({ ok: true });
+  }
+  let row: any = null;
+  try {
+    const rows = await sb(`admin_chat_messages?telegram_message_id=eq.${replyToId}&limit=1`);
+    row = Array.isArray(rows) ? rows[0] : null;
+  } catch (e) {
+    console.error("chat message lookup failed:", e);
+  }
+  if (!row) {
+    await tgCall("sendMessage", {
+      chat_id: chatId,
+      text: "That message is not a CHAT TO ADMIN message, so no reply was sent.",
+      reply_to_message_id: msg.message_id,
+    });
+    return json({ ok: true });
+  }
+  const reply = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, 1500);
+  if (!reply) return json({ ok: true });
+  const nowIso = new Date().toISOString();
+  try {
+    await sb(`admin_chat_messages?id=eq.${encodeURIComponent(row.id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return:minimal" },
+      body: JSON.stringify({ reply_text: reply, replied_at: nowIso }),
+    });
+  } catch (e) {
+    console.error("chat reply save failed:", e);
+    await tgCall("sendMessage", {
+      chat_id: chatId,
+      text: "Could not save the reply. Please try again.",
+      reply_to_message_id: msg.message_id,
+    });
+    return json({ ok: true });
+  }
+  // in-app notification for the user account
+  try {
+    if (row.user_auth_id) {
+      await sb("user_notifications", {
+        method: "POST",
+        headers: { Prefer: "return:minimal" },
+        body: JSON.stringify({
+          user_auth_id: row.user_auth_id,
+          type: "admin_chat",
+          title: "Admin replied to your message",
+          body: `${adminName()}/Admin replied to your message: ${reply}`,
+          data: { chat_message_id: row.id },
+          is_read: false,
+          allow_reply: false,
+        }),
+      });
+    }
+  } catch (e) {
+    console.error("chat reply notification failed:", e);
+  }
+  await tgCall("sendMessage", {
+    chat_id: chatId,
+    text: `✅ Reply sent to ${row.user_name || row.user_email || "the user"}. It shows on the Chat to Admin page.`,
+    reply_to_message_id: msg.message_id,
+  });
+  return json({ ok: true });
+}
+
 // ------------------------------------------------- 2. telegram callback webhook
 async function handleTelegram(update: any) {
+  const chatMsg = update && update.message;
+  if (chatMsg) return await handleAdminChatReply(chatMsg);
   const cb = update && update.callback_query;
   if (!cb) return json({ ok: true });
   const cbId = cb.id;
@@ -957,7 +1039,7 @@ Deno.serve(async (req: Request) => {
 
   // Telegram webhook updates carry the secret header (and callback_query)
   const tgHeader = req.headers.get("x-telegram-bot-api-secret-token") || "";
-  const isTelegram = !!(body && body.callback_query) || !!tgHeader;
+  const isTelegram = !!(body && (body.callback_query || body.message)) || !!tgHeader;
   if (isTelegram) {
     const tgSecret = env("TELEGRAM_WEBHOOK_SECRET");
     if (!tgSecret || tgHeader !== tgSecret) {

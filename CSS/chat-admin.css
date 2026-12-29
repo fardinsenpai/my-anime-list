@@ -136,6 +136,22 @@ body.ca-body {
 .ca-msg p { margin: 0 0 4px; color: #f2fcff; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
 .ca-msg small { color: rgba(232, 250, 255, .55); font-size: 11.5px; font-family: 'Orbitron', sans-serif; letter-spacing: .4px; }
 
+/* one conversation turn: user message (right) + admin reply (left) */
+.ca-item { display: grid; gap: 6px; }
+.ca-reply {
+  justify-self: start; max-width: 88%;
+  padding: 9px 12px 8px;
+  border-radius: 14px 14px 14px 4px;
+  border: 1px solid rgba(240, 147, 251, .45);
+  background: linear-gradient(150deg, rgba(240, 147, 251, .16), rgba(79, 172, 254, .1));
+}
+.ca-reply-who {
+  display: block; margin-bottom: 3px;
+  color: #f093fb; font: 800 9px 'Orbitron', sans-serif; letter-spacing: 1.2px;
+}
+.ca-reply p { margin: 0 0 4px; color: #f2fcff; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+.ca-reply small { color: rgba(232, 250, 255, .55); font-size: 11.5px; font-family: 'Orbitron', sans-serif; letter-spacing: .4px; }
+
 .ca-form { display: grid; gap: 8px; }
 .ca-label { font: 800 10px 'Orbitron', sans-serif; letter-spacing: 1.6px; color: rgba(232, 250, 255, .6); }
 .ca-input {

@@ -44,14 +44,57 @@
   function writeLog(list) {
     try { localStorage.setItem(LOG_KEY, JSON.stringify(list.slice(-30))); } catch (e) {}
   }
+  var serverLog = null; /* null = use the local log only */
+  var pollTimer = null;
+
   function renderLog() {
     var box = $('caLog');
     if (!box) return;
-    var list = readLog();
+    var list = Array.isArray(serverLog) ? serverLog : readLog();
     box.innerHTML = list.map(function (m) {
-      return '<div class="ca-msg"><p>' + esc(m.text) + '</p><small>SENT · ' + esc(fmtTime(m.at)) + '</small></div>';
+      var html = '<div class="ca-item">' +
+        '<div class="ca-msg"><p>' + esc(m.text) + '</p><small>SENT · ' + esc(fmtTime(m.at)) + '</small></div>';
+      if (m.reply) {
+        html += '<div class="ca-reply"><span class="ca-reply-who">FARDIN · ADMIN</span>' +
+          '<p>' + esc(m.reply) + '</p><small>REPLIED · ' + esc(fmtTime(m.repliedAt)) + '</small></div>';
+      }
+      html += '</div>';
+      return html;
     }).join('');
     box.scrollTop = box.scrollHeight;
+  }
+
+  async function loadHistory() {
+    if (!current) return;
+    var token = await getToken();
+    if (!token) return;
+    try {
+      var r = await fetch(FN, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: AUTH_ANON,
+          Authorization: 'Bearer ' + token
+        },
+        body: JSON.stringify({ action: 'history' })
+      });
+      var j = null;
+      try { j = await r.json(); } catch (e) {}
+      if (r.ok && j && j.ok && Array.isArray(j.messages)) {
+        serverLog = j.messages.map(function (m) {
+          return { id: m.id, text: m.message, at: m.at, reply: m.reply || '', repliedAt: m.repliedAt || '' };
+        });
+        renderLog();
+      }
+    } catch (e) {}
+  }
+
+  function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(function () {
+      if (document.hidden || !current) return;
+      loadHistory();
+    }, 15000);
   }
   function setIdentity(user) {
     var m = (user && user.user_metadata) || {};
@@ -138,12 +181,15 @@
       try { j = await r.json(); } catch (e) {}
       if (r.ok && j && j.ok) {
         var log = readLog();
-        log.push({ text: text, at: j.sentAt || new Date().toISOString() });
+        var entry = { id: j.id || '', text: text, at: j.sentAt || new Date().toISOString() };
+        log.push(entry);
         writeLog(log);
+        if (serverLog) serverLog.push({ id: entry.id, text: text, at: entry.at, reply: '', repliedAt: '' });
         renderLog();
         ta.value = '';
         updateCount();
         setStatus('Message sent to admin ✓', 'ok');
+        loadHistory();
       } else {
         setStatus((j && j.message) || 'Could not send the message. Please try again.', 'bad');
       }
@@ -178,6 +224,9 @@
 
   function boot() {
     wire();
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && current) loadHistory();
+    });
     if (!window.supabase || typeof window.supabase.createClient !== 'function') {
       show('caLogin');
       return;
@@ -196,6 +245,8 @@
         setIdentity(session.user);
         show('caChat');
         renderLog();
+        loadHistory();
+        startPolling();
         var ta = $('caMessage');
         if (ta) setTimeout(function () { try { ta.focus(); } catch (e) {} }, 60);
       } else {
@@ -206,7 +257,7 @@
       sb.auth.onAuthStateChange(function (_ev, session) {
         if (session && session.user) {
           setIdentity(session.user);
-          if (!$('caChat').classList.contains('on')) { show('caChat'); renderLog(); }
+          if (!$('caChat').classList.contains('on')) { show('caChat'); renderLog(); loadHistory(); startPolling(); }
         } else {
           current = null;
           show('caLogin');

@@ -6,18 +6,25 @@
 
    Actions (POST JSON):
      { action: "send", message: "..." }
+     { action: "history" }            -> this user's messages + admin replies
+
+   Admin reply flow:
+     Every sent message is saved in public.admin_chat_messages together with
+     its Telegram message id. When the admin uses Telegram "Reply" on that
+     message, the challenge-admin webhook saves the reply text in the same
+     row. The page reads it back with the "history" action.
 
    Auth:
      - The caller must send their Supabase access token as
        "Authorization: Bearer <user access token>". The function checks it
        against Supabase Auth (/auth/v1/user) and never trusts client data.
-     - The admin can also send a signed-in admin probe with action "ping".
 
    Secrets (set once, same names as challenge-admin):
      TELEGRAM_BOT_TOKEN       BotFather token for @fardin_anime_hub_bot
      TELEGRAM_ADMIN_CHAT_ID   admin chat id (e.g. 7756230668) — required;
                               "ADMIN_CHAT_ID" is accepted as a fallback name.
-   SUPABASE_URL / SUPABASE_ANON_KEY are provided automatically by Supabase.
+   SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are provided
+   automatically by Supabase.
 
    Rate limit (per user id, in-memory): 8 messages per 10 minutes.
    Message size: 1..1500 characters. HTML is escaped before Telegram.
@@ -47,6 +54,25 @@ function escHtml(s: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+/* ------------------------------------------------------------------ supabase */
+async function sb(path: string, opts: RequestInit = {}): Promise<any> {
+  const url = env("SUPABASE_URL");
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) throw new Error("supabase service env missing");
+  const r = await fetch(`${url}/rest/v1/${path}`, {
+    ...opts,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      ...(opts.headers || {}),
+    },
+  });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`supabase ${path} -> ${r.status} ${t.slice(0, 200)}`);
+  return t ? JSON.parse(t) : null;
 }
 
 /* ------------------------------------------------------------------ rate limit */
@@ -89,7 +115,9 @@ function chatIdOk(id: string): boolean {
   return /^-?\d{5,20}$/.test(id) || /^@[A-Za-z0-9_]{4,64}$/.test(id);
 }
 
-async function tgSend(text: string): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+async function tgSend(
+  text: string,
+): Promise<{ ok: boolean; messageId?: number; chatId?: string; error?: string }> {
   const token = botToken();
   const chat = adminChatId();
   if (!token) return { ok: false, error: "TELEGRAM_BOT_TOKEN is not set." };
@@ -110,7 +138,11 @@ async function tgSend(text: string): Promise<{ ok: boolean; messageId?: number; 
       console.error("telegram sendMessage failed:", j && j.description);
       return { ok: false, error: (j && j.description) || "Telegram rejected the message." };
     }
-    return { ok: true, messageId: j.result && j.result.message_id };
+    return {
+      ok: true,
+      messageId: j.result && j.result.message_id,
+      chatId: String((j.result && j.result.chat && j.result.chat.id) || chat),
+    };
   } catch (e) {
     console.error("telegram sendMessage error:", e);
     return { ok: false, error: "Telegram request failed." };
@@ -150,38 +182,37 @@ async function authUser(req: Request): Promise<UserInfo | null> {
   }
 }
 
-/* ------------------------------------------------------------------ handler */
-Deno.serve(async (req: Request): Promise<Response> => {
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  if (req.method !== "POST") return json({ ok: false, message: "Method not allowed." }, 405);
-
-  const url = new URL(req.url);
-  let body: any = null;
-  try { body = await req.json(); } catch (_) { body = null; }
-  if (!body && url.searchParams.get("action")) body = { action: url.searchParams.get("action") };
-  const action = String((body && body.action) || "send");
-  if (action !== "send" && action !== "ping") {
-    return json({ ok: false, message: "Unknown action." }, 400);
+/* ------------------------------------------------------------------ actions */
+async function handleHistory(user: UserInfo): Promise<Response> {
+  try {
+    const rows = await sb(
+      `admin_chat_messages?user_auth_id=eq.${encodeURIComponent(user.id)}&select=id,message,created_at,reply_text,replied_at&order=created_at.desc&limit=30`,
+    );
+    const list = (Array.isArray(rows) ? rows : []).slice().reverse().map((r: any) => ({
+      id: r.id,
+      message: r.message,
+      at: r.created_at,
+      reply: r.reply_text || "",
+      repliedAt: r.replied_at || null,
+    }));
+    return json({ ok: true, messages: list });
+  } catch (e) {
+    console.error("history failed:", e);
+    return json({ ok: false, message: "Could not load your messages." }, 502);
   }
+}
 
-  const user = await authUser(req);
-  if (!user) {
-    return json({ ok: false, message: "Please log in to chat with the admin." }, 401);
-  }
-  if (action === "ping") {
-    return json({ ok: true, user: { id: user.id, name: user.name, email: user.email } });
-  }
-
-  /* message text */
-  const raw = String((req.method === "POST" && body && body.message) || "");
-  const message = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim();
-  if (!message) return json({ ok: false, message: "Write a message first." }, 400);
-  if (message.length > 1500) return json({ ok: false, message: "Message is too long (max 1500 characters)." }, 400);
-
+async function handleSend(body: any, user: UserInfo): Promise<Response> {
   /* chat id / bot checks before we count the try */
   if (!botToken()) return json({ ok: false, message: "Chat is not set up yet. Please try later." }, 503);
   const chat = adminChatId();
   if (!chat || !chatIdOk(chat)) return json({ ok: false, message: "ADMIN_CHAT_ID is not configured." }, 503);
+
+  /* message text */
+  const raw = String((body && body.message) || "");
+  const message = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim();
+  if (!message) return json({ ok: false, message: "Write a message first." }, 400);
+  if (message.length > 1500) return json({ ok: false, message: "Message is too long (max 1500 characters)." }, 400);
 
   /* rate limit per account */
   const rl = rateCheck(user.id);
@@ -195,6 +226,29 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const when = new Date().toISOString();
   const shownName = user.name || (user.email ? user.email.split("@")[0] : "User");
+
+  /* save the message first so an admin reply can always find it */
+  let rowId = "";
+  try {
+    const rows = await sb("admin_chat_messages", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        user_auth_id: user.id,
+        user_name: shownName,
+        user_email: user.email || "",
+        message,
+        created_at: when,
+      }),
+    });
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    rowId = row && row.id ? String(row.id) : "";
+  } catch (e) {
+    console.error("chat message insert failed:", e);
+    return json({ ok: false, message: "Could not save your message. Please try again." }, 502);
+  }
+  if (!rowId) return json({ ok: false, message: "Could not save your message. Please try again." }, 502);
+
   const text =
     "💬 <b>CHAT TO ADMIN</b>\n" +
     `<b>From:</b> ${escHtml(shownName)}\n` +
@@ -202,12 +256,59 @@ Deno.serve(async (req: Request): Promise<Response> => {
     `<b>User ID:</b> <code>${escHtml(user.id)}</code>\n` +
     `<b>Time:</b> ${escHtml(when)}\n` +
     "────────────\n" +
-    escHtml(message);
+    escHtml(message) +
+    "\n────────────\n" +
+    "<i>↩ Reply to this message to answer the user. The reply shows on the site.</i>";
 
   const sent = await tgSend(text);
   if (!sent.ok) {
     console.error("message-admin send failed:", sent.error);
+    await sb(`admin_chat_messages?id=eq.${encodeURIComponent(rowId)}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    }).catch(() => {});
     return json({ ok: false, message: "Could not deliver your message. Please try again." }, 502);
   }
-  return json({ ok: true, ticket: sent.messageId || null, sentAt: when });
+  if (sent.messageId) {
+    await sb(`admin_chat_messages?id=eq.${encodeURIComponent(rowId)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        telegram_message_id: sent.messageId,
+        telegram_chat_id: sent.chatId || chat,
+      }),
+    }).catch((e) => console.error("chat message link failed:", e));
+  }
+  return json({ ok: true, id: rowId, ticket: sent.messageId || null, sentAt: when });
+}
+
+/* ------------------------------------------------------------------ handler */
+Deno.serve(async (req: Request): Promise<Response> => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== "POST") return json({ ok: false, message: "Method not allowed." }, 405);
+
+  let body: any = null;
+  try { body = await req.json(); } catch (_) { body = null; }
+  const action = String((body && body.action) || "send");
+  if (action !== "send" && action !== "history" && action !== "ping") {
+    return json({ ok: false, message: "Unknown action." }, 400);
+  }
+
+  const user = await authUser(req);
+  if (!user) {
+    return json({ ok: false, message: "Please log in to chat with the admin." }, 401);
+  }
+  if (action === "ping") {
+    return json({ ok: true, user: { id: user.id, name: user.name, email: user.email } });
+  }
+  if (action === "history") {
+    try { return await handleHistory(user); } catch (e) {
+      console.error("message-admin history failed:", e);
+      return json({ ok: false, message: "Could not load your messages." }, 502);
+    }
+  }
+  try { return await handleSend(body, user); } catch (e) {
+    console.error("message-admin send failed:", e);
+    return json({ ok: false, message: "Could not deliver your message. Please try again." }, 502);
+  }
 });
