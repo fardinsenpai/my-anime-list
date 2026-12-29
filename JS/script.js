@@ -48,7 +48,7 @@ var GAMES_SCRIPTS = [
   'JS/game-data-facts.js?v=202612150009',
   'JS/game-data-new.js?v=202612250001',
   'JS/uid-system.js?v=202612240005',
-  'JS/howto-anim.js?v=202612290001',
+  'JS/howto-anim.js?v=202612290002',
   'JS/anime-games.js?v=202612290001'
 ];
 function loadQuestScripts() {

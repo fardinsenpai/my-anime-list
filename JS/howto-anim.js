@@ -175,7 +175,7 @@
       c.save();
       c.globalAlpha = clamp01(k * 1.6);
       var s = 0.6 + 0.4 * ease(k);
-      scaled(c, cx, cy, s);
+      c.translate(cx, cy); c.scale(s, s);
       if (mark === 'X') {
         glowOn(c, '#00f2fe', 12);
         c.strokeStyle = '#00f2fe'; c.lineWidth = 6; c.lineCap = 'round';
