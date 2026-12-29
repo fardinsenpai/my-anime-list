@@ -8521,8 +8521,16 @@
       }
 
       if (api.key === 'barrierclash') {
-        var brickScore = [0,0], roundNo = 1, paddleX = 42, topPaddleX = 50, ballX = 50, ballY = 50, vx = 1.2, vy = -1.4;
-        var blocks = [1,2,9,1,2,9,1,2];
+        var brickScore = [0, 0], roundNo = 1, paddleX = 50, topPaddleX = 50, ballX = 50, ballY = 82, vx = 1.2, vy = -1.4;
+        var blocks = [1, 2, 9, 1, 2, 9, 1, 2];
+        /* Board geometry in percent of the arena (matches the CSS):
+           seals span left/right 8%..92% and top/bottom 42%..63.4%.
+           The side walls line up with the seal field, so the orb can never
+           slip around the barrier into the top corners. */
+        var FIELD_L = 8, FIELD_R = 92, COL_W = (FIELD_R - FIELD_L) / 8;
+        var WALL_L = FIELD_L + 2.5, WALL_R = FIELD_R - 2.5;
+        var BRICK_TOP = 42 + 4, BRICK_BOTTOM = 42 + 21.4 + 4;
+        var BALL_HOME_X = 50, BALL_HOME_Y = 82;
         function drawBarrier() {
           roundHead(api, 'Barrier Clash: Brick Blast');
           api.stage.innerHTML = '<div class="ag-playground ag-barrier"><div class="ag-mini-status">You ' +
@@ -8534,34 +8542,49 @@
             '</div><div class="ag-barrier-ball" id="agBarrierBall">' + image(8, 'ag-barrier-orb', 'Spirit orb') +
             '</div><div class="ag-barrier-paddle" id="agBarrierPaddle"><span>Player Paddle</span></div></div></div>';
           var arena = api.stage.querySelector('#agBarrierArena'), paddle = api.stage.querySelector('#agBarrierPaddle'), ball = api.stage.querySelector('#agBarrierBall'), opponent = api.stage.querySelector('.ag-barrier-opponent');
+          function updateBarrierStatus() {
+            var sEl = api.stage.querySelector('.ag-mini-status');
+            if (sEl) sEl.textContent = 'You ' + brickScore[0] + ' - ' + brickScore[1] + ' Rival | Round ' + roundNo +
+              ' | Speed ' + (1 + (roundNo - 1) * 0.15).toFixed(1) + 'x';
+          }
+          function placeBall() { ball.style.left = ballX + '%'; ball.style.top = ballY + '%'; }
           arena.onpointermove = function (event) {
             var rect = arena.getBoundingClientRect();
             paddleX = Math.max(8, Math.min(92, ((event.clientX - rect.left) / rect.width) * 100));
             paddle.style.left = paddleX + '%';
           };
+          paddle.style.left = paddleX + '%';
           if (opponent) opponent.style.left = topPaddleX + '%';
+          placeBall();
           var timer = scheduleMiniInterval(function () {
             var speed = 1 + (roundNo - 1) * 0.15;
             ballX += vx * speed; ballY += vy * speed;
-            if (ballX <= 3 || ballX >= 97) vx *= -1;
+            /* side walls (aligned with the seal field) */
+            if (ballX <= WALL_L) { ballX = WALL_L; vx = Math.abs(vx); }
+            if (ballX >= WALL_R) { ballX = WALL_R; vx = -Math.abs(vx); }
             /* rival paddle tracks the orb with capped speed and fair delay */
             if (Math.random() < 0.18) topPaddleX += Math.max(-3.2, Math.min(3.2, (ballX - topPaddleX) * 0.12));
-            topPaddleX = Math.max(8, Math.min(92, topPaddleX));
+            topPaddleX = Math.max(WALL_L + 4, Math.min(WALL_R - 4, topPaddleX));
             if (opponent) opponent.style.left = topPaddleX + '%';
-            if (ballY <= 12 && Math.abs(ballX - topPaddleX) < 16) vy = Math.abs(vy);
-            if (ballY >= 91) {
-              if (Math.abs(ballX - paddleX) < 16) { vy = -Math.abs(vy); roundNo++; }
-              else { brickScore[1]++; ballX = 50; ballY = 50; vx = 1.2; vy = -1.4; }
-            }
-            if (ballY <= 44 && ballY >= 34) {
-              for (var i = 0; i < blocks.length; i++) {
-                var left = 8 + i * 10.5, right = left + 10.5;
-                if (blocks[i] > 0 && blocks[i] !== 9 && ballX > left && ballX < right) {
-                  blocks[i]--; vy = Math.abs(vy); brickScore[0]++;
-                }
+            /* seals: the orb bounces back down off every seal; weak and strong
+               seals break, unbreakable seals (9) only bounce it back */
+            if (ballY >= BRICK_TOP && ballY <= BRICK_BOTTOM) {
+              var col = Math.floor((ballX - FIELD_L) / COL_W);
+              if (col < 0) col = 0;
+              if (col > blocks.length - 1) col = blocks.length - 1;
+              if (blocks[col] > 0) {
+                if (blocks[col] !== 9) { blocks[col]--; brickScore[0]++; }
+                vy = Math.abs(vy);
+                ballY = BRICK_BOTTOM + 0.5;
+                updateBarrierStatus();
               }
             }
-            ball.style.left = ballX + '%'; ball.style.top = ballY + '%';
+            /* bottom paddle */
+            if (ballY >= 88) {
+              if (Math.abs(ballX - paddleX) < 16) { vy = -Math.abs(vy); roundNo++; updateBarrierStatus(); }
+              else { brickScore[1]++; ballX = BALL_HOME_X; ballY = BALL_HOME_Y; vx = 1.2; vy = -1.4; updateBarrierStatus(); }
+            }
+            placeBall();
             if (brickScore[0] >= 5 || brickScore[1] >= 5) {
               clearInterval(timer); finish(brickScore[0], 5);
             }
