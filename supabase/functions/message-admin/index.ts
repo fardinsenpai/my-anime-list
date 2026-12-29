@@ -151,7 +151,7 @@ async function authUser(req: Request): Promise<UserInfo | null> {
 }
 
 /* ------------------------------------------------------------------ handler */
-export default async function (req: Request): Promise<Response> {
+Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ ok: false, message: "Method not allowed." }, 405);
 
@@ -210,4 +210,4 @@ export default async function (req: Request): Promise<Response> {
     return json({ ok: false, message: "Could not deliver your message. Please try again." }, 502);
   }
   return json({ ok: true, ticket: sent.messageId || null, sentAt: when });
-}
+});

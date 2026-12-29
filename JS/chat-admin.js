@@ -121,6 +121,8 @@
       setStatus('Your login expired. Please log in again on the main site.', 'bad');
       return;
     }
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
     try {
       var r = await fetch(FN, {
         method: 'POST',
@@ -129,7 +131,8 @@
           apikey: AUTH_ANON,
           Authorization: 'Bearer ' + token
         },
-        body: JSON.stringify({ action: 'send', message: text })
+        body: JSON.stringify({ action: 'send', message: text }),
+        signal: ctrl ? ctrl.signal : undefined
       });
       var j = null;
       try { j = await r.json(); } catch (e) {}
@@ -145,8 +148,10 @@
         setStatus((j && j.message) || 'Could not send the message. Please try again.', 'bad');
       }
     } catch (e) {
-      setStatus('Network error. Check your connection and try again.', 'bad');
+      if (e && e.name === 'AbortError') setStatus('The chat service is not responding. Please try again later.', 'bad');
+      else setStatus('Network error. Check your connection and try again.', 'bad');
     }
+    if (timer) clearTimeout(timer);
     sending = false;
     if (btn) btn.disabled = false;
   }
