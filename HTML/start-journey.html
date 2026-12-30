@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="CSS/journey.css?v=202612290001"/>
+  <link rel="stylesheet" href="CSS/journey.css?v=202612300001"/>
 </head>
 <body class="jr-body">
   <header class="jr-top">
@@ -51,15 +51,16 @@
         <span class="jr-kicker">PERSONAL ANIME FINDER</span>
         <h1 class="jr-hero">Start Your Anime Journey</h1>
         <p class="jr-hero-sub">
-          Not sure what to watch next? Answer two small questions and we will find
-          the anime that fits your taste. We look at your favourite genre and how
-          long a story you want, then show your best matches from Fardin's list.
+          Not sure what to watch next? Pick the genre you like and how long a story
+          you want. Fardin's list gives you an Admin Recommendation card with the
+          poster, total episodes and the exact Admin Opinion, plus other matches in
+          that genre. Tap any anime name inside the opinion to swap the card.
         </p>
         <button type="button" class="jr-cta" id="jrStart">▶ Start</button>
         <div class="jr-intro-points">
-          <div class="jr-intro-point"><b>1 · GENRE</b><span>Pick the genre you like most. See why it fits you and what it covers.</span></div>
-          <div class="jr-intro-point"><b>2 · LENGTH</b><span>Choose Big, Medium or Short. You decide how long the journey is.</span></div>
-          <div class="jr-intro-point"><b>3 · MATCHES</b><span>Get your matches, filter them, and press Watch Now on any card.</span></div>
+          <div class="jr-intro-point"><b>1 · GENRE</b><span>Pick a genre. See why it fits you and what kind of anime it covers.</span></div>
+          <div class="jr-intro-point"><b>2 · LENGTH</b><span>Choose Big, Medium / Average or Short. Each one has its own Admin pick.</span></div>
+          <div class="jr-intro-point"><b>3 · MATCHES</b><span>Read the Admin Recommendation card, then check the other matches and press Watch Now.</span></div>
         </div>
       </div>
     </section>
@@ -68,8 +69,8 @@
     <section class="jr-panel" id="jrPanelGenre">
       <div class="jr-step-head">
         <div class="jr-step-no">STEP 1 OF 3</div>
-        <h2 class="jr-step-title">What kind genre you like most?</h2>
-        <p class="jr-step-sub">Tap one genre to see why it fits you and the kind of anime it covers.</p>
+        <h2 class="jr-step-title">What kind of genre do you like most?</h2>
+        <p class="jr-step-sub">Tap one genre to see why it fits you, what it covers and Fardin's three picks.</p>
       </div>
       <div class="jr-genres" id="jrGenres"></div>
       <div class="jr-genre-detail" id="jrGenreDetail"></div>
@@ -84,7 +85,7 @@
       <div class="jr-step-head">
         <div class="jr-step-no">STEP 2 OF 3</div>
         <h2 class="jr-step-title">How long should your anime be?</h2>
-        <p class="jr-step-sub">Pick a size. You can change the filter again on the result page.</p>
+        <p class="jr-step-sub">Pick a size. Each button shows Fardin's pick for that length.</p>
       </div>
       <div class="jr-lengths" id="jrLengths"></div>
       <div class="jr-actions">
@@ -98,16 +99,14 @@
       <div class="jr-step-head">
         <div class="jr-step-no">STEP 3 OF 3</div>
         <h2 class="jr-step-title">Your anime matches</h2>
-        <p class="jr-step-sub">Filter by genre or length. Press Watch Now to pick a streaming site.</p>
+        <p class="jr-step-sub">The Admin Recommendation card is your main match. Tap any anime name inside the opinion to swap the card.</p>
       </div>
       <div class="jr-result-head">
         <div class="jr-summary" id="jrSummary"></div>
         <button type="button" class="jr-btn jr-btn--ghost" id="jrRestart">↻ Start over</button>
       </div>
-      <div class="jr-filters" id="jrFilters">
-        <div class="jr-filter-row" id="jrFilterGenres"></div>
-        <div class="jr-filter-row" id="jrFilterLengths"></div>
-      </div>
+      <div id="jrAdminCard"></div>
+      <h3 class="jr-other-title">OTHER MATCHES <span id="jrOtherCount"></span></h3>
       <div class="jr-grid" id="jrGrid"></div>
       <div class="jr-actions">
         <button type="button" class="jr-btn jr-btn--ghost" id="jrBackLength">← Change length</button>
@@ -128,6 +127,6 @@
   </div>
 
   <script src="JS/watch-links.js?v=202612290001"></script>
-  <script src="JS/journey.js?v=202612290001"></script>
+  <script src="JS/journey.js?v=202612300001"></script>
 </body>
 </html>

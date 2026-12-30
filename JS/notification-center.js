@@ -143,13 +143,14 @@
     challenge_accept: { icon: '🏆', label: 'CHALLENGE' },
     challenge_decline: { icon: '⚔️', label: 'CHALLENGE' },
     reply_like:     { icon: '👍', label: 'ADMIN REPLY' },
-    reply_dislike:  { icon: '👎', label: 'ADMIN REPLY' }
+    reply_dislike:  { icon: '👎', label: 'ADMIN REPLY' },
+    admin_chat:     { icon: '💬', label: 'ADMIN REPLY' }
   };
   function meta(type) { return TYPE_META[type] || { icon: '🔔', label: 'NOTIFICATION' }; }
   function canReply(n) {
     if (!n) return false;
     if (n.allow_reply === false) return false;
-    if (n.type === 'reply_like' || n.type === 'reply_dislike') return false;
+    if (n.type === 'reply_like' || n.type === 'reply_dislike' || n.type === 'admin_chat') return false;
     return true;
   }
 

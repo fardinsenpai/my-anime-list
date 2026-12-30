@@ -333,3 +333,81 @@ body.jr-body {
   .jr-card-title { font-size: 12.5px; }
   .jr-genres { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
+
+/* ============================================================
+   ADMIN RECOMMENDATION CARD + CLICKABLE ANIME LINKS
+   ============================================================ */
+.jr-other-title {
+  margin: 26px 0 12px;
+  font: 900 14px 'Orbitron', sans-serif; letter-spacing: 1.2px; color: #f2fcff;
+}
+.jr-other-title span { font: 700 12px 'Rajdhani', sans-serif; letter-spacing: .3px; color: rgba(232, 250, 255, .55); }
+.jr-admin-card {
+  display: flex; gap: 18px; align-items: flex-start;
+  padding: 18px; margin-bottom: 6px; border-radius: 20px;
+  border: 1px solid rgba(255, 215, 0, .45);
+  background:
+    radial-gradient(420px 220px at 0% 0%, rgba(255, 215, 0, .14), transparent 70%),
+    linear-gradient(160deg, rgba(0, 242, 254, .07), rgba(10, 12, 22, .9));
+  box-shadow: 0 18px 44px -22px rgba(255, 180, 0, .55);
+}
+.jr-admin-poster {
+  flex: 0 0 200px; max-width: 200px; aspect-ratio: 2 / 3;
+  border-radius: 14px; overflow: hidden; background: #0c1220;
+  border: 1px solid rgba(255, 215, 0, .3);
+}
+.jr-admin-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.jr-admin-info { flex: 1; min-width: 0; }
+.jr-admin-kicker { font: 800 10.5px 'Orbitron', sans-serif; letter-spacing: 1.8px; color: #ffd700; }
+.jr-admin-name {
+  margin: 8px 0 8px;
+  font: 900 clamp(18px, 2.6vw, 26px)/1.2 'Orbitron', sans-serif;
+  color: #fff7d6; letter-spacing: .4px;
+}
+.jr-admin-ep {
+  display: inline-block; padding: 4px 12px; margin-bottom: 12px; border-radius: 999px;
+  background: rgba(0, 242, 254, .12); border: 1px solid rgba(0, 242, 254, .35);
+  color: #9bf6ff; font: 800 12px 'Orbitron', sans-serif; letter-spacing: .5px;
+}
+.jr-admin-opinion {
+  margin: 0 0 14px; color: rgba(255, 250, 230, .92);
+  font-size: 15.5px; line-height: 1.8;
+}
+.jr-op-label {
+  font: 800 11px 'Orbitron', sans-serif; letter-spacing: .8px;
+  color: #ffd700; text-transform: uppercase; margin-right: 2px;
+}
+.jr-op-link {
+  appearance: none; -webkit-appearance: none; background: none; border: 0;
+  padding: 0; margin: 0; font: inherit; line-height: inherit; cursor: pointer;
+  color: #f0c419;
+  text-decoration: underline dotted #b8860b;
+  text-decoration-thickness: 2px; text-underline-offset: 3px;
+  transition: color .15s ease, text-decoration-color .15s ease;
+}
+.jr-op-link:hover, .jr-op-link:focus-visible { color: #ffd700; text-decoration-color: #ffd700; outline: none; }
+.jr-op-demo {
+  color: #f0c419;
+  text-decoration: underline dotted #b8860b;
+  text-decoration-thickness: 2px; text-underline-offset: 3px;
+}
+.jr-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.jr-admin-actions .jr-watch { width: auto; padding: 10px 24px; }
+.jr-admin-note { color: rgba(232, 250, 255, .62); font-size: 13px; }
+.jr-card-ep { color: #9bf6ff; font: 700 13px 'Rajdhani', sans-serif; letter-spacing: .3px; margin-bottom: 7px; }
+.jr-gd-picks { display: grid; gap: 7px; margin-top: 4px; }
+.jr-gd-pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.jr-gd-pick span { font: 800 10px 'Orbitron', sans-serif; letter-spacing: .5px; color: #00f2fe; min-width: 100px; }
+.jr-gd-pick b { color: #f2fcff; font-size: 14px; }
+.jr-gd-pick small { color: rgba(232, 250, 255, .55); font-size: 12px; }
+.jr-length-pick {
+  margin-top: 10px; padding-top: 9px; border-top: 1px dashed rgba(255, 215, 0, .3);
+  color: rgba(255, 240, 190, .88); font-size: 13.5px; line-height: 1.45;
+}
+.jr-length-pick b { color: #ffd700; }
+
+@media (max-width: 640px) {
+  .jr-admin-card { flex-direction: column; gap: 14px; padding: 14px; }
+  .jr-admin-poster { flex: none; width: 170px; max-width: 62%; }
+  .jr-admin-opinion { font-size: 14.5px; line-height: 1.7; }
+}

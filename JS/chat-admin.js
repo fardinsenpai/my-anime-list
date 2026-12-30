@@ -188,7 +188,7 @@
         renderLog();
         ta.value = '';
         updateCount();
-        setStatus('Message sent to admin ✓', 'ok');
+        setStatus('Message sent to Admin', 'ok');
         loadHistory();
       } else {
         setStatus((j && j.message) || 'Could not send the message. Please try again.', 'bad');
