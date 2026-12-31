@@ -11,7 +11,7 @@
    - API calls (AI chat, Supabase, AniList) always go live; when offline the
      existing local fallbacks keep the site usable.
    ========================================================================== */
-var VERSION = 'fardin-hub-v192';
+var VERSION = 'fardin-hub-v196';
 var IMG_VERSION = 'fardin-img-v1';
 var CORE = [
   './',
@@ -74,6 +74,10 @@ var CORE = [
   './Assets/logo-192.png',
   './Assets/logo-512.png',
   './Assets/logo-2.png',
+  './Assets/hi-logo.png',
+  './Assets/9-logo.png',
+  './Assets/AniDisk-logo.png',
+  './Assets/animevilla-logo.webp',
   './Assets/characters/characters.json',
   './Assets/scenes/manifest.json',
   './Assets/items/manifest.json',

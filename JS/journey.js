@@ -158,11 +158,11 @@
 
   /* same streaming list + slug rules as JS/script.js */
   var WATCH_SITES = [
-    { name: 'Hianime', tag: 'SUB', type: 'slug', url: 'https://hianime.dk/', icon: 'H', color: '#6ee7ff' },
-    { name: '9anime', tag: 'SUB', type: 'slug', url: 'https://9anime.org.lv/anime/', suffix: '/', search: 'https://9anime.org.lv/?s=', icon: '9', color: '#ff8a3d' },
-    { name: 'AniDisk', tag: 'HINDI', type: 'slug', url: 'https://anidisk.org/anime/', icon: 'AD', color: '#ffd700' },
+    { name: 'Hianime', tag: 'SUB', type: 'slug', url: 'https://hianime.dk/', icon: 'H', logo: 'Assets/hi-logo.png', color: '#6ee7ff' },
+    { name: '9anime', tag: 'SUB', type: 'slug', url: 'https://9anime.org.lv/anime/', suffix: '/', search: 'https://9anime.org.lv/?s=', icon: '9', logo: 'Assets/9-logo.png', color: '#ff8a3d' },
+    { name: 'AniDisk', tag: 'HINDI', type: 'slug', url: 'https://anidisk.org/anime/', icon: 'AD', logo: 'Assets/AniDisk-logo.png', color: '#ffd700' },
     { name: 'AnimeWorld', tag: 'HINDI', type: 'slug', url: 'https://watchanimeworld.one/series/', icon: 'AW', color: '#7cf29b' },
-    { name: 'AnimeVilla', tag: 'HINDI', type: 'slug', url: 'https://animevilla.org/anime/', suffix: '-hindi-dubbed/', icon: 'AV', color: '#ff6b9d' }
+    { name: 'AnimeVilla', tag: 'HINDI', type: 'slug', url: 'https://animevilla.org/anime/', suffix: '-hindi-dubbed/', icon: 'AV', logo: 'Assets/animevilla-logo.webp', wide: true, color: '#ff6b9d' }
   ];
   function watchSlug(title) {
     return String(title || '').toLowerCase()
@@ -403,7 +403,7 @@
         '<div class="jr-gd-box"><b>WHAT KIND OF ANIME IT COVERS</b><p>' + esc(rec.covers) + '</p></div>' +
         '<div class="jr-gd-box"><b>MY THREE LENGTH PICKS</b><div class="jr-gd-picks">' +
           rec.picks.map(function (a, i) {
-            return '<div class="jr-gd-pick"><span>' + esc(lenLabel(LENGTHS[i].id)) + '</span><b>' + esc(a.title) + '</b>' +
+            return '<div class="jr-gd-pick"><span>' + esc(lenLabel(LENGTHS[i].id)) + '</span>' +
               (epsOf(a) ? '<small>Total ep: ' + epsOf(a) + '</small>' : '') + '</div>';
           }).join('') +
         '</div></div>' +
@@ -423,7 +423,7 @@
         '<div class="jr-length-name">' + esc(l.name) + '</div>' +
         '<div class="jr-length-rule">' + esc(l.rule) + '</div>' +
         '<div class="jr-length-desc">' + esc(l.desc) + '</div>' +
-        (pick ? '<div class="jr-length-pick">✨ Admin pick: <b>' + esc(pick.title) + '</b></div>' : '') +
+        (pick ? '<div class="jr-length-pick">✨ Admin pick: <b><span class="jr-ap-play" aria-hidden="true">▶</span>' + esc(pick.title) + '</b></div>' : '') +
       '</button>';
     }).join('');
     Array.prototype.forEach.call(wrap.querySelectorAll('.jr-length'), function (btn) {
@@ -574,7 +574,7 @@
     $('jrSites').innerHTML = WATCH_SITES.map(function (site) {
       var url = buildWatchUrl(site, title);
       return '<a class="jr-site" style="--sc:' + site.color + '" target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">' +
-        '<span class="jr-site-icon">' + esc(site.icon) + '</span>' +
+        (site.logo ? '<img class="jr-site-icon jr-site-logo' + (site.wide ? ' wide' : '') + '" src="' + esc(site.logo) + '" alt=""/' + '>' : '<span class="jr-site-icon">' + esc(site.icon) + '</span>') +
         '<span class="jr-site-name">' + esc(site.name) + '</span>' +
         '<span class="jr-site-tag ' + (site.tag === 'SUB' ? '' : 'hindi') + '">' + esc(site.tag) + '</span>' +
         '<span class="jr-site-go">↗</span>' +

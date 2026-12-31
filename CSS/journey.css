@@ -320,6 +320,8 @@ body.jr-body {
   background: rgba(0, 0, 0, .5); color: var(--sc, #00f2fe);
   font: 900 12px 'Orbitron', sans-serif; border: 1px solid rgba(255, 255, 255, .12);
 }
+.jr-site-logo { background: transparent; border: 0; border-radius: 6px; object-fit: contain; padding: 0; }
+.jr-site-logo.wide { width: 60px; height: 24px; border-radius: 0; }
 .jr-site-name { flex: 1; font-weight: 700; font-size: 15px; color: #f2fcff; }
 .jr-site-tag {
   padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .5px;
@@ -404,10 +406,17 @@ body.jr-body {
   margin-top: 10px; padding-top: 9px; border-top: 1px dashed rgba(255, 215, 0, .3);
   color: rgba(255, 240, 190, .88); font-size: 13.5px; line-height: 1.45;
 }
-.jr-length-pick b { color: #ffd700; }
+.jr-length-pick b { color: #ffd700; display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
+.jr-ap-play {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 15px; height: 15px; border-radius: 50%;
+  background: linear-gradient(135deg, #ffe066 0%, #ffc107 46%, #ff9800 100%);
+  color: #201000; font-size: 7px; line-height: 1; padding-left: 1px;
+  box-shadow: 0 1px 6px -1px rgba(255, 170, 0, .6);
+}
 
 @media (max-width: 640px) {
   .jr-admin-card { flex-direction: column; gap: 14px; padding: 14px; }
-  .jr-admin-poster { flex: none; width: 170px; max-width: 62%; }
+  .jr-admin-poster { flex: none; width: 170px; max-width: 62%; align-self: center; margin: 0 auto; }
   .jr-admin-opinion { font-size: 14.5px; line-height: 1.7; }
 }

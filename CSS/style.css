@@ -1454,6 +1454,20 @@ body.duel-mode-active .now-strip { display: none !important; }
     inset 0 1px 0 rgba(255,255,255,0.75);
   filter: saturate(1.15);
 }
+.csite-icon--logo {
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  text-shadow: none;
+  border-radius: 6px;
+}
+.csite-icon--logo::before,
+.csite-icon--logo::after { display: none; }
+.csite-icon--logo img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: inherit; }
+.csite-icon.csite-icon--wide { flex: 0 0 50px; width: 50px; height: 22px; border-radius: 0; }
+.csite-icon.csite-icon--wide img { width: 100%; height: 100%; object-fit: contain; object-position: left center; border-radius: 0; }
+.csite:hover .csite-icon--logo,
+.csite:focus-visible .csite-icon--logo { box-shadow: none; transform: scale(1.08); }
 .csite-name {
   flex: 1;
   text-align: left;
@@ -10883,19 +10897,137 @@ body.notif-drawer-open .chat-bubble { z-index: 10015 !important; }
   line-height: 1.45;
 }
 
-/* Bug fix 11: Wishlist page in game theme (#000 / neon green) */
+/* Wish List page — game theme (dark navy + neon cyan/pink, same look as Anime Web Games) */
 .wl-panel, .wl-chooser, .wn-card {
-  background: #000000 !important;
-  border: 1px solid #00ff41 !important;
-  box-shadow: 0 0 18px rgba(0, 255, 65, .25) !important;
-  color: #e8ffe8 !important;
-  font-family: monospace !important;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(26, 20, 66, .92) 0%, rgba(8, 10, 22, .98) 55%, #04060a 100%) !important;
+  border: 1px solid rgba(0, 242, 254, .38) !important;
+  box-shadow: 0 30px 80px -30px #000, 0 0 40px -12px rgba(0, 242, 254, .45), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  color: #eaf7ff !important;
+  font-family: 'Exo 2', 'Rajdhani', sans-serif !important;
 }
-.wl-panel::before { background: linear-gradient(90deg, transparent, #00ff41, transparent) !important; }
-.wl-chrome, .wl-chooser-head { color: #00ff41 !important; border-color: rgba(0, 255, 65, .25) !important; }
-.wl-choice:hover { background: rgba(0, 255, 65, .1) !important; color: #fff !important; }
-.wl-choice.on { background: rgba(0, 255, 65, .14) !important; color: #00ff41 !important; }
-.wl-item { background: #080808 !important; border-color: rgba(0, 255, 65, .2) !important; color: #e8ffe8 !important; }
+.wl-chooser {
+  background: linear-gradient(160deg, #121a34, #080a16) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .75), 0 0 30px -12px rgba(0, 242, 254, .6) !important;
+}
+.wl-panel::before { background: linear-gradient(90deg, transparent, #00f2fe, #f093fb, #ffd166, transparent) !important; }
+.wl-chrome {
+  background: linear-gradient(180deg, rgba(16, 22, 48, .96), rgba(8, 10, 22, .96)) !important;
+  border-bottom: 1px solid rgba(0, 242, 254, .22) !important;
+  color: #7ef0ff !important;
+}
+.wl-chrome-title {
+  font-family: 'Orbitron', sans-serif !important;
+  font-weight: 900;
+  letter-spacing: 1.8px;
+  background: linear-gradient(90deg, #7ef0ff, #f093fb) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: #7ef0ff !important;
+}
+.wl-x {
+  border: 1px solid rgba(0, 242, 254, .45) !important;
+  border-radius: 10px !important;
+  background: rgba(0, 242, 254, .08) !important;
+  color: #9fe8ff !important;
+  font-family: 'Rajdhani', sans-serif !important;
+  font-weight: 700 !important;
+}
+.wl-x:hover { background: linear-gradient(135deg, #00f2fe, #0a8cff) !important; color: #04121a !important; }
+.wl-rail {
+  background: linear-gradient(180deg, rgba(0, 242, 254, .06), rgba(0, 0, 0, 0) 70%) !important;
+  border-right: 1px solid rgba(0, 242, 254, .14) !important;
+}
+.wl-brand-ic {
+  background: linear-gradient(135deg, #00f2fe, #6a5cff 55%, #f093fb) !important;
+  box-shadow: 0 10px 24px -10px #00f2fe, inset 0 1px 0 rgba(255, 255, 255, .5) !important;
+}
+.wl-brand-t {
+  background: linear-gradient(90deg, #7ef0ff, #f093fb) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: #7ef0ff !important;
+}
+.wl-brand-s { color: #8fa4c8 !important; }
+.wl-tab {
+  border-radius: 12px !important;
+  color: #9fb4d4 !important;
+  font-family: 'Rajdhani', sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 11.5px !important;
+  letter-spacing: 1px !important;
+}
+.wl-tab:hover { background: rgba(0, 242, 254, .08) !important; color: #fff !important; }
+.wl-tab.on {
+  background: linear-gradient(90deg, rgba(0, 242, 254, .2), rgba(240, 147, 251, .14)) !important;
+  border-color: rgba(0, 242, 254, .5) !important;
+  color: #fff !important;
+  box-shadow: inset 3px 0 0 #00f2fe, 0 0 18px -8px rgba(0, 242, 254, .65) !important;
+}
+.wl-tab-n { background: rgba(0, 242, 254, .1) !important; color: #9fe8ff !important; }
+.wl-tab.on .wl-tab-n { background: linear-gradient(135deg, #00f2fe, #f093fb) !important; color: #04121a !important; }
+.wl-user { border-color: rgba(0, 242, 254, .16) !important; background: rgba(0, 242, 254, .05) !important; color: #9fb4d4 !important; }
+.wl-user-dot { background: #f093fb !important; box-shadow: 0 0 8px #f093fb !important; }
+.wl-user.on { color: #eaf7ff !important; }
+.wl-user.on .wl-user-dot { background: #2fe08a !important; box-shadow: 0 0 8px #2fe08a !important; }
+.wl-hint { color: #6f84a6 !important; }
+.wl-sub { color: #9fb4d4 !important; }
+.wl-sync { border-color: rgba(0, 242, 254, .35) !important; background: rgba(0, 242, 254, .08) !important; color: #7ef0ff !important; }
+.wl-sync.ok { border-color: rgba(47, 224, 138, .45) !important; background: rgba(47, 224, 138, .1) !important; color: #2fe08a !important; }
+.wl-sync.warn { border-color: rgba(255, 209, 102, .45) !important; background: rgba(255, 209, 102, .1) !important; color: #ffd166 !important; }
+.wl-body { scrollbar-color: rgba(0, 242, 254, .35) transparent !important; }
+.wl-body::-webkit-scrollbar-thumb { background: rgba(0, 242, 254, .32) !important; }
+.wl-sec-h {
+  color: #eaf7ff !important;
+  border-bottom-color: rgba(0, 242, 254, .16) !important;
+  font-family: 'Orbitron', sans-serif !important;
+}
+.wl-sec-ic { background: rgba(0, 242, 254, .08) !important; box-shadow: inset 0 0 0 1px rgba(0, 242, 254, .22) !important; }
+.wl-sec-count { background: rgba(0, 242, 254, .1) !important; color: #9fe8ff !important; }
+.wl-sec-empty { color: #6f84a6 !important; }
+.wl-item {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)) !important;
+  border: 1px solid rgba(255, 255, 255, .09) !important;
+  border-radius: 14px !important;
+  color: #eaf7ff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+}
+.wl-item:hover {
+  border-color: rgba(0, 242, 254, .5) !important;
+  background: linear-gradient(160deg, rgba(0, 242, 254, .09), rgba(240, 147, 251, .05)) !important;
+  box-shadow: 0 12px 26px -16px #00f2fe, inset 0 1px 0 rgba(255, 255, 255, .08) !important;
+}
+.wl-item-title { color: #eef8ff !important; }
+.wl-item-owner { color: #8fa4c8 !important; }
+.wl-thumb { border-radius: 10px !important; }
+.wl-move {
+  border-color: rgba(0, 242, 254, .3) !important;
+  border-radius: 8px !important;
+  background: #0b1226 !important;
+  color: #bfe9ff !important;
+  font-family: 'Rajdhani', sans-serif !important;
+}
+.wl-empty { color: #9fb4d4 !important; }
+.wl-empty-ic {
+  background: rgba(0, 242, 254, .07) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 242, 254, .25), 0 12px 30px -18px #00f2fe !important;
+}
+.wl-btn {
+  background: linear-gradient(135deg, #00f2fe, #0a8cff) !important;
+  color: #04121a !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 20px -10px #00f2fe, inset 0 1px 0 rgba(255, 255, 255, .45) !important;
+}
+.wl-foot { border-top-color: rgba(0, 242, 254, .14) !important; background: rgba(0, 0, 0, .25) !important; }
+.wl-add { color: #7ef0ff !important; }
+.wl-add:hover { color: #fff !important; text-shadow: 0 0 12px rgba(0, 242, 254, .6) !important; }
+.wl-chooser-head { color: #7ef0ff !important; border-color: rgba(0, 242, 254, .3) !important; }
+.wl-choice { color: #cfdff2 !important; }
+.wl-choice:hover { background: rgba(0, 242, 254, .1) !important; color: #fff !important; }
+.wl-choice.on { background: rgba(0, 242, 254, .14) !important; color: #7ef0ff !important; }
+.wl-choice-del { color: #ff7a95 !important; border-top-color: rgba(255, 255, 255, .08) !important; }
 
 /* ============================================================
    NOTIFICATION CENTER — matches the cyan/blue Sign-in modal theme

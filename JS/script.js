@@ -8731,11 +8731,11 @@ document.addEventListener('click', function(e) {
      9anime carries no page for a handful of titles — JS/watch-links.js lists
      them, and those open the search box instead of a dead link. */
   var WATCH_SITES = [
-    { name: 'Hianime', tag: 'SUB', type: 'slug', url: 'https://hianime.dk/', icon: 'H', color: '#6ee7ff' },
-    { name: '9anime', tag: 'SUB', type: 'slug', url: 'https://9anime.org.lv/anime/', suffix: '/', search: 'https://9anime.org.lv/?s=', icon: '9', color: '#ff8a3d' },
-    { name: 'AniDisk', tag: 'HINDI', type: 'slug', url: 'https://anidisk.org/anime/', icon: 'AD', color: '#ffd700' },
+    { name: 'Hianime', tag: 'SUB', type: 'slug', url: 'https://hianime.dk/', icon: 'H', logo: 'Assets/hi-logo.png', color: '#6ee7ff' },
+    { name: '9anime', tag: 'SUB', type: 'slug', url: 'https://9anime.org.lv/anime/', suffix: '/', search: 'https://9anime.org.lv/?s=', icon: '9', logo: 'Assets/9-logo.png', color: '#ff8a3d' },
+    { name: 'AniDisk', tag: 'HINDI', type: 'slug', url: 'https://anidisk.org/anime/', icon: 'AD', logo: 'Assets/AniDisk-logo.png', color: '#ffd700' },
     { name: 'AnimeWorld', tag: 'HINDI', type: 'slug', url: 'https://watchanimeworld.one/series/', icon: 'AW', color: '#7cf29b' },
-    { name: 'AnimeVilla', tag: 'HINDI', type: 'slug', url: 'https://animevilla.org/anime/', suffix: '-hindi-dubbed/', icon: 'AV', color: '#ff6b9d' }
+    { name: 'AnimeVilla', tag: 'HINDI', type: 'slug', url: 'https://animevilla.org/anime/', suffix: '-hindi-dubbed/', icon: 'AV', logo: 'Assets/animevilla-logo.webp', wide: true, color: '#ff6b9d' }
   ];
 
   /* "Naruto Shippuden" -> "naruto-shippuden"; drops punctuation/accents.
@@ -8827,7 +8827,7 @@ document.addEventListener('click', function(e) {
     var rows = WATCH_SITES.map(function (site) {
       var tag = site.tag === 'SUB' ? 'tag-sub' : 'tag-hindi';
       return '<button class="csite" type="button" style="--sc:' + site.color + '" data-url="' + buildWatchUrl(site, title).replace(/"/g, '&quot;') + '">' +
-        '<span class="csite-icon">' + site.icon + '</span>' +
+        (site.logo ? '<span class="csite-icon csite-icon--logo' + (site.wide ? ' csite-icon--wide' : '') + '"><img src="' + site.logo + '" alt=""></span>' : '<span class="csite-icon">' + site.icon + '</span>') +
         '<span class="csite-name">' + site.name + '</span>' +
         '<span class="csite-tag ' + tag + '">' + site.tag + '</span>' +
         '<span class="csite-go">↗</span></button>';
