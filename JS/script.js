@@ -49,7 +49,7 @@ var GAMES_SCRIPTS = [
   'JS/game-data-new.js?v=202612250001',
   'JS/uid-system.js?v=202612240005',
   'JS/howto-anim.js?v=202612290002',
-  'JS/anime-games.js?v=202612290002'
+  'JS/anime-games.js?v=202612310004'
 ];
 function loadQuestScripts() {
   if (typeof QUEST_ANIME_LIST !== 'undefined' && typeof QUEST_BANK !== 'undefined') return Promise.resolve();

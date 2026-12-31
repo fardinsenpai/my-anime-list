@@ -8573,7 +8573,15 @@
               if (col < 0) col = 0;
               if (col > blocks.length - 1) col = blocks.length - 1;
               if (blocks[col] > 0) {
-                if (blocks[col] !== 9) { blocks[col]--; brickScore[0]++; }
+                if (blocks[col] !== 9) {
+                  blocks[col]--; brickScore[0]++;
+                  /* redraw the seal: cracked when one hit left, faded when broken */
+                  var sealEl = api.stage.querySelectorAll('.ag-barrier-block')[col];
+                  if (sealEl) {
+                    sealEl.classList.toggle('is-broken', blocks[col] <= 0);
+                    sealEl.classList.toggle('is-hit', blocks[col] === 1);
+                  }
+                }
                 vy = Math.abs(vy);
                 ballY = BRICK_BOTTOM + 0.5;
                 updateBarrierStatus();
