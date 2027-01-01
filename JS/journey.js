@@ -423,7 +423,6 @@
         '<div class="jr-length-name">' + esc(l.name) + '</div>' +
         '<div class="jr-length-rule">' + esc(l.rule) + '</div>' +
         '<div class="jr-length-desc">' + esc(l.desc) + '</div>' +
-        (pick ? '<div class="jr-length-pick">✨ Admin pick: <b><span class="jr-ap-play" aria-hidden="true">▶</span>' + esc(pick.title) + '</b></div>' : '') +
       '</button>';
     }).join('');
     Array.prototype.forEach.call(wrap.querySelectorAll('.jr-length'), function (btn) {
